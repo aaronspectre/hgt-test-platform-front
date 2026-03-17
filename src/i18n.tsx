@@ -560,6 +560,26 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Ҳурматли {name}, охирги топширган тестдан сиз {score} балл тўпладингиз.',
     ru: 'Уважаемый {name}, за последний сданный тест вы набрали {score} баллов.'
   },
+  'session.scoreStatus.failed': {
+    uz: 'Test sinovidan o‘tmadingiz',
+    'uz-cyrl': 'Тест синовидан ўтмадингиз',
+    ru: 'Вы не прошли тест'
+  },
+  'session.scoreStatus.conditional': {
+    uz: 'Test sinovidan shartli o‘tdingiz',
+    'uz-cyrl': 'Тест синовидан шартли ўтдингиз',
+    ru: 'Вы условно прошли тест'
+  },
+  'session.scoreStatus.passed': {
+    uz: 'Test sinovidan muvaffaqiyatli o‘tdingiz',
+    'uz-cyrl': 'Тест синовидан муваффақиятли ўтдингиз',
+    ru: 'Вы успешно прошли тест'
+  },
+  'session.scoreStatusGreeting': {
+    uz: 'Hurmatli {name}, {status}.',
+    'uz-cyrl': 'Ҳурматли {name}, {status}.',
+    ru: 'Уважаемый {name}, {status}.'
+  },
   'session.testNumber': {uz: 'Test #{number}', 'uz-cyrl': 'Тест #{number}', ru: 'Тест #{number}'},
   'session.testDesc': {
     uz: 'Bu yerda siz test natijalaringizni bilib olishingiz mumkin.',

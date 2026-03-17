@@ -99,6 +99,16 @@ const ProfilePage: FC = () => {
   const lastIncorrectAnswers = lastTotalQuestions - lastCorrectAnswers;
   const lastSessionScore = lastCompletedSession?.score || lastCorrectAnswers;
 
+  const scoreMeta = (() => {
+    if (lastSessionScore <= 55) {
+      return { statusText: t('session.scoreStatus.failed'), color: 'text-red-600' };
+    }
+    if (lastSessionScore <= 85) {
+      return { statusText: t('session.scoreStatus.conditional'), color: 'text-orange-500' };
+    }
+    return { statusText: t('session.scoreStatus.passed'), color: 'text-green-600' };
+  })();
+
   const handleStartTest = async () => {
     // Navigate to survey selection page instead of directly starting survey
     navigate('/surveys/select');
@@ -164,14 +174,10 @@ const ProfilePage: FC = () => {
           {lastCompletedSession && lastSessionQuestions.length > 0 && (
             <FadeIn delay={150}>
               <section className="p-4 md:p-8 bg-[#F8FAFC] border border-[#F1F5F9] rounded-[16px]">
-                <h2 className="text-lg md:text-2xl font-bold text-gray-900 mb-6">
+                <h2 className={`text-lg md:text-2xl font-bold mb-6 ${scoreMeta.color}`}>
                   {user?.name
-                    ? t('session.personalizedGreeting', {
-                        name: user.name,
-                        score: lastSessionScore
-                      })
-                    : t('session.testDesc')
-                  }
+                    ? t('session.scoreStatusGreeting', { name: user.name, status: scoreMeta.statusText })
+                    : scoreMeta.statusText}
                 </h2>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {[
@@ -193,7 +199,7 @@ const ProfilePage: FC = () => {
                     {
                       value: lastSessionScore,
                       label: t('session.scorePoints'),
-                      color: 'text-purple-600'
+                      color: scoreMeta.color
                     }
                   ].map((stat, idx) => (
                     <div className="bg-white border border-[#E2E8F0] rounded-xl p-6" key={idx}>
