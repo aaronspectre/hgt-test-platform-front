@@ -233,7 +233,7 @@ const CertificatePage: FC = () => {
 
           <div className="absolute top-16 left-1/2 -translate-x-1/2 text-center">
             <div className="flex items-center gap-4 justify-center text-[#0b5ca8]">
-              <img src="/logo.svg" alt="" className=" h-16"/>
+              <img src="/logo-lpg-trade.png" alt="" className="h-20"/>
             </div>
           </div>
 

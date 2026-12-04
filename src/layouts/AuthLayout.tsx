@@ -10,7 +10,7 @@ export default function AuthLayout() {
       <div className="flex flex-col justify-center items-center rounded-xl mb-[130px]">
         <div className={'mb-6'}>
           <div className="flex items-center justify-center mb-8 md:mb-10 gap-2 text-xl font-bold text-orange-600">
-            <img src="/logo.svg" className="w-[350px] md:w-[380px]" alt="logo"/>
+            <img src="/logo-lpg-trade.png" className="w-[300px] md:w-[340px]" alt="logo"/>
           </div>
           <Outlet/>
           <div className="flex text-[#90A1B9] mt-3 text-sm px-6 justify-between">
@@ -23,7 +23,7 @@ export default function AuthLayout() {
 
       <div className="hidden md:flex justify-center h-auto rounded-xl mb-[130px]">
         <img
-          src="/login_bg_image.png"
+          src="/login_bg_image-lpg-trade.png"
           alt="promo"
           className="max-w-[100%] object-contain"
         />

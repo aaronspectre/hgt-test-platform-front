@@ -421,9 +421,9 @@ const dictionary: Dictionary = {
   'certificate.awarded': {uz: 'bilan taqdirlanadi', 'uz-cyrl': 'билан тақдирланади', ru: 'награждается'},
   'certificate.qrCode': {uz: 'QR-kod', 'uz-cyrl': 'QR-код', ru: 'QR-код'},
   'certificate.successMessage': {
-    uz: '"Hududgazta\'minot" AJ ning "HGT-Malaka" tizimida test-sinovini muvaffaqiyatli topshirganligi uchun',
-    'uz-cyrl': '"Ҳудудгазтаъминот" АЖ нинг "ҲГТ-Малака" тизимида тест-синовини муваффақиятли топширганлиги учун',
-    ru: 'За успешное прохождение теста в системе "HGT-Malaka" АО "Худудгазтаъминот"'
+    uz: '"LPG Trade" MChJ ning "LPG Trade-Malaka" tizimida test-sinovini muvaffaqiyatli topshirganligi uchun',
+    'uz-cyrl': '"LPG Trade" МЧЖ нинг "LPG Trade-Малака" тизимида тест-синовини муваффақиятли топширганлиги учун',
+    ru: 'За успешное прохождение теста в системе "LPG Trade-Malaka" ООО "LPG Trade"'
   },
   'certificate.branchLabel': {
     uz: 'gaz ta\'minoti filiali',
