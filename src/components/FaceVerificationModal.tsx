@@ -469,7 +469,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
       {/* Backdrop - do not close modal on click */}
       <div className="absolute inset-0 bg-navy-deep/75" />
 
-      <div className="relative z-10 w-full max-w-3xl rounded-md border border-line bg-surface text-ink shadow-pop">
+      <div className="relative z-10 w-full max-w-3xl rounded-overlay border border-line bg-surface text-ink shadow-pop">
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
             <h3 id="face-verification-title" className="text-base font-semibold">{t('faceVerification.title')}</h3>
@@ -480,7 +480,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
             onClick={handleClose}
             disabled={isLoading}
             aria-label={t('close')}
-            className="-m-1.5 rounded p-1.5 text-ink-3 hover:bg-sunken hover:text-ink disabled:opacity-50"
+            className="-m-1.5 rounded-control p-1.5 text-ink-3 hover:bg-sunken hover:text-ink disabled:opacity-50"
           >
             <XMarkIcon className="h-5 w-5" />
           </button>
@@ -494,7 +494,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
         ) : (
           <div className="grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_240px]">
             {/* Camera View */}
-            <div className="relative overflow-hidden rounded border border-line bg-navy-deep">
+            <div className="relative overflow-hidden rounded-control border border-line bg-navy-deep">
               <video
                 ref={videoRef}
                 className="h-auto w-full"
@@ -517,11 +517,11 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
                     <li
                       key={step.key}
                       aria-current={status === 'current' ? 'step' : undefined}
-                      className={`flex items-center gap-3 rounded border px-3 py-2.5 ${status === 'current'
+                      className={`flex items-center gap-3 rounded-control border px-3 py-2.5 ${status === 'current'
                         ? 'border-brand bg-brand-soft/60'
                         : 'border-line'}`}
                     >
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-sm font-medium ${status === 'completed'
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] tabular-nums text-sm font-medium ${status === 'completed'
                         ? 'bg-ok text-surface'
                         : status === 'current' ? 'bg-brand text-brand-ink' : 'bg-sunken text-ink-3'}`}>
                         {status === 'completed' ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : index + 1}
@@ -540,9 +540,9 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
                   <div>
                     <div className="flex items-center justify-between gap-2 text-[13px] text-ink-2">
                       <span>{t('faceVerification.detecting')}</span>
-                      <span className="font-mono tabular-nums">{detectionCount}/{requiredDetectionsForCurrentStep}</span>
+                      <span className="tabular-nums">{detectionCount}/{requiredDetectionsForCurrentStep}</span>
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-sm bg-sunken">
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-[6px] bg-sunken">
                       <div className="h-full bg-brand transition-[width]"
                         style={{ width: `${Math.min(100, (detectionCount / Math.max(1, requiredDetectionsForCurrentStep)) * 100)}%` }} />
                     </div>

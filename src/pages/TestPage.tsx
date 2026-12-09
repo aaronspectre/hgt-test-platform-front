@@ -661,7 +661,7 @@ const TestPage: FC = () => {
               onTextChange={handleTextChange}
               footer={questionNav}
               media={built.videoUrl ? (
-                <div className="aspect-video w-full overflow-hidden rounded border border-line bg-sunken">
+                <div className="aspect-video w-full overflow-hidden rounded-control border border-line bg-sunken">
                   <video
                     src={built.videoUrl.startsWith('http') ? built.videoUrl : `${BASE_URL}${built.videoUrl}`}
                     controls
@@ -670,7 +670,7 @@ const TestPage: FC = () => {
                   />
                 </div>
               ) : built.mediaUrl ? (
-                <div className="aspect-video w-full overflow-hidden rounded border border-line bg-sunken">
+                <div className="aspect-video w-full overflow-hidden rounded-control border border-line bg-sunken">
                   <img
                     src={built.mediaUrl}
                     onError={e => {
@@ -699,7 +699,7 @@ const TestPage: FC = () => {
           <section className="panel" aria-labelledby="question-map-title">
             <div className="panel-head">
               <h2 id="question-map-title" className="panel-title">{t('surveySelection.questions')}</h2>
-              <span className="font-mono text-[13px] tabular-nums text-ink-2">{answeredCount} / {safeTotal}</span>
+              <span className="tabular-nums text-[13px] text-ink-2">{answeredCount} / {safeTotal}</span>
             </div>
             <div className="panel-body">
               <QuestionNavigator

@@ -142,7 +142,7 @@ export const DataTable: FC<DataTableProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSort(column.key)}
-                        className="inline-flex items-center gap-1.5 uppercase tracking-[0.08em] hover:text-ink"
+                        className="inline-flex items-center gap-1.5 hover:text-ink"
                       >
                         {column.title}
                         <span className="flex flex-col" aria-hidden="true">
@@ -199,7 +199,7 @@ export const DataTable: FC<DataTableProps> = ({
                   type="button"
                   onClick={() => handlePageChange(pageNum)}
                   aria-current={currentPage === pageNum ? 'page' : undefined}
-                  className={`h-8 min-w-[32px] rounded px-2 text-[13px] font-semibold tabular-nums ${currentPage === pageNum
+                  className={`h-8 min-w-[32px] rounded-control px-2 text-[13px] font-semibold tabular-nums ${currentPage === pageNum
                     ? 'bg-ink text-surface'
                     : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}
                 >

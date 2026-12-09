@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClockIcon, FlagIcon, QueueListIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
 import { useSurveysList } from '../api/generated/respondentWebAPI';
 import { useProctorVerifyInitial, useStartSurvey } from '../api/surveys';
@@ -189,7 +190,6 @@ const SurveySelectionPage: FC = () => {
 
   return (
     <Page
-      photo="ground"
       title={t('surveySelection.title')}
       subtitle={t('surveySelection.description')}
       back={{ to: '/', label: t('nav.results') }}
@@ -210,47 +210,50 @@ const SurveySelectionPage: FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <fieldset className="panel min-w-0 overflow-hidden">
+          <fieldset className="min-w-0 space-y-3">
             <legend className="sr-only">{t('surveySelection.title')}</legend>
             {surveys.map((survey) => {
               if (!survey.id) return null;
               const isSelected = selectedSurvey === survey.id;
+              const facts = [
+                survey.time_limit_minutes ? { icon: ClockIcon, label: t('surveySelection.timeLimit'), value: `${survey.time_limit_minutes} ${t('common.minutes')}` } : null,
+                survey.questions_count ? { icon: QueueListIcon, label: t('surveySelection.questions'), value: String(survey.questions_count) } : null,
+                survey.passing_score ? { icon: FlagIcon, label: t('surveySelection.passingScore'), value: `${survey.passing_score}%` } : null,
+              ].filter((fact): fact is NonNullable<typeof fact> => fact !== null);
               return (
                 <label
                   key={survey.id}
-                  className={`flex cursor-pointer gap-4 border-b border-l-[3px] border-b-line px-5 py-4 transition-colors last:border-b-0 ${isSelected
-                    ? 'border-l-brand bg-brand-soft/60'
-                    : 'border-l-transparent hover:bg-sunken/60'}`}
+                  className={`flex cursor-pointer gap-4 rounded-panel border bg-surface p-5 shadow-panel transition-colors ${isSelected
+                    ? 'border-brand ring-1 ring-brand'
+                    : 'border-line hover:border-line-strong'}`}
                 >
                   <input
                     type="radio"
                     name="survey"
-                    className="mt-1 h-[18px] w-[18px]"
+                    className="mt-0.5 h-5 w-5"
                     checked={isSelected}
                     onChange={() => handleSurveySelection(survey.id!)}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
+                      {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
+                    </span>
                     {survey.description && (
                       <span className="mt-1 block text-sm text-ink-2">{survey.description}</span>
                     )}
-                    <span className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
-                      {!!survey.time_limit_minutes && (
-                        <span>{t('surveySelection.timeLimit')}:{' '}
-                          <b className="font-semibold tabular-nums text-ink">{survey.time_limit_minutes} {t('common.minutes')}</b>
-                        </span>
-                      )}
-                      {!!survey.questions_count && (
-                        <span>{t('surveySelection.questions')}:{' '}
-                          <b className="font-semibold tabular-nums text-ink">{survey.questions_count}</b>
-                        </span>
-                      )}
-                      {!!survey.passing_score && (
-                        <span>{t('surveySelection.passingScore')}:{' '}
-                          <b className="font-semibold tabular-nums text-ink">{survey.passing_score}%</b>
-                        </span>
-                      )}
-                    </span>
+                    {facts.length > 0 && (
+                      <span className="mt-4 flex flex-wrap gap-2">
+                        {facts.map(({ icon: Icon, label, value }) => (
+                          <span key={label} title={label}
+                            className="inline-flex items-center gap-2 rounded-control bg-sunken px-3 py-1.5 text-[13px] text-ink-2">
+                            <Icon className="h-4 w-4 text-ink-3" aria-hidden="true" />
+                            {label}
+                            <b className="font-semibold tabular-nums text-ink">{value}</b>
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </label>
               );
@@ -267,7 +270,7 @@ const SurveySelectionPage: FC = () => {
 
               {selected && activeRules.length > 0 && (
                 <div>
-                  <h3 className="caps mb-2">{t('prestart.monitoring')}</h3>
+                  <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>
                   <ViolationRules rules={activeRules} />
                 </div>
               )}

@@ -1,8 +1,17 @@
-import { useState } from "react";
+import { type ComponentType, type FC, type SVGProps, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { ChevronDownIcon } from "@heroicons/react/20/solid";
-import { ArrowRightStartOnRectangleIcon, UserIcon } from "@heroicons/react/24/outline";
+import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import {
+  ArrowRightStartOnRectangleIcon,
+  Bars3Icon,
+  BookOpenIcon,
+  ChartBarSquareIcon,
+  ClipboardDocumentCheckIcon,
+  ShieldCheckIcon,
+  UserGroupIcon,
+  UserPlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
@@ -11,125 +20,156 @@ import { SettingsModal } from "./SettingsModal";
 import { Avatar, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
 
-type NavItem = { to: string; label: string; isActive: (path: string) => boolean; };
+type NavItem = {
+  to: string;
+  label: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  isActive: (path: string) => boolean;
+};
 
-export default function Header() {
+/** The flame of the logo with the company name set in white: the logo itself has navy lettering. */
+const Brand: FC<{ appName: string }> = ({ appName }) => (
+  <span className="flex items-center gap-2.5">
+    <img src="/favicon-lpg-trade.png" alt="" className="h-9 w-9" />
+    <span className="leading-tight">
+      <span className="block text-[17px] font-bold tracking-[-0.01em] text-white">LPG-Trade</span>
+      <span className="block text-xs text-white/60">{appName}</span>
+    </span>
+  </span>
+);
+
+/** Everything in the navy column: brand, the two link groups, then language, theme and the person. */
+const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({ onNavigate, onOpenProfile }) => {
   const { t, lang } = useI18n();
   const { pathname } = useLocation();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const { data: userData } = useUsersMeRetrieve();
-
-  // While a test is being taken the navigation is put away: there is nowhere else to go until it ends
-  const isTakingTest = pathname === '/test';
-  const position = positionOf(userData, lang);
+  const { data: user } = useUsersMeRetrieve();
+  const position = positionOf(user, lang);
 
   const items: NavItem[] = [
-    { to: '/', label: t('nav.results'), isActive: (p) => p === '/' || p === '/myprofile' || p.startsWith('/session/') },
-    { to: '/surveys/select', label: t('nav.tests'), isActive: (p) => p.startsWith('/surveys') },
-    { to: '/guides', label: t('nav.guides'), isActive: (p) => p.startsWith('/guides') },
-    { to: '/rules', label: t('nav.rules'), isActive: (p) => p.startsWith('/rules') },
+    { to: '/', label: t('nav.results'), icon: ChartBarSquareIcon, isActive: (p) => p === '/' || p === '/myprofile' || p.startsWith('/session/') },
+    { to: '/surveys/select', label: t('nav.tests'), icon: ClipboardDocumentCheckIcon, isActive: (p) => p.startsWith('/surveys') },
+    { to: '/guides', label: t('nav.guides'), icon: BookOpenIcon, isActive: (p) => p.startsWith('/guides') },
+    { to: '/rules', label: t('nav.rules'), icon: ShieldCheckIcon, isActive: (p) => p.startsWith('/rules') },
   ];
-  const moderatorItems: NavItem[] = userData?.is_moderator ? [
-    { to: '/admin/employees', label: t('nav.employees'), isActive: (p) => p.startsWith('/admin/employees') },
-    { to: '/admin/create-candidate', label: t('nav.newCandidate'), isActive: (p) => p.startsWith('/admin/create-candidate') },
+  const moderatorItems: NavItem[] = user?.is_moderator ? [
+    { to: '/admin/employees', label: t('nav.employees'), icon: UserGroupIcon, isActive: (p) => p.startsWith('/admin/employees') || p.startsWith('/admin/sessions') },
+    { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p) => p.startsWith('/admin/create-candidate') },
   ] : [];
-
-  // Moderators have two more links: their menu moves into the bar, and the name appears, one step later
-  const isModerator = moderatorItems.length > 0;
-  const inlineNav = isModerator ? 'hidden xl:flex' : 'hidden lg:flex';
-  const stripNav = isModerator ? 'xl:hidden' : 'lg:hidden';
-  const nameBlock = isModerator ? 'hidden 2xl:block' : 'hidden xl:block';
 
   const renderLink = (item: NavItem) => {
     const active = item.isActive(pathname);
+    const Icon = item.icon;
     return (
-      <Link
-        key={item.to}
-        to={item.to}
-        aria-current={active ? 'page' : undefined}
-        className={`relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-3 text-sm font-medium transition-colors ${active
-          ? 'text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-flame'
-          : 'text-ink-2 hover:text-ink'}`}
-      >
-        {item.label}
-      </Link>
+      <li key={item.to}>
+        <Link
+          to={item.to}
+          onClick={onNavigate}
+          aria-current={active ? 'page' : undefined}
+          className={`group flex h-10 items-center gap-3 rounded-control px-3 text-[15px] font-medium transition-colors ${active
+            ? 'bg-white text-navy'
+            : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+        >
+          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#0050D8]' : 'text-white/55 group-hover:text-white/80'}`} aria-hidden="true" />
+          {item.label}
+        </Link>
+      </li>
     );
   };
 
-  const navigation = (
-    <>
-      {items.map(renderLink)}
-      {moderatorItems.length > 0 && <span className="mx-2 my-auto h-5 w-px shrink-0 bg-line-strong" aria-hidden="true" />}
-      {moderatorItems.map(renderLink)}
-    </>
-  );
-
-  const logo = (
-    <span className="logo-plate px-1.5 py-1">
-      <img className="h-8 w-auto md:h-9" alt="LPG-Trade" src="/logo-lpg-trade.png" />
-    </span>
-  );
-
   return (
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 max-w-page items-center gap-3 px-4 sm:px-6 md:h-16">
-        {isTakingTest ? logo : <Link to="/" className="shrink-0">{logo}</Link>}
-
-        {!isTakingTest && (
-          <nav aria-label={t('nav.main')} className={`ml-4 h-full items-stretch ${inlineNav}`}>
-            {navigation}
-          </nav>
-        )}
-
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <LanguageSelect />
-          <ThemeToggle />
-
-          <Menu as="div" className="relative">
-            <MenuButton
-              className="flex items-center gap-2 rounded py-1 pl-1 pr-1.5 hover:bg-sunken data-[open]:bg-sunken">
-              <Avatar name={userData?.name} />
-              <span className={`max-w-[180px] text-left leading-tight ${nameBlock}`}>
-                <span className="block truncate text-[13px] font-semibold">{userData?.name || '—'}</span>
-                {position && <span className="block truncate text-xs text-ink-3">{position}</span>}
-              </span>
-              <ChevronDownIcon className="h-4 w-4 text-ink-3" aria-hidden="true" />
-              <span className="sr-only">{t('header.account')}</span>
-            </MenuButton>
-
-            <MenuItems
-              className="absolute right-0 z-50 mt-1.5 w-64 rounded-md border border-line bg-surface py-1 shadow-pop focus:outline-none">
-              <div className="border-b border-line px-3.5 pb-2.5 pt-2">
-                <div className="text-sm font-semibold">{userData?.name || '—'}</div>
-                {position && <div className="mt-0.5 text-xs text-ink-3">{position}</div>}
-              </div>
-              <MenuItem>
-                <button type="button" onClick={() => setIsSettingsOpen(true)}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm data-[focus]:bg-sunken">
-                  <UserIcon className="h-[18px] w-[18px] text-ink-3" aria-hidden="true" />
-                  {t('header.myProfile')}
-                </button>
-              </MenuItem>
-              <MenuItem>
-                <button type="button" onClick={() => logout()}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-bad data-[focus]:bg-bad-soft">
-                  <ArrowRightStartOnRectangleIcon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {t('logout')}
-                </button>
-              </MenuItem>
-            </MenuItems>
-          </Menu>
-        </div>
+    <div className="flex h-full flex-col bg-navy text-white">
+      <div className="px-5 pb-6 pt-6">
+        <Link to="/" onClick={onNavigate} className="inline-block rounded-control">
+          <Brand appName={t('shell.appName')} />
+        </Link>
       </div>
 
-      {/* Below desktop width the same links sit in their own row and scroll sideways */}
-      {!isTakingTest && (
-        <nav aria-label={t('nav.main')} className={`flex h-11 items-stretch overflow-x-auto border-t border-line px-1 sm:px-3 ${stripNav}`}>
-          {navigation}
-        </nav>
-      )}
+      <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-3">
+        <ul className="space-y-1">{items.map(renderLink)}</ul>
+        {moderatorItems.length > 0 && (
+          <>
+            <p className="mb-2 mt-7 px-3 text-[13px] font-medium text-white/45">{t('shell.moderation')}</p>
+            <ul className="space-y-1">{moderatorItems.map(renderLink)}</ul>
+          </>
+        )}
+      </nav>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-    </header>
+      <div className="space-y-3 px-3 pb-4 pt-4">
+        <div className="flex items-center gap-2 px-1">
+          <LanguageSelect tone="navy" className="flex-1" />
+          <ThemeToggle className="inline-flex h-8 w-8 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white" />
+        </div>
+
+        <div className="flex items-center gap-1 rounded-panel bg-white/[0.06] p-1.5">
+          <button type="button" onClick={onOpenProfile}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-control p-1.5 text-left hover:bg-white/10">
+            <Avatar name={user?.name} />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold">{user?.name || '—'}</span>
+              <span className="block truncate text-xs text-white/55">{position || t('header.myProfile')}</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => logout()} title={t('logout')} aria-label={t('logout')}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-white/60 hover:bg-white/10 hover:text-white">
+            <ArrowRightStartOnRectangleIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * App navigation. On wide screens a fixed navy column on the left; below that a white bar with the
+ * logo and a button that slides the same column in. While a test is being taken there is nowhere else
+ * to go until it ends, so there is no navigation at all.
+ */
+export default function Header() {
+  const { t } = useI18n();
+  const { pathname } = useLocation();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const isTakingTest = pathname === '/test';
+
+  // A route change from anywhere (a button on the page, the back key) closes the phone menu
+  useEffect(() => { setIsMenuOpen(false); }, [pathname]);
+
+  // The test screen has its own bar (ExamBar) with the logo, the time left and the finish button
+  if (isTakingTest) return null;
+
+  return (
+    <>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar lg:block">
+        <NavColumn onOpenProfile={() => setIsProfileOpen(true)} />
+      </aside>
+
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur lg:hidden">
+        <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+          <Link to="/" className="shrink-0 rounded-control">
+            <img className="h-8 w-auto" alt="LPG-Trade" src="/logo-lpg-trade.png" />
+          </Link>
+          <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
+            className="btn btn-ghost btn-icon ml-auto">
+            <Bars3Icon className="h-6 w-6" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <Dialog open={isMenuOpen} onClose={setIsMenuOpen} className="relative z-50 lg:hidden">
+        <DialogBackdrop transition
+          className="fixed inset-0 bg-navy-deep/60 transition-opacity duration-200 data-[closed]:opacity-0" />
+        <DialogPanel transition
+          className="fixed inset-y-0 left-0 w-[min(88vw,320px)] shadow-pop transition-transform duration-200 ease-out data-[closed]:-translate-x-full motion-reduce:transition-none">
+          <button type="button" onClick={() => setIsMenuOpen(false)} aria-label={t('shell.closeMenu')}
+            className="absolute right-3 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white">
+            <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+          </button>
+          <NavColumn onNavigate={() => setIsMenuOpen(false)}
+            onOpenProfile={() => { setIsMenuOpen(false); setIsProfileOpen(true); }} />
+        </DialogPanel>
+      </Dialog>
+
+      <SettingsModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+    </>
   );
 }

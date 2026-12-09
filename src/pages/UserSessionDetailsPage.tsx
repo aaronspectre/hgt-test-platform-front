@@ -12,7 +12,7 @@ import type { SurveySession } from '../api/generated/models';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { ErrorBlock, LoadingBlock, Notice, Page } from '../components/ui';
+import { ErrorBlock, LoadingBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
 import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDateTime } from '../utils/format';
 import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
@@ -28,10 +28,6 @@ type AnsweredQuestion = {
 type AnswerRow = AnsweredQuestion & { order: number; questionText: string };
 
 type SessionData = SurveySession & { terminated_for_violation?: string | null };
-
-// The same masthead photo as SessionDetailsPage, which shows this page to employees:
-// the picture does not change while the role of the viewer is being worked out
-const PHOTO = 'crew';
 
 const UserSessionDetailsPage: FC = () => {
   const { t, lang } = useI18n();
@@ -57,7 +53,7 @@ const UserSessionDetailsPage: FC = () => {
   // Loading state
   if (sessionQuery.isLoading || allAnswersQuery.isLoading) {
     return (
-      <Page photo={PHOTO} title={t('session.testResults')} back={back}>
+      <Page title={t('session.testResults')} back={back}>
         <LoadingBlock />
       </Page>
     );
@@ -66,7 +62,7 @@ const UserSessionDetailsPage: FC = () => {
   // Error state
   if (sessionQuery.error || allAnswersQuery.error) {
     return (
-      <Page photo={PHOTO} title={t('session.testResults')} back={back}>
+      <Page title={t('session.testResults')} back={back}>
         <ErrorBlock
           onRetry={() => {
             sessionQuery.refetch();
@@ -116,7 +112,7 @@ const UserSessionDetailsPage: FC = () => {
     {
       key: 'order',
       title: '№',
-      className: 'w-px whitespace-nowrap font-mono tabular-nums text-ink-2',
+      className: 'w-px whitespace-nowrap tabular-nums text-ink-2',
       sortable: true
     },
     {
@@ -154,14 +150,13 @@ const UserSessionDetailsPage: FC = () => {
 
   return (
     <Page
-      photo={PHOTO}
       eyebrow={userName || t('session.testResults')}
       title={session?.survey?.title || t('session.testResults')}
       subtitle={session
-        ? [
+        ? <Meta parts={[
           formatDateTime(session.started_at),
           session.attempt_number ? t('mod.session.attemptN', { number: session.attempt_number }) : '',
-        ].filter(Boolean).join(' · ')
+        ]} />
         : t('session.testDesc')}
       back={back}
     >
@@ -201,13 +196,14 @@ const UserSessionDetailsPage: FC = () => {
           <div className="panel-body">
             {isCompleted ? (
               <>
-                <div className="flex items-baseline gap-2 font-mono tabular-nums">
-                  <span className={`text-5xl font-medium leading-none ${VERDICT_TEXT[verdict]}`}>{sessionScore}</span>
+                <div className="flex items-baseline gap-2 tabular-nums">
+                  <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${VERDICT_TEXT[verdict]}`}>{sessionScore}</span>
                   <span className="text-ink-3">/ {session?.total_points ?? 100}</span>
                 </div>
                 <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[verdict]}`}>
                   {t(`session.scoreStatus.${verdict}`)}
                 </p>
+                <ScoreMeter score={sessionScore} className="mt-5" />
               </>
             ) : (
               <p className="text-sm text-ink-2">{t('mod.session.notScored')}</p>
@@ -215,13 +211,7 @@ const UserSessionDetailsPage: FC = () => {
 
             {totalQuestions > 0 && (
               <>
-                {/* Share of right, wrong and unanswered questions */}
-                <div className="mt-5 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                  {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
-                    <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(counts[outcome] / totalQuestions) * 100}%` }} />
-                  ))}
-                </div>
-                <dl className="mt-3 space-y-1.5 text-sm">
+                <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
                   {([
                     [t('session.correctAnswers'), counts.correct, OUTCOME_MARKER.correct],
                     [t('session.incorrectAnswers'), counts.incorrect, OUTCOME_MARKER.incorrect],
@@ -233,10 +223,10 @@ const UserSessionDetailsPage: FC = () => {
                   ] as [string, number, string][]).map(([label, value, marker]) => (
                     <div key={label} className="flex items-center justify-between gap-3">
                       <dt className="flex items-center gap-2 text-ink-2">
-                        <span className={`h-2 w-2 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
+                        <span className={`h-2 w-2 rounded-full ${marker || 'border border-line-strong'}`} aria-hidden="true" />
                         {label}
                       </dt>
-                      <dd className="font-mono font-medium tabular-nums">{value}</dd>
+                      <dd className="tabular-nums font-medium">{value}</dd>
                     </div>
                   ))}
                 </dl>

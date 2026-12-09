@@ -11,7 +11,7 @@ import { customInstance } from '../api/mutator/custom-instance';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
+import { EmptyBlock, ErrorBlock, LoadingBlock, Meta, Notice, Page, ScoreMeter, Spinner } from '../components/ui';
 import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDateTime } from '../utils/format';
 import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
@@ -91,7 +91,7 @@ const formatMoment = (iso: string): string => {
   return `${formatDateTime(iso)}:${String(date.getSeconds()).padStart(2, '0')}`;
 };
 
-const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded bg-navy-deep';
+const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded-control bg-navy-deep';
 
 const SkeletonRows: FC = () => {
   const { t } = useI18n();
@@ -223,7 +223,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; className?: string; }> = ({
     return (
       <Notice tone="bad">
         <p>{t(error.key)}{error.details ? ` (${error.details})` : ''}</p>
-        <p className="mt-1 break-all font-mono text-xs text-ink-2">URL: {playlistUrl}</p>
+        <p className="mt-1 break-all tabular-nums text-xs text-ink-2">URL: {playlistUrl}</p>
       </Notice>
     );
   }
@@ -231,7 +231,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; className?: string; }> = ({
   return (
     <div className="relative">
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded bg-sunken text-sm font-medium text-ink-2" role="status">
+        <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-control bg-sunken text-sm font-medium text-ink-2" role="status">
           <Spinner />
           {t('results.video.loading')}
         </div>
@@ -310,7 +310,7 @@ const SessionDetailsPage: FC = () => {
   // Loading state: first who is looking, then the session itself
   if (userQuery.isLoading || sessionQuery.isLoading) {
     return (
-      <Page photo="crew" title={t('session.testResults')} back={backLink}>
+      <Page title={t('session.testResults')} back={backLink}>
         <LoadingBlock />
       </Page>
     );
@@ -319,7 +319,7 @@ const SessionDetailsPage: FC = () => {
   // Error state
   if (userQuery.error || sessionQuery.error) {
     return (
-      <Page photo="crew" title={t('session.testResults')} back={backLink}>
+      <Page title={t('session.testResults')} back={backLink}>
         <ErrorBlock
           onRetry={() => {
             if (userQuery.error) userQuery.refetch();
@@ -407,7 +407,7 @@ const SessionDetailsPage: FC = () => {
       key: 'order',
       title: '№',
       // `!` because the cell rules of .data-table are more specific than a plain utility
-      className: 'w-px whitespace-nowrap !pr-0 !align-top font-mono tabular-nums text-ink-3 md:!align-middle',
+      className: 'w-px whitespace-nowrap !pr-0 !align-top tabular-nums text-ink-3 md:!align-middle',
       headerClassName: '!pr-0',
       sortable: true
     },
@@ -473,10 +473,10 @@ const SessionDetailsPage: FC = () => {
   ];
 
   // Masthead: who took the test above the title, when and which attempt below it
-  const employee = [session?.user?.name, session?.user?.position, session?.user?.branch].filter(Boolean).join(' · ');
+  const employee = [session?.user?.name, session?.user?.position, session?.user?.branch];
   const startedAt = session?.started_at ? formatDateTime(session.started_at) : '';
   const attempt = session?.attempt_number ? t('results.attemptN', { number: session.attempt_number }) : '';
-  const when = [startedAt, attempt].filter(Boolean).join(' · ');
+  const when = [startedAt, attempt];
 
   const violations = violationsQuery.data as ViolationData[] | undefined;
   const recordingData = recordingQuery.data;
@@ -486,11 +486,10 @@ const SessionDetailsPage: FC = () => {
 
   return (
     <Page
-      photo="crew"
       back={backLink}
-      eyebrow={employee || undefined}
+      eyebrow={<Meta parts={employee} />}
       title={session?.survey?.title || t('session.testResults')}
-      subtitle={when || undefined}
+      subtitle={<Meta parts={when} />}
     >
       <div className="space-y-6">
         {/* The session was ended automatically: a violation limit of the survey was reached */}
@@ -508,9 +507,9 @@ const SessionDetailsPage: FC = () => {
           </div>
           <div className="flex flex-col divide-y divide-line md:flex-row md:divide-x md:divide-y-0">
             <div className="p-5 md:w-[280px] md:shrink-0">
-              <div className="caps">{t('session.scorePoints')}</div>
-              <div className="mt-3 flex items-baseline gap-2 font-mono tabular-nums">
-                <span className={`text-5xl font-medium leading-none ${verdict ? VERDICT_TEXT[verdict] : 'text-ink-3'}`}>
+              <div className="small-label">{t('session.scorePoints')}</div>
+              <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+                <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${verdict ? VERDICT_TEXT[verdict] : 'text-ink-3'}`}>
                   {isCompleted ? sessionScore : '—'}
                 </span>
                 {isCompleted && <span className="text-ink-3">/ {session?.total_points ?? 100}</span>}
@@ -524,20 +523,15 @@ const SessionDetailsPage: FC = () => {
 
             {totalQuestions > 0 && (
               <div className="min-w-0 flex-1 p-5">
-                {/* Share of right, wrong and unanswered questions */}
-                <div className="flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                  {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
-                    <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(counts[outcome] / totalQuestions) * 100}%` }} />
-                  ))}
-                </div>
-                <dl className={`mt-4 grid gap-x-8 gap-y-1.5 text-sm ${tally.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                {isCompleted && <ScoreMeter score={sessionScore} className="mb-6" />}
+                <dl className={`grid gap-x-8 gap-y-1.5 text-sm ${tally.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
                   {tally.map(([label, value, marker]) => (
                     <div key={label} className="flex items-center justify-between gap-3 sm:block">
                       <dt className="flex items-center gap-2 text-ink-2">
-                        <span className={`h-2 w-2 shrink-0 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${marker || 'border border-line-strong'}`} aria-hidden="true" />
                         {label}
                       </dt>
-                      <dd className="font-mono font-medium tabular-nums sm:mt-1.5 sm:text-2xl">{value}</dd>
+                      <dd className="tabular-nums font-medium sm:mt-1.5 sm:text-2xl">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -551,7 +545,7 @@ const SessionDetailsPage: FC = () => {
           <div className="panel-head">
             <h2 id="answers-title" className="panel-title">{t('results.answers')}</h2>
             {totalQuestions > 0 && (
-              <div role="group" aria-label={t('results.filterLabel')} className="inline-flex rounded border border-line-strong p-0.5">
+              <div role="group" aria-label={t('results.filterLabel')} className="inline-flex rounded-control border border-line-strong p-0.5">
                 {filters.map((filter) => {
                   const active = filter.value === answerFilter;
                   return (
@@ -560,12 +554,12 @@ const SessionDetailsPage: FC = () => {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setAnswerFilter(filter.value)}
-                      className={`h-7 rounded-sm px-2.5 text-[13px] font-semibold transition-colors ${active
+                      className={`h-7 rounded-[6px] px-2.5 text-[13px] font-semibold transition-colors ${active
                         ? 'bg-ink text-surface'
                         : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}
                     >
                       {filter.label}
-                      <span className="ml-1.5 font-mono font-medium tabular-nums opacity-70">{filter.count}</span>
+                      <span className="ml-1.5 tabular-nums font-medium opacity-70">{filter.count}</span>
                     </button>
                   );
                 })}
@@ -589,7 +583,7 @@ const SessionDetailsPage: FC = () => {
           <section className="panel min-w-0 overflow-hidden" aria-labelledby="violations-title">
             <div className="panel-head">
               <h2 id="violations-title" className="panel-title">{t('session.violationCases')}</h2>
-              {violations && violations.length > 0 && <span className="caps tabular-nums">{violations.length}</span>}
+              {violations && violations.length > 0 && <span className="small-label tabular-nums">{violations.length}</span>}
             </div>
 
             {violations && violations.length > 0 ? (
@@ -599,18 +593,18 @@ const SessionDetailsPage: FC = () => {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="tag tag-bad">{getViolationTypeLabel(violation.violation_type)}</span>
-                        <time dateTime={violation.timestamp} className="font-mono text-[13px] tabular-nums text-ink-2">
+                        <time dateTime={violation.timestamp} className="tabular-nums text-[13px] text-ink-2">
                           {formatMoment(violation.timestamp)}
                         </time>
                       </div>
                       <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
                         <div className="flex gap-1.5">
                           <dt>{t('session.faceCount')}:</dt>
-                          <dd className="font-mono font-medium tabular-nums text-ink">{violation.face_count}</dd>
+                          <dd className="tabular-nums font-medium text-ink">{violation.face_count}</dd>
                         </div>
                         <div className="flex gap-1.5">
                           <dt>{t('session.violationId')}:</dt>
-                          <dd className="font-mono font-medium tabular-nums text-ink">#{violation.id}</dd>
+                          <dd className="tabular-nums font-medium text-ink">#{violation.id}</dd>
                         </div>
                       </dl>
                     </div>
@@ -620,7 +614,7 @@ const SessionDetailsPage: FC = () => {
                         src={violation.snapshot_url}
                         alt={t('results.snapshotAlt', { id: violation.id })}
                         loading="lazy"
-                        className="h-20 w-28 shrink-0 rounded-sm border border-line bg-sunken object-cover"
+                        className="h-20 w-28 shrink-0 rounded-[6px] border border-line bg-sunken object-cover"
                       />
                     )}
                   </li>
@@ -647,14 +641,14 @@ const SessionDetailsPage: FC = () => {
                   <div className="space-y-4">
                     <dl className="flex flex-wrap gap-x-8 gap-y-2">
                       <div>
-                        <dt className="caps">{t('session.duration')}</dt>
-                        <dd className="mt-1 font-mono font-medium tabular-nums">
+                        <dt className="small-label">{t('session.duration')}</dt>
+                        <dd className="mt-1 tabular-nums font-medium">
                           {Math.floor(recordingData.recording.duration_seconds / 60)}:{(recordingData.recording.duration_seconds % 60).toString().padStart(2, '0')}
                         </dd>
                       </div>
                       <div>
-                        <dt className="caps">{t('session.fileSize')}</dt>
-                        <dd className="mt-1 font-mono font-medium tabular-nums">
+                        <dt className="small-label">{t('session.fileSize')}</dt>
+                        <dd className="mt-1 tabular-nums font-medium">
                           {(recordingData.recording.file_size / (1024 * 1024)).toFixed(2)} {t('results.megabytes')}
                         </dd>
                       </div>

@@ -4,6 +4,7 @@ import { createContext, type FC, type ReactNode, useContext, useEffect, useMemo,
 import authStrings from './i18n-extra/auth';
 import moderatorStrings from './i18n-extra/moderator';
 import resultsStrings from './i18n-extra/results';
+import shellStrings from './i18n-extra/shell';
 
 export type LanguageCode = 'uz' | 'uz-cyrl' | 'ru';
 
@@ -1265,7 +1266,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, moderatorStrings, resultsStrings);
+Object.assign(dictionary, authStrings, moderatorStrings, resultsStrings, shellStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;

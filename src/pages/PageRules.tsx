@@ -29,7 +29,6 @@ const PageRules: FC = () => {
 
   return (
     <Page
-      photo="safetyBoard"
       title={t('rules.title')}
       subtitle={t('results.rules.lead')}
       actions={
@@ -64,18 +63,18 @@ const PageRules: FC = () => {
                 </div>
                 <div className="panel-body space-y-5 text-sm">
                   {facts.length > 0 && (
-                    <dl className={`grid grid-cols-1 gap-px overflow-hidden rounded border border-line bg-line ${facts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                    <dl className={`grid grid-cols-1 gap-px overflow-hidden rounded-control border border-line bg-line ${facts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                       {facts.map(([label, value]) => (
                         <div key={label} className="flex flex-col-reverse justify-end bg-surface px-4 py-3">
                           <dt className="mt-1 text-[13px] leading-snug text-ink-2">{label}</dt>
-                          <dd className="font-mono text-2xl font-medium tabular-nums leading-none">{value}</dd>
+                          <dd className="tabular-nums text-2xl font-medium leading-none">{value}</dd>
                         </div>
                       ))}
                     </dl>
                   )}
                   {rules.length > 0 && (
                     <div>
-                      <h3 className="caps mb-2">{t('prestart.monitoring')}</h3>
+                      <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>
                       <ViolationRules rules={rules} />
                     </div>
                   )}

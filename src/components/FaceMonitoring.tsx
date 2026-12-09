@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as faceapi from 'face-api.js';
 import { useI18n } from '../i18n';
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import {
   recordViolation,
   sendProctorHeartbeat,
@@ -207,9 +208,12 @@ const ViolationAlert: FC<ViolationAlertProps> = ({
       <div className="absolute inset-0 bg-navy-deep/75" />
 
       {/* Alert */}
-      <div className="relative z-10 w-full max-w-md rounded-md border border-line border-t-4 border-t-bad-fill bg-surface text-ink shadow-pop">
-        <div className="px-5 pb-5 pt-4">
-          <div className="caps !text-bad">
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-overlay border border-line bg-surface text-ink shadow-pop">
+        <div className="px-5 pb-5 pt-5">
+          <span className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-bad-soft text-bad" aria-hidden="true">
+            <ExclamationTriangleIcon className="h-5 w-5" />
+          </span>
+          <div className="text-sm font-semibold text-bad">
             {isLastAttempt ? t('faceMonitoring.testTerminated') : t('faceMonitoring.violationWarning')}
           </div>
           <h3 id="violation-alert-title" className="mt-1.5 text-lg font-semibold leading-snug">
@@ -225,7 +229,7 @@ const ViolationAlert: FC<ViolationAlertProps> = ({
               <div className="flex gap-1" aria-hidden="true">
                 {Array.from({ length: Math.min(progress.max, 12) }).map((_, index) => (
                   <span key={index}
-                    className={`h-3 w-3 rounded-[1px] ${index < progress.count ? 'bg-bad-fill' : 'border border-line-strong'}`} />
+                    className={`h-3 w-3 rounded-full ${index < progress.count ? 'bg-bad-fill' : 'border border-line-strong'}`} />
                 ))}
               </div>
               <span className="text-sm font-semibold text-bad">{t('faceMonitoring.violationCount', progress)}</span>

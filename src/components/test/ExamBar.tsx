@@ -76,20 +76,21 @@ export const ExamBar: FC<Props> = ({
 
   return (
     <div className="sticky top-0 z-30 border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 max-w-page items-center gap-3 px-4 sm:gap-5 sm:px-6">
+      <div className="flex h-16 items-center gap-3 px-4 sm:gap-5 sm:px-6">
+        <img src="/favicon-lpg-trade.png" alt="LPG-Trade" className="hidden h-8 w-8 shrink-0 sm:block" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold sm:text-[15px]" title={title}>{title}</div>
+          <div className="truncate text-[15px] font-semibold sm:text-base" title={title}>{title}</div>
         </div>
 
         <div className="hidden items-baseline gap-1.5 text-sm text-ink-2 md:flex">
           {t('test.answered')}
-          <span className="font-mono font-medium tabular-nums text-ink">{answered} / {total}</span>
+          <span className="tabular-nums font-medium text-ink">{answered} / {total}</span>
         </div>
 
         <div className="flex items-center gap-1.5" title={t('exam.timeLeft')}>
           <ClockIcon className={`h-5 w-5 ${clockTone === 'text-ink' ? 'text-ink-3' : clockTone}`} aria-hidden="true" />
           <span className="sr-only">{t('exam.timeLeft')}</span>
-          <span role="timer" className={`font-mono text-xl font-medium tabular-nums ${clockTone}`}>{clock}</span>
+          <span role="timer" className={`tabular-nums text-xl font-semibold ${clockTone}`}>{clock}</span>
         </div>
 
         <button type="button" onClick={onFinishClick} disabled={isFinishing} className="btn btn-outline">
@@ -99,8 +100,8 @@ export const ExamBar: FC<Props> = ({
       </div>
 
       {/* Share of the allotted time that has passed */}
-      <div className="h-[3px] bg-sunken" aria-hidden="true">
-        <div className={`h-full transition-[width] duration-500 ease-linear ${clockTone === 'text-bad' ? 'bg-bad-fill' : 'bg-flame'}`}
+      <div className="h-1 bg-sunken" aria-hidden="true">
+        <div className={`h-full transition-[width] duration-500 ease-linear motion-reduce:transition-none ${clockTone === 'text-bad' ? 'bg-bad-fill' : 'fill-orange-flame'}`}
           style={{ width: `${elapsedShare * 100}%` }} />
       </div>
     </div>

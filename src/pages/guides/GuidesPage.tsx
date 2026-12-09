@@ -55,7 +55,7 @@ const RowText: FC<{ kind: string; title: string; description?: string | null; ex
     </span>
     {(extension || description) && (
       <span className="mt-0.5 block break-words text-[13px] leading-snug text-ink-2">
-        {extension && <span className="caps mr-2">{extension}</span>}
+        {extension && <span className="small-label mr-2">{extension}</span>}
         {description}
       </span>
     )}
@@ -89,7 +89,7 @@ const MediaPreviewModal: FC<{
           src={resource.file!}
           controls
           autoPlay
-          className="block max-h-[75dvh] w-full rounded bg-navy-deep"
+          className="block max-h-[75dvh] w-full rounded-control bg-navy-deep"
         >
           {t('results.video.tagUnsupported')}
         </video>
@@ -98,7 +98,7 @@ const MediaPreviewModal: FC<{
         <img
           src={resource.file!}
           alt={resource.title}
-          className="mx-auto block max-h-[75dvh] max-w-full rounded object-contain"
+          className="mx-auto block max-h-[75dvh] max-w-full rounded-control object-contain"
         />
       )}
     </Modal>
@@ -316,11 +316,11 @@ const GuidesPage: FC = () => {
   };
 
   return (
-    <Page photo="fitters" title={t('guides.title')} subtitle={t('guides.subtitle')}>
+    <Page title={t('guides.title')} subtitle={t('guides.subtitle')}>
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <Breadcrumb breadcrumbs={breadcrumbs} onNavigate={handleBreadcrumbNavigate} />
-          {query.isSuccess && rows.length > 0 && <span className="caps shrink-0 tabular-nums">{rows.length}</span>}
+          {query.isSuccess && rows.length > 0 && <span className="small-label shrink-0 tabular-nums">{rows.length}</span>}
         </div>
 
         {!isRoot && (

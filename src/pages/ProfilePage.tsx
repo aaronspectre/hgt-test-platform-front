@@ -7,7 +7,7 @@ import { useCurrentSession, useMyHistory } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { positionOf } from '../utils/user';
-import { EmptyBlock, ErrorBlock, Notice, Page } from '../components/ui';
+import { EmptyBlock, ErrorBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDate } from '../utils/format';
@@ -108,7 +108,7 @@ const ProfilePage: FC = () => {
   const name = me?.name || user?.name || '';
   const position = positionOf(me, lang);
   const branch = (me as any)?.employee_data?.branch as string | undefined;
-  const workplace = [position, branch].filter(Boolean).join(' · ');
+  const workplace = [position, branch].filter(Boolean);
 
   const startButton = (
     <Link to="/surveys/select" className="btn btn-primary btn-lg">
@@ -118,8 +118,7 @@ const ProfilePage: FC = () => {
 
   return (
     <Page
-      photo="inspector"
-      eyebrow={workplace || t('profile.title')}
+      eyebrow={workplace.length > 0 ? <Meta parts={workplace} /> : t('profile.title')}
       title={name || t('profile.title')}
       actions={startButton}
     >
@@ -132,9 +131,9 @@ const ProfilePage: FC = () => {
       {myHistory.error ? (
         <ErrorBlock onRetry={() => myHistory.refetch()} />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className={`grid grid-cols-1 items-start gap-6 ${lastCompletedSession ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
           {/* Results history */}
-          <section className="panel order-2 min-w-0 overflow-hidden lg:order-1" aria-labelledby="results-title">
+          <section className="panel order-2 min-w-0 overflow-hidden xl:order-1" aria-labelledby="results-title">
             <div className="panel-head">
               <h2 id="results-title" className="panel-title">{t('profile.results')}</h2>
             </div>
@@ -186,7 +185,7 @@ const ProfilePage: FC = () => {
                             {formatDate(session.started_at)}
                           </td>
                           <td className="hidden text-right tabular-nums text-ink-2 md:table-cell">{session.attempt_number}</td>
-                          <td className="whitespace-nowrap text-right font-mono tabular-nums">
+                          <td className="whitespace-nowrap text-right tabular-nums">
                             {isCompleted ? (
                               <>
                                 <span className="text-[15px] font-medium">{session.score}</span>
@@ -209,30 +208,25 @@ const ProfilePage: FC = () => {
 
           {/* Last finished test at a glance */}
           {lastCompletedSession && (
-            <aside className="panel order-1 lg:order-2" aria-labelledby="last-result-title">
+            <aside className="panel order-1 xl:order-2" aria-labelledby="last-result-title">
               <div className="panel-head">
                 <h2 id="last-result-title" className="panel-title">{t('profile.lastResult')}</h2>
-                <span className="caps tabular-nums">{formatDate(lastCompletedSession.started_at)}</span>
+                <span className="small-label tabular-nums">{formatDate(lastCompletedSession.started_at)}</span>
               </div>
               <div className="panel-body">
                 <p className="text-sm text-ink-2">{lastCompletedSession.survey?.title}</p>
-                <div className="mt-4 flex items-baseline gap-2 font-mono tabular-nums">
-                  <span className={`text-5xl font-medium leading-none ${VERDICT_TEXT[lastVerdict]}`}>{lastSessionScore}</span>
+                <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+                  <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${VERDICT_TEXT[lastVerdict]}`}>{lastSessionScore}</span>
                   <span className="text-ink-3">/ {lastCompletedSession.total_points ?? 100}</span>
                 </div>
                 <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[lastVerdict]}`}>
                   {t(`session.scoreStatus.${lastVerdict}`)}
                 </p>
+                <ScoreMeter score={lastSessionScore} className="mt-5" />
 
                 {lastTotalQuestions > 0 && (
                   <>
-                    {/* Share of right, wrong and unanswered questions */}
-                    <div className="mt-5 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                      {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
-                        <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(lastCounts[outcome] / lastTotalQuestions) * 100}%` }} />
-                      ))}
-                    </div>
-                    <dl className="mt-3 space-y-1.5 text-sm">
+                    <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
                       {([
                         [t('session.correctAnswers'), lastCounts.correct, OUTCOME_MARKER.correct],
                         [t('session.incorrectAnswers'), lastCounts.incorrect, OUTCOME_MARKER.incorrect],
@@ -244,10 +238,10 @@ const ProfilePage: FC = () => {
                       ] as [string, number, string][]).map(([label, value, marker]) => (
                         <div key={label} className="flex items-center justify-between gap-3">
                           <dt className="flex items-center gap-2 text-ink-2">
-                            <span className={`h-2 w-2 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
+                            <span className={`h-2 w-2 rounded-full ${marker || 'border border-line-strong'}`} aria-hidden="true" />
                             {label}
                           </dt>
-                          <dd className="font-mono font-medium tabular-nums">{value}</dd>
+                          <dd className="tabular-nums font-medium">{value}</dd>
                         </div>
                       ))}
                     </dl>

@@ -383,10 +383,10 @@ export const RegisterForm: FC<Props> = () => {
 
               return (
                 <div className="mt-4">
-                  <dl className="divide-y divide-line rounded-md border border-line bg-sunken">
+                  <dl className="divide-y divide-line rounded-control border border-line bg-sunken">
                     {found.map((row) => (
                       <div key={row.label} className="px-3.5 py-2.5">
-                        <dt className="caps">{row.label}</dt>
+                        <dt className="small-label">{row.label}</dt>
                         <dd className="mt-0.5 break-words text-[15px] font-medium leading-snug">{row.value}</dd>
                       </div>
                     ))}

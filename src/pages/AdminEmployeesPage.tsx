@@ -290,7 +290,7 @@ const AdminEmployeesPage: FC = () => {
   // The "!" is needed because `.data-table th` in index.css outweighs plain utilities.
   const numberHead = '!text-right !whitespace-normal xl:!whitespace-nowrap [&>button]:text-right';
   // The extra right padding puts each number under the end of its heading, left of the sort arrows
-  const numberCell = 'text-right font-mono tabular-nums !pr-[34px]';
+  const numberCell = 'text-right tabular-nums !pr-[34px]';
   // The three secondary numbers are left out on phones
   const fromTablet = 'hidden md:table-cell';
 
@@ -301,7 +301,7 @@ const AdminEmployeesPage: FC = () => {
       title: t('table.name'),
       sortable: true,
       render: (value, user) => {
-        const workplace = [getLocalizedPosition(user), user.branch].filter(Boolean).join(' · ');
+        const workplace = [getLocalizedPosition(user), user.branch].filter(Boolean).join(', ');
         return (
           <div className="md:min-w-[12rem]">
             <button
@@ -387,7 +387,7 @@ const AdminEmployeesPage: FC = () => {
   ];
 
   const details: [string, ReactNode][] = selectedUser ? [
-    [t('auth.login'), <span className="font-mono">{selectedUser.phone_number || '—'}</span>],
+    [t('auth.login'), <span className="tabular-nums">{selectedUser.phone_number || '—'}</span>],
     ...(selectedUserBranch ? [[t('table.branch'), selectedUserBranch] as [string, ReactNode]] : []),
     ...(selectedUserPosition ? [[t('table.position'), selectedUserPosition] as [string, ReactNode]] : []),
     [t('table.dateJoined'), <span className="tabular-nums">{formatDate(selectedUser.date_joined)}</span>],
@@ -405,7 +405,6 @@ const AdminEmployeesPage: FC = () => {
 
   return (
     <Page
-      photo="crew"
       title={t('nav.employees')}
       subtitle={t('mod.employees.subtitle')}
       actions={
@@ -553,7 +552,7 @@ const AdminEmployeesPage: FC = () => {
           <ErrorBlock title={t('admin.errorLoadingDetails')} onRetry={() => userDetailsQuery.refetch()} />
         ) : selectedUser ? (
           <div className="space-y-6 pb-2">
-            <dl className="divide-y divide-line rounded border border-line text-sm">
+            <dl className="divide-y divide-line rounded-control border border-line text-sm">
               {details.map(([label, value]) => (
                 <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)]">
                   <dt className="text-ink-2">{label}</dt>
@@ -564,12 +563,12 @@ const AdminEmployeesPage: FC = () => {
 
             {statistics.length > 0 && (
               <section aria-labelledby="employee-statistics-title">
-                <h3 id="employee-statistics-title" className="caps mb-2">{t('admin.totalStatistics')}</h3>
-                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded border border-line bg-line sm:grid-cols-4">
+                <h3 id="employee-statistics-title" className="small-label mb-2">{t('admin.totalStatistics')}</h3>
+                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-line bg-line sm:grid-cols-4">
                   {statistics.map(([label, value]) => (
                     <div key={label} className="flex flex-col-reverse justify-end bg-surface px-4 py-3">
                       <dt className="mt-1 text-[13px] leading-snug text-ink-2">{label}</dt>
-                      <dd className="font-mono text-2xl font-medium tabular-nums leading-none">{value}</dd>
+                      <dd className="tabular-nums text-2xl font-medium leading-none">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -578,15 +577,15 @@ const AdminEmployeesPage: FC = () => {
 
             <section aria-labelledby="employee-history-title">
               <div className="mb-2 flex items-baseline justify-between gap-3">
-                <h3 id="employee-history-title" className="caps">{t('admin.testHistory')}</h3>
+                <h3 id="employee-history-title" className="small-label">{t('admin.testHistory')}</h3>
                 {selectedUserHistory.length > 0 && (
-                  <span className="font-mono text-xs tabular-nums text-ink-3">{selectedUserHistory.length}</span>
+                  <span className="tabular-nums text-xs text-ink-3">{selectedUserHistory.length}</span>
                 )}
               </div>
               {selectedUserHistory.length === 0 ? (
-                <p className="rounded border border-line px-4 py-4 text-sm text-ink-2">{t('mod.history.empty')}</p>
+                <p className="rounded-control border border-line px-4 py-4 text-sm text-ink-2">{t('mod.history.empty')}</p>
               ) : (
-                <div className="overflow-x-auto rounded border border-line">
+                <div className="overflow-x-auto rounded-control border border-line">
                   <table className="data-table">
                     <thead>
                       <tr>
@@ -629,7 +628,7 @@ const AdminEmployeesPage: FC = () => {
                               {formatDate(session.started_at)}
                             </td>
                             <td className="hidden text-right tabular-nums text-ink-2 sm:table-cell">{session.attempt_number}</td>
-                            <td className="whitespace-nowrap text-right font-mono tabular-nums">
+                            <td className="whitespace-nowrap text-right tabular-nums">
                               {isCompleted ? (
                                 <>
                                   <span className="text-[15px] font-medium">{session.score}</span>

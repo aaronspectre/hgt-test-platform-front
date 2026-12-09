@@ -1,4 +1,5 @@
 import type { FC, ReactNode } from 'react';
+import { CheckIcon } from '@heroicons/react/20/solid';
 import { useI18n } from "../../i18n";
 
 type Option = { key: string; label: string; };
@@ -38,8 +39,8 @@ const QuestionCard: FC<Props> = ({
   return (
     <section className="panel" aria-labelledby="question-title">
       <div className="px-5 pt-5 md:px-8 md:pt-7">
-        <div className="caps tabular-nums">{t('test.questionOf', { current: index, total })}</div>
-        <h2 id="question-title" className="mt-2 text-xl font-semibold leading-snug md:text-[22px]">{title}</h2>
+        <div className="text-sm font-medium tabular-nums text-brand">{t('test.questionOf', { current: index, total })}</div>
+        <h2 id="question-title" className="mt-2 text-xl font-semibold leading-snug tracking-[-0.01em] md:text-[22px]">{title}</h2>
         {multiple && !isOpen && <p className="mt-2 text-sm text-ink-3">{t('question.multipleHint')}</p>}
       </div>
 
@@ -61,26 +62,25 @@ const QuestionCard: FC<Props> = ({
               return (
                 <label
                   key={opt.key}
-                  className={`flex cursor-pointer items-stretch overflow-hidden rounded border transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${checked
-                    ? 'border-brand bg-brand-soft/60'
-                    : 'border-line-strong bg-surface hover:border-brand'}`}
+                  className={`flex min-h-[56px] cursor-pointer items-center gap-4 rounded-control border px-4 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${checked
+                    ? 'border-brand bg-brand-soft'
+                    : 'border-line-strong bg-surface hover:border-brand/60 hover:bg-sunken/50'}`}
                 >
+                  <input
+                    type={multiple ? 'checkbox' : 'radio'}
+                    name={`q-${index}`}
+                    className="sr-only"
+                    checked={checked}
+                    onChange={() => onToggle(opt.key)}
+                  />
+                  {/* The letter doubles as the mark: filled when chosen, square for several answers */}
                   <span aria-hidden="true"
-                    className={`flex w-11 shrink-0 items-center justify-center border-r font-mono text-[15px] font-medium ${checked
-                      ? 'border-brand bg-brand text-brand-ink'
-                      : 'border-line-strong bg-sunken text-ink-2'}`}>
-                    {opt.key}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center text-sm font-semibold transition-colors ${multiple ? 'rounded-[7px]' : 'rounded-full'} ${checked
+                      ? 'bg-brand text-brand-ink'
+                      : 'border border-line-strong bg-surface text-ink-2'}`}>
+                    {checked ? <CheckIcon className="h-4 w-4" /> : opt.key}
                   </span>
-                  <span className="flex-1 px-4 py-3 text-[15px] leading-snug">{opt.label}</span>
-                  <span className="flex items-center pr-4">
-                    <input
-                      type={multiple ? 'checkbox' : 'radio'}
-                      name={`q-${index}`}
-                      className="h-[18px] w-[18px] focus:ring-0 focus:ring-offset-0"
-                      checked={checked}
-                      onChange={() => onToggle(opt.key)}
-                    />
-                  </span>
+                  <span className={`flex-1 text-[15px] leading-snug ${checked ? 'font-medium text-ink' : ''}`}>{opt.label}</span>
                 </label>
               );
             })}

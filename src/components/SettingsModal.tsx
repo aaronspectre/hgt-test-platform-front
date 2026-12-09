@@ -48,7 +48,7 @@ export const SettingsModal: FC<Props> = ({ isOpen, onClose }) => {
       <dl className="divide-y divide-line border-y border-line">
         {rows.filter(([, value]) => !!value).map(([label, value]) => (
           <div key={label} className="grid grid-cols-[120px_1fr] gap-3 py-3">
-            <dt className="caps pt-0.5">{label}</dt>
+            <dt className="small-label pt-0.5">{label}</dt>
             <dd className="text-sm">{value}</dd>
           </div>
         ))}

@@ -136,7 +136,6 @@ const CreateCandidatePage: FC = () => {
 
   return (
     <Page
-      photo="canopy"
       title={t('admin.createCandidate')}
       subtitle={t('mod.candidate.subtitle')}
       back={{ to: '/admin/employees', label: t('nav.employees') }}
@@ -203,7 +202,7 @@ const CreateCandidatePage: FC = () => {
                       {...field}
                       id="candidate-password"
                       type={showPassword ? "text" : "password"}
-                      className={`input pr-11 ${showPassword ? 'font-mono' : ''}`}
+                      className={`input pr-11 ${showPassword ? 'tabular-nums' : ''}`}
                       autoComplete="new-password"
                       aria-invalid={!!errors.password}
                       aria-describedby="candidate-password-note"
@@ -248,7 +247,7 @@ const CreateCandidatePage: FC = () => {
                     {...field}
                     id="candidate-confirm"
                     type={showConfirmPassword ? "text" : "password"}
-                    className={`input pr-11 ${showConfirmPassword ? 'font-mono' : ''}`}
+                    className={`input pr-11 ${showConfirmPassword ? 'tabular-nums' : ''}`}
                     autoComplete="new-password"
                     aria-invalid={!!errors.confirmPassword}
                     aria-describedby={errors.confirmPassword ? 'candidate-confirm-note' : undefined}

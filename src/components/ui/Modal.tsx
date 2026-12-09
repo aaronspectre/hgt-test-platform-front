@@ -30,12 +30,12 @@ export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, footer
         <DialogPanel
           className={`flex w-full flex-col bg-surface text-ink shadow-pop ${WIDTH[size]} ${isDrawer
             ? 'h-full border-l border-line'
-            : 'max-h-[calc(100vh-2rem)] rounded-md border border-line'}`}>
+            : 'max-h-[calc(100vh-2rem)] rounded-overlay border border-line'}`}>
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <DialogTitle className="text-base font-semibold leading-snug">{title}</DialogTitle>
             {onClose && (
               <button type="button" onClick={onClose} aria-label={t('close')}
-                className="-m-1.5 rounded p-1.5 text-ink-3 hover:bg-sunken hover:text-ink">
+                className="-m-1.5 rounded-control p-1.5 text-ink-3 hover:bg-sunken hover:text-ink">
                 <XMarkIcon className="h-5 w-5" />
               </button>
             )}

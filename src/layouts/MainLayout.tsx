@@ -1,13 +1,16 @@
 import { Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import { LoadingBlock } from '../components/ui';
 
 export default function MainLayout() {
+  // The test screen has no sidebar, so its content takes the full width
+  const isTakingTest = useLocation().pathname === '/test';
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <main className="flex-1">
+      <main className={`flex-1 ${isTakingTest ? '' : 'lg:pl-sidebar'}`}>
         <Suspense fallback={<LoadingBlock />}>
           <Outlet />
         </Suspense>
