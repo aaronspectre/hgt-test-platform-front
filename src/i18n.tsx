@@ -475,40 +475,6 @@ const dictionary: Dictionary = {
 
   // Test Rules Page
   'rules.title': {uz: 'Test qoidalari', 'uz-cyrl': 'Тест қоидалари', ru: 'Правила теста'},
-  'rules.timing': {uz: 'Vaqt', 'uz-cyrl': 'Вақт', ru: 'Время'},
-  'rules.timingDesc': {
-    uz: 'Mashq testlari vaqt bilan cheklangan, lekin siz ularni pauza qilishingiz mumkin. Boshqa qurilmada davom ettirish uchun qaytadan boshlashingiz kerak. Biz to\'liq bo\'lmagan mashq testlarini 90 kundan keyin o\'chiramiz.',
-    'uz-cyrl': 'Машқ тестлари вақт билан чекланган, лекин сиз уларни пауза қилишингиз мумкин. Бошқа қурилмада давом этириш учун қайтадан бошлашингиз керак. Биз тўлиқ бўлмаган машқ тестларини 90 кундан кейин ўчирамиз.',
-    ru: 'Практические тесты ограничены по времени, но вы можете их приостанавливать. Чтобы продолжить на другом устройстве, вам нужно начать заново. Мы удаляем незавершенные практические тесты через 90 дней.'
-  },
-  'rules.scores': {uz: 'Ballar', 'uz-cyrl': 'Баллар', ru: 'Баллы'},
-  'rules.scoresDesc': {
-    uz: 'Mashq testini tugatganda, ballaringizni ko\'rish va shaxsiylashtirilgan o\'quv maslahatlarini olish uchun "Mening mashqlarim"ga o\'ting. Biz to\'liq bo\'lmagan mashq testlarini 90 kundan keyin o\'chiramiz.',
-    'uz-cyrl': 'Машқ тестини тугатганда, балларингизни кўриш ва шахсийлаштирилган ўқув маслаҳатларини олиш учун "Менинг машқларим"га ўтинг. Биз тўлиқ бўлмаган машқ тестларини 90 кундан кейин ўчирамиз.',
-    ru: 'Когда вы завершите практический тест, перейдите в "Мои практики", чтобы увидеть свои баллы и получить персонализированные советы по обучению. Мы удаляем незавершенные практические тесты через 90 дней.'
-  },
-  'rules.assistiveTech': {
-    uz: 'Yordamchi texnologiya (YT)',
-    'uz-cyrl': 'Ёрдамчи технология (ЁТ)',
-    ru: 'Вспомогательные технологии (ВТ)'
-  },
-  'rules.assistiveTechDesc': {
-    uz: 'Test uchun foydalanadigan har qanday YT bilan mashq qilishni unutmang. Agar siz bu yerda YT sozlamalarini sozlasangiz, test kunida bu qadamni takrorlashingiz kerak bo\'lishi mumkin.',
-    'uz-cyrl': 'Тест учун фойдаланадиган ҳар қандай ЁТ билан машқ қилишни унутманг. Агар сиз бу ерда ЁТ созламаларини созласангиз, тест кунида бу қадамни такрорлашингиз керак бўлиши мумкин.',
-    ru: 'Обязательно практикуйтесь с любыми ВТ, которые вы используете для тестирования. Если вы настроите параметры ВТ здесь, вам может потребоваться повторить этот шаг в день теста.'
-  },
-  'rules.noDeviceLock': {
-    uz: 'Qurilma qulfi yo\'q',
-    'uz-cyrl': 'Қурилма қулфи йўқ',
-    ru: 'Блокировка устройства отсутствует'
-  },
-  'rules.noDeviceLockDesc': {
-    uz: 'Biz mashq paytida qurilmangizni qulflamaymiz. Test kunida siz boshqa dasturlar yoki ilovalardan foydalanishdan cheklanadi.',
-    'uz-cyrl': 'Биз машқ пайтида қурилманингизни қулфламаймиз. Тест кунида сиз бошқа дастурлар ёки иловалардан фойдаланишдан чекланади.',
-    ru: 'Мы не блокируем ваше устройство во время практики. В день теста вам будет запрещено использовать другие программы или приложения.'
-  },
-  'rules.previous': {uz: 'Oldingi', 'uz-cyrl': 'Олдинги', ru: 'Предыдущий'},
-  'rules.next': {uz: 'Keyingi', 'uz-cyrl': 'Кейинги', ru: 'Следующий'},
 
   // Header Dropdown
   'header.myProfile': {uz: 'Mening profilim', 'uz-cyrl': 'Менинг профилим', ru: 'Мой профиль'},
@@ -1079,6 +1045,11 @@ const dictionary: Dictionary = {
     uz: 'Testni boshlash',
     'uz-cyrl': 'Тестни бошлаш',
     ru: 'Начать тест'
+  },
+  'surveySelection.attemptsUsed': {
+    uz: 'Bu test uchun urinishlar tugagan. Yana topshirish uchun moderatorga murojaat qiling.',
+    'uz-cyrl': 'Бу тест учун уринишлар тугаган. Яна топшириш учун модераторга мурожаат қилинг.',
+    ru: 'Попытки для этого теста исчерпаны. Чтобы пройти его ещё раз, обратитесь к модератору.'
   },
   'surveySelection.startError': {
     uz: "Testni boshlab bo'lmadi. Qayta urinib ko'ring.",

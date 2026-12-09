@@ -38,19 +38,20 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - `config.ts` — `BASE_URL` from `VITE_PUBLIC_API_URL` env var (defaults to `https://api.malaka.hududgaz.uz`)
 - `generated/` — **DO NOT EDIT** — Orval auto-generates `respondentWebAPI.ts` and `models/` from `swagger.json`. Orval config in `orval.config.cjs` uses `react-query` client mode with `customInstance` mutator. Swagger source: `https://api.savollar.leetcode.uz/api/schema/?format=json`
 - `mutator/custom-instance.ts` — Axios instance with request interceptor (adds JWT Bearer token + Accept-Language header) and response interceptor (automatic 401 → token refresh with queued retry, redirects to `/login` on refresh failure)
-- `auth.ts` — Auth hooks (`useLogin`, `usePasswordLogin`, `useRegister`, `useSendOtp`, `useRefresh`, `useUpdateUserProfile`) and `tokenStorage` helper for JWT access/refresh in localStorage. Also exports `logout()` and `handleAuthError()`
+- `auth.ts` — Auth hooks (`usePasswordLogin`, `useRegister`, `useRefresh`) and `tokenStorage` helper for JWT access/refresh in localStorage. Also exports `logout()` and `handleAuthError()`
 - `moderator.ts` — Wrapper hooks for moderator/admin API endpoints (`useModeratorUsers`, `useModeratorSurveys`, `useModeratorUserDetails`)
+- The generated client was not regenerated after 2026-12 and still has hooks for endpoints the backend removed (`/api/auth/send-otp/`, `/api/auth/login/`, user update routes); do not use those
 
 **Authentication Flow**:
-1. Login via OTP (`/login` → `/otp`) or password (`/login`)
-2. Registration at `/register` → profile completion at `/profile-completion`
+1. Login with login (phone number or PINFL) and password at `/login`. Sign-in by SMS code (OTP) and the profile-completion step were removed in 2026-12; the backend no longer has those endpoints, and users cannot edit their own account through the API.
+2. Registration at `/register`
 3. JWT tokens stored in localStorage (`accessToken`, `refreshToken`)
 4. `ProtectedRoute` component checks token validity via `tokenStorage.isAccessValid()` (decodes JWT exp)
 5. Custom axios instance auto-refreshes expired tokens and queues concurrent failing requests
 
 **Routing** (defined in `src/main.tsx`):
 - Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`
-- Auth routes under `<AuthLayout>`: `/login`, `/register`, `/otp`, `/profile-completion`
+- Auth routes under `<AuthLayout>`: `/login`, `/register`
 - Certificate route under `<CertificateLayout>`: `/certificate/:id`
 - All main app routes are wrapped with `<ProtectedRoute>`
 - Admin routes (`/admin/*`) use moderator API endpoints; access is gated by `user.is_moderator` flag
@@ -68,8 +69,9 @@ React + TypeScript + Vite application for an employee testing/certification plat
 
 **Components** (`src/components/`):
 - Barrel export in `src/components/index.ts` for shared components (Header, FaceVerificationModal, FaceMonitoring)
-- `auth/` — form components (LoginForm, RegisterForm, OtpForm, ProfileCompletionForm, FieldForm, FormButton, FormContainer)
+- `auth/` — form components (LoginForm, RegisterForm, FormButton, FormContainer)
 - `test/` — test-taking UI (ExamBar with the timer, QuestionCard, QuestionNavigator)
+- `ViolationRules.tsx` (+ `src/utils/violations.ts`) — a survey's counted violations and the count that ends the test; shown before the start (`/surveys/select`) and on the rules page (`/rules`), which lists each open test's time, question count and pass mark from the surveys API
 - Reusable shared components: `DataTable`, `StatusBadge`, `ConfirmationModal`, `SettingsModal`, `LoadingSvg`
 
 **Custom Hooks** (`src/hooks/`):

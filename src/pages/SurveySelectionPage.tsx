@@ -8,6 +8,8 @@ import { handleAuthError } from '../api/auth';
 import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
 import { useAuthStore } from '../stores/authStore';
 import { FaceVerificationModal } from '../components/FaceVerificationModal';
+import { ViolationRules } from '../components/ViolationRules';
+import { activeViolationRules, type ViolationRule } from '../utils/violations';
 
 type Survey = {
   id?: number;
@@ -19,8 +21,11 @@ type Survey = {
   max_attempts?: number;
   total_questions?: number;
   user_attempts?: number;
+  /** A session of this survey is still running: starting continues it */
+  has_active_session?: boolean;
+  /** False once the attempts are used up and no moderator has granted another */
   can_start?: boolean;
-  violation_rules?: { type: string; enabled: boolean; max_count: number; }[];
+  violation_rules?: ViolationRule[];
 };
 
 const SurveySelectionPage: FC = () => {
@@ -106,6 +111,12 @@ const SurveySelectionPage: FC = () => {
         return;
       }
       console.log('Failed to start survey:', error);
+      const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (code === 'max_attempts') {
+        setFaceVerificationError(t('surveySelection.attemptsUsed'));
+        surveysQuery.refetch();
+        return;
+      }
       setFaceVerificationError(t('surveySelection.startError') || 'Failed to start survey. Please try again.');
     }
   };
@@ -173,7 +184,8 @@ const SurveySelectionPage: FC = () => {
   };
 
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
-  const activeRules = (selected?.violation_rules ?? []).filter((rule) => rule.enabled);
+  const activeRules = activeViolationRules(selected?.violation_rules);
+  const attemptsUsed = selected?.can_start === false;
 
   return (
     <Page
@@ -256,29 +268,21 @@ const SurveySelectionPage: FC = () => {
               {selected && activeRules.length > 0 && (
                 <div>
                   <h3 className="caps mb-2">{t('prestart.monitoring')}</h3>
-                  <ul className="divide-y divide-line border-y border-line">
-                    {activeRules.map((rule) => (
-                      <li key={rule.type} className="flex items-baseline justify-between gap-4 py-2">
-                        <span>{t(`prestart.rule.${rule.type}`)}</span>
-                        <span className={`shrink-0 text-right text-[13px] ${rule.max_count > 0 ? 'font-semibold text-bad' : 'text-ink-3'}`}>
-                          {rule.max_count > 0 ? t('prestart.limit', { count: rule.max_count }) : t('prestart.recorded')}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <ViolationRules rules={activeRules} />
                 </div>
               )}
 
               <button
                 type="button"
                 onClick={handleStartTest}
-                disabled={startSurvey.isPending || !selectedSurvey}
+                disabled={startSurvey.isPending || !selectedSurvey || attemptsUsed}
                 className="btn btn-primary btn-lg w-full"
               >
                 {startSurvey.isPending && <Spinner className="h-4 w-4" />}
-                {t('surveySelection.startTest')}
+                {selected?.has_active_session ? t('test.continue') : t('surveySelection.startTest')}
               </button>
               {!selectedSurvey && <p className="text-[13px] text-ink-3">{t('prestart.chooseTest')}</p>}
+              {attemptsUsed && <p className="text-[13px] text-bad">{t('surveySelection.attemptsUsed')}</p>}
             </div>
           </aside>
         </div>
