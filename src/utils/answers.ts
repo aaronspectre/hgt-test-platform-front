@@ -1,7 +1,9 @@
 /** What became of one question of a session, as the result views show it */
 export type AnswerOutcome = 'correct' | 'incorrect' | 'unanswered';
 
-type QuestionWithAnswer = { answer?: { is_correct?: boolean | null } | null };
+type QuestionWithAnswer = {
+  answer?: { is_correct?: boolean | null; selected_choices?: unknown[] | null; text_answer?: string | null } | null;
+};
 
 /**
  * A question nobody answered is "unanswered", not "incorrect": a test that was ended
@@ -9,8 +11,14 @@ type QuestionWithAnswer = { answer?: { is_correct?: boolean | null } | null };
  * The score still counts it as not correct; that is the server's rule.
  */
 export const answerOutcome = (question: QuestionWithAnswer): AnswerOutcome => {
-  if (!question.answer) return 'unanswered';
-  return question.answer.is_correct ? 'correct' : 'incorrect';
+  const answer = question.answer;
+  if (!answer) return 'unanswered';
+  // The moderator API sends an empty, ungraded answer in place of a missing one
+  const isPlaceholder = answer.is_correct == null
+    && (answer.selected_choices?.length ?? 0) === 0
+    && !answer.text_answer?.trim();
+  if (isPlaceholder) return 'unanswered';
+  return answer.is_correct ? 'correct' : 'incorrect';
 };
 
 export const countOutcomes = (questions: QuestionWithAnswer[]) => {
