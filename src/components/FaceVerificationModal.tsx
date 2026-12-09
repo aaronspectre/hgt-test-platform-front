@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import * as faceapi from 'face-api.js';
 import { useI18n } from '../i18n';
+import { CheckIcon, XMarkIcon } from '@heroicons/react/20/solid';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { Spinner } from './ui';
 
 interface FaceVerificationModalProps {
   isOpen: boolean;
@@ -13,6 +15,18 @@ interface FaceVerificationModalProps {
   sessionId?: string;
   userId?: string;
 }
+
+// One descriptor out of several frames of the same face
+const averageDescriptors = (descriptors: Float32Array[]): number[] | null => {
+  if (descriptors.length === 0) return null;
+  const mean = new Array<number>(descriptors[0].length).fill(0);
+  descriptors.forEach((descriptor) => {
+    descriptor.forEach((value, index) => {
+      mean[index] += value / descriptors.length;
+    });
+  });
+  return mean;
+};
 
 export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
   isOpen,
@@ -44,7 +58,6 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
     [t]
   );
 
-  const totalSteps = verificationSteps.length;
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [stepInstruction, setStepInstruction] = useState<string>(verificationSteps[0]?.instruction ?? '');
   const currentStepIndexRef = useRef(0);
@@ -101,6 +114,12 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
     setIsDetecting(true);
     let consecutiveDetections = 0;
     let shouldContinueDetection = true;
+    // The reference for monitoring is the face looking straight at the camera (the first step).
+    // During the test the user faces the screen, so a reference taken with the head turned
+    // (the last step) would not match them.
+    let frontalDescriptors: Float32Array[] = [];
+    let referenceDescriptor: number[] | null = null;
+    let referenceImage: Blob | null = null;
 
     const detectFaces = async () => {
       if (!videoRef.current || !canvasRef.current || !shouldContinueDetection) return;
@@ -215,6 +234,13 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
             // Only increment if the face is in the correct position for this step
             consecutiveDetections++;
             setDetectionCount(consecutiveDetections);
+            if (requiredPosition === 'center') {
+              // Keep the descriptors of the current unbroken run of frontal frames
+              if (consecutiveDetections === 1) {
+                frontalDescriptors = [];
+              }
+              frontalDescriptors.push(detection.descriptor);
+            }
             console.log(`✅ Face Verification [${currentStep?.key}]: Valid face detected in correct position (yaw: ${yaw.toFixed(2)})! Count: ${consecutiveDetections}/${requiredDetectionsForStep}`);
           } else {
             // Reset count if face is not in correct position
@@ -235,6 +261,14 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
           // Check if we have enough consecutive detections for the current step
           if (consecutiveDetections >= requiredDetectionsForStep) {
             if (!isLastStep) {
+              if (requiredPosition === 'center') {
+                referenceDescriptor = averageDescriptors(frontalDescriptors);
+                // Frontal photo without the detection overlay, kept as the reference image
+                ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob((blob) => {
+                  referenceImage = blob;
+                }, 'image/jpeg', 0.95);
+              }
               console.log(`🎯 Face Verification: Step "${currentStep?.key}" completed. Moving to next step.`);
               consecutiveDetections = 0;
               setDetectionCount(0);
@@ -250,7 +284,8 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
             shouldContinueDetection = false;
             setIsDetecting(false);
 
-            const descriptorArray = detections[0]?.descriptor ? Array.from(detections[0].descriptor) : null;
+            const descriptorArray = referenceDescriptor
+              ?? (detections[0]?.descriptor ? Array.from(detections[0].descriptor) : null);
 
             // Mark face verification as completed in sessionStorage
             const currentSessionId = sessionId;
@@ -269,8 +304,9 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
               }
 
               canvas.toBlob((blob) => {
-                if (blob) {
-                  onSuccess(blob, descriptorArray);
+                const faceImage = referenceImage ?? blob;
+                if (faceImage) {
+                  onSuccess(faceImage, descriptorArray);
                 } else {
                   onError(t('faceVerification.captureError'));
                 }
@@ -428,149 +464,108 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
 
   // Render modal content to body using portal
   const modalContent = (
-    <>
-      {/* Overlay to block header area */}
-      <div className="fixed top-0 left-0 right-0 h-20 z-[55] pointer-events-auto bg-transparent" />
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true"
+      aria-labelledby="face-verification-title">
+      {/* Backdrop - do not close modal on click */}
+      <div className="absolute inset-0 bg-navy-deep/75" />
 
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-        {/* Backdrop - do not close modal on click */}
-        <div
-          className="absolute w-full h-full inset-0 bg-black bg-opacity-75 transition-opacity"
-        />
-
-        {/* Modal */}
-        <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full px-6 py-8  z-[99999]">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              {t('faceVerification.title')}
-            </h3>
-            <button
-              onClick={handleClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              disabled={isLoading}
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+      <div className="relative z-10 w-full max-w-3xl rounded-md border border-line bg-surface text-ink shadow-pop">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+          <div>
+            <h3 id="face-verification-title" className="text-base font-semibold">{t('faceVerification.title')}</h3>
+            {!isLoading && <p className="mt-1 text-sm text-ink-2">{t('faceVerification.multiStepIntro')}</p>}
           </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            disabled={isLoading}
+            aria-label={t('close')}
+            className="-m-1.5 rounded p-1.5 text-ink-3 hover:bg-sunken hover:text-ink disabled:opacity-50"
+          >
+            <XMarkIcon className="h-5 w-5" />
+          </button>
+        </div>
 
-          {/* Content */}
-          <div className="mb-6">
-            {isLoading ? (
-              <div className="text-center py-8">
-                <div className="w-16 h-16 mx-auto mb-4 bg-blue-100 rounded-full flex items-center justify-center">
-                  <svg className="w-8 h-8 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                </div>
-                <p className="text-gray-600">
-                  {t('faceVerification.loading')}
-                </p>
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-3 px-5 py-16 text-ink-2" role="status">
+            <Spinner />
+            <span className="text-sm font-medium">{t('faceVerification.loading')}</span>
+          </div>
+        ) : (
+          <div className="grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_240px]">
+            {/* Camera View */}
+            <div className="relative overflow-hidden rounded border border-line bg-navy-deep">
+              <video
+                ref={videoRef}
+                className="h-auto w-full"
+                autoPlay
+                muted
+                playsInline
+              />
+              <canvas
+                ref={canvasRef}
+                className="pointer-events-none absolute left-0 top-0 h-full w-full"
+              />
+            </div>
+
+            <div className="flex flex-col gap-4">
+              {/* The three poses, in order */}
+              <ol className="space-y-2">
+                {verificationSteps.map((step, index) => {
+                  const status = index < currentStepIndex ? 'completed' : index === currentStepIndex ? 'current' : 'upcoming';
+                  return (
+                    <li
+                      key={step.key}
+                      aria-current={status === 'current' ? 'step' : undefined}
+                      className={`flex items-center gap-3 rounded border px-3 py-2.5 ${status === 'current'
+                        ? 'border-brand bg-brand-soft/60'
+                        : 'border-line'}`}
+                    >
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-sm font-medium ${status === 'completed'
+                        ? 'bg-ok text-surface'
+                        : status === 'current' ? 'bg-brand text-brand-ink' : 'bg-sunken text-ink-3'}`}>
+                        {status === 'completed' ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : index + 1}
+                      </span>
+                      <span className={`text-sm ${status === 'upcoming' ? 'text-ink-3' : 'font-semibold'}`}>
+                        {status === 'current' ? stepInstruction : step.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {/* Detection Status */}
+              <div className="space-y-2 text-sm" aria-live="polite">
+                {isDetecting && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[13px] text-ink-2">
+                      <span>{t('faceVerification.detecting')}</span>
+                      <span className="font-mono tabular-nums">{detectionCount}/{requiredDetectionsForCurrentStep}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-sm bg-sunken">
+                      <div className="h-full bg-brand transition-[width]"
+                        style={{ width: `${Math.min(100, (detectionCount / Math.max(1, requiredDetectionsForCurrentStep)) * 100)}%` }} />
+                    </div>
+                  </div>
+                )}
+
+                {error && <div className="notice notice-bad">{error}</div>}
+
+                {detectionCount > 0 && detectionCount < requiredDetectionsForCurrentStep && !error && (
+                  <div className="notice notice-ok">{t('faceVerification.faceDetected')}</div>
+                )}
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="text-center">
-                  <p className="text-gray-600">
-                    {t('faceVerification.multiStepIntro')}
-                  </p>
-                </div>
-                <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 text-center">
-                  <p className="text-sm font-semibold text-blue-800">
-                    {t('faceVerification.stepProgress', { current: currentStepIndex + 1, total: totalSteps })}
-                  </p>
-                  <p className="text-sm text-blue-700 mt-1">
-                    {stepInstruction}
-                  </p>
-                </div>
-                <div className="flex justify-center gap-4">
-                  {verificationSteps.map((step, index) => {
-                    const status = index < currentStepIndex ? 'completed' : index === currentStepIndex ? 'current' : 'upcoming';
-                    const circleClass =
-                      status === 'completed'
-                        ? 'bg-green-500 text-white'
-                        : status === 'current'
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-gray-200 text-gray-500';
-                    return (
-                      <div key={step.key} className="flex flex-col items-center gap-2">
-                        <div className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-medium ${circleClass}`}>
-                          {index + 1}
-                        </div>
-                        <span className="text-xs text-gray-600 text-center w-20 leading-tight">
-                          {step.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Camera View */}
-                <div className="relative bg-gray-100 rounded-lg overflow-hidden">
-                  <video
-                    ref={videoRef}
-                    className="w-full h-auto"
-                    autoPlay
-                    muted
-                    playsInline
-                  />
-                  <canvas
-                    ref={canvasRef}
-                    className="absolute top-0 left-0 w-full h-full pointer-events-none"
-                  />
-                </div>
-
-                {/* Detection Status */}
-                <div className="text-center">
-                  {isDetecting && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                        <span className="text-sm text-gray-600">
-                          {t('faceVerification.detecting')}
-                        </span>
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {t('faceVerification.detectionProgress', {
-                          count: detectionCount,
-                          required: requiredDetectionsForCurrentStep
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {error && (
-                    <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">
-                      {error}
-                    </div>
-                  )}
-
-                  {detectionCount > 0 && detectionCount < requiredDetectionsForCurrentStep && !error && (
-                    <div className="text-green-600 text-sm bg-green-50 p-3 rounded-lg">
-                      {t('faceVerification.faceDetected')}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+            </div>
           </div>
+        )}
 
-          {/* Actions */}
-          <div className="flex justify-end gap-3">
-            <button
-              onClick={handleClose}
-              disabled={isLoading}
-              className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50"
-            >
-              {t('faceVerification.cancel')}
-            </button>
-          </div>
+        <div className="flex justify-end border-t border-line px-5 py-3.5">
+          <button type="button" onClick={handleClose} disabled={isLoading} className="btn btn-outline">
+            {t('faceVerification.cancel')}
+          </button>
         </div>
       </div>
-    </>
+    </div>
   );
 
   return typeof document !== 'undefined'

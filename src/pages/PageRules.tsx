@@ -1,102 +1,47 @@
 import type { FC } from 'react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { ACTION_BTN_STYLES, CARD_STYLES } from "../components/test/test.data.ts";
-import { useStartSurvey } from "../api/surveys.ts";
-import { useNavigate } from "react-router-dom";
-import { handleAuthError } from "../api/auth.ts";
-import { BackgroundWrapper } from "../components/BackgroundWrapper.tsx";
-import LoadingSvg from "../components/LoadingSvg.tsx";
+import { Page } from '../components/ui';
+
+// Text keys are `rules.<id>` and `rules.<id>Desc`
+const RULES = [
+  { id: 'timing', image: '/rule-1.png' },
+  { id: 'scores', image: '/rule-2.png' },
+  { id: 'assistiveTech', image: '/rule-3.png' },
+  { id: 'noDeviceLock', image: '/rule-4.png' },
+];
 
 const PageRules: FC = () => {
-  const {t} = useI18n();
-  const startSurvey = useStartSurvey();
-  const navigate = useNavigate();
-
-  const rules = [
-    {
-      id: 'timing',
-      title: t('rules.timing'),
-      description: t('rules.timingDesc'),
-      color: 'bg-[#FDFFF6]',
-      icon: <img className={'w-full'} src="/rule-1.png" alt=""/>
-    },
-    {
-      id: 'scores',
-      title: t('rules.scores'),
-      description: t('rules.scoresDesc'),
-      color: 'bg-[#F6FEFF]',
-      icon: <img className={'w-full'} src="/rule-2.png" alt=""/>
-    },
-    {
-      id: 'assistiveTech',
-      title: t('rules.assistiveTech'),
-      description: t('rules.assistiveTechDesc'),
-      color: 'bg-[#F8F6FF]',
-      icon: <img className={'w-full'} src="/rule-3.png" alt=""/>
-    },
-    {
-      id: 'noDeviceLock',
-      title: t('rules.noDeviceLock'),
-      description: t('rules.noDeviceLockDesc'),
-      color: 'bg-[#F6FFF9]',
-      icon: <img className={'w-full'} src="/rule-4.png" alt=""/>
-    }
-  ];
+  const { t } = useI18n();
 
   return (
-    <BackgroundWrapper>
-      <div className="min-h-screen md:p-6">
-        <main className="max-w-7xl mx-auto lg:px-8 py-6 md:py-8">
-          <h1 className="text-2xl font-bold text-[#1E293B] mb-4 md:mb-6">
-            {t('rules.title')}
-          </h1>
-
-          {/* Rules Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-6 md:mb-8">
-            {rules.map((rule, index) => (
-              <div
-                key={rule.id}
-                className={`rounded-[16px] shadow-sm border border-[#E2E8F0] p-4 md:p-6 ${rule.color}`}
-              >
-                <div className="">
-                  <div className="flex-shrink-0 mb-2.5 md:mb-4">
-                    <div
-                      className={`md:w-[140px] w-[100px] flex items-center justify-center ${index === 0 && 'md:w-[120px] w-[80px]'}`}>
-                      {rule.icon}
-                    </div>
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-xl font-bold text-[#1E293B] mb-2 md:mb-3">
-                      {rule.title}
-                    </h3>
-                    <p className="text-black text-base leading-relaxed">
-                      {rule.description}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Navigation */}
-          <div className={`${CARD_STYLES} !flex-row !py-6`}>
-            <span></span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => history.back()}
-                className={`${ACTION_BTN_STYLES} !bg-[#00A2DE] text-white`}>
-                <img src={'/icon/arrow-l-w.svg'} alt={'icon left'}/>
-              </button>
-              <button
-                onClick={() => navigate('/surveys/select')}
-                className={`${ACTION_BTN_STYLES} !bg-[#00A2DE] text-white !text-base`}>
-                {t('test.start')}
-              </button>
+    <Page
+      photo="safetyBoard"
+      title={t('rules.title')}
+      subtitle={t('results.rules.lead')}
+      actions={
+        <Link to="/surveys/select" className="btn btn-primary btn-lg">
+          {t('results.rules.chooseTest')}
+        </Link>
+      }
+    >
+      {/* One bordered block: the 1px gaps of the grid show the line colour as dividers */}
+      <ol className="grid gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-2">
+        {RULES.map((rule, index) => (
+          <li key={rule.id} className="flex items-start gap-4 bg-surface p-5 md:gap-5 md:p-6">
+            {/* The illustrations are drawn for a light background, so in both themes they sit on the same light plate as the logo */}
+            <span className="logo-plate h-12 w-12 shrink-0 justify-center border border-line p-1 sm:h-16 sm:w-16 sm:p-1.5">
+              <img src={rule.image} alt="" className="max-h-full max-w-full" />
+            </span>
+            <div className="min-w-0">
+              <div className="caps font-mono tabular-nums">{String(index + 1).padStart(2, '0')}</div>
+              <h2 className="mt-1 text-base font-semibold leading-snug">{t(`rules.${rule.id}`)}</h2>
+              <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-ink-2">{t(`rules.${rule.id}Desc`)}</p>
             </div>
-          </div>
-        </main>
-      </div>
-    </BackgroundWrapper>
+          </li>
+        ))}
+      </ol>
+    </Page>
   );
 };
 

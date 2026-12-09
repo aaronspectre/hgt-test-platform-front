@@ -1,123 +1,143 @@
 import type { FC } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import * as faceapi from 'face-api.js';
 import { useI18n } from '../i18n';
-import { useProctorHeartbeat, useProctorRecordViolation, useModeratorSessionViolations, useProctorUploadChunk } from '../api/surveys';
+import {
+  recordViolation,
+  sendProctorHeartbeat,
+  uploadProctorChunk,
+  type ApiViolationType,
+  type ViolationRule
+} from '../api/surveys';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import { logout } from '../api/auth';
-import { useAuthStore } from '../stores/authStore';
+
+export type ViolationType = 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch';
 
 interface FaceMonitoringProps {
   isActive: boolean;
   sessionId: string; // Required for server communication
-  userId?: string; // Add userId for proctor API
-  onViolation: (violationType: 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch') => void;
+  userId?: string; // Not needed any more: the proctor API knows the user from the token
+  onViolation: (violationType: ViolationType) => void;
+  /** Called after the user closes the notice that the server ended the test for violations. */
   onTestTerminated: () => void;
   checkInterval?: number; // milliseconds between checks
   referenceDescriptor?: number[] | null; // Reference descriptor captured during verification
+  /** The survey's rules (`survey.violation_rules`). A disabled violation type is not reported. */
+  violationRules?: ViolationRule[] | null;
+  /** The camera stream once it is open, and null when it is released: lets the page show a self-view. */
+  onStream?: (stream: MediaStream | null) => void;
 }
 
 interface ViolationAlertProps {
   isOpen: boolean;
-  violationType: 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch';
+  violationType: ViolationType;
   shouldTerminate: boolean;
+  /** How many violations of this type are recorded and how many end the test; null when the survey sets no limit. */
+  progress: { count: number; max: number; } | null;
   onClose: () => void;
 }
 
-// Map internal violation types to API violation types
-type APIViolationType = 'no_face' | 'multiple_face' | 'one_face' | 'another_tab' | 'switch_tab' | 'error_netwrok';
-
-const mapViolationTypeToAPI = (violationType: 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch'): APIViolationType => {
-  switch (violationType) {
-    case 'no_face':
-      return 'no_face';
-    case 'multiple_faces':
-      return 'multiple_face';
-    case 'face_lost':
-      return 'no_face'; // Face lost is treated as no face
-    case 'tab_switched':
-      return 'switch_tab';
-    case 'face_mismatch':
-      return 'one_face';
-    default:
-      return 'no_face';
-  }
+// Violation names as the API stores them
+const API_VIOLATION_TYPE: Record<ViolationType, ApiViolationType> = {
+  no_face: 'no_face',
+  face_lost: 'no_face', // a lost camera picture is counted as "no face"
+  multiple_faces: 'multiple_face',
+  face_mismatch: 'one_face',
+  tab_switched: 'switch_tab'
 };
 
-interface MaxWarningsModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+/**
+ * Detection tuning.
+ *
+ * A violation is reported only when the same problem shows up in several checks in a row
+ * (one check every `checkInterval`, 3 seconds on the test page), so a single bad frame never
+ * counts. For fewer warnings raise the `...Checks` values or loosen the thresholds; do the
+ * opposite to make the monitoring stricter.
+ */
+const DETECTION = {
+  /** TinyFaceDetector input size (a multiple of 32). */
+  inputSize: 320,
+  /** Lowest detector score that still counts as "a face is in the frame". */
+  presenceScore: 0.3,
+  /** A second face counts only when the detector is this sure about it... */
+  extraFaceScore: 0.6,
+  /** ...and it is at least this wide compared to the main face (ignores people far in the background). */
+  extraFaceRelativeWidth: 0.4,
+  /** Identity is compared only on a confident, roughly frontal face: a turned head shifts the descriptor. */
+  identityScore: 0.5,
+  identityMaxYaw: 0.35,
+  /** Descriptor distance above which the face is treated as another person (face-api.js suggests 0.6). */
+  mismatchDistance: 0.65,
+  /** Checks in a row before a violation is reported. */
+  noFaceChecks: 4,
+  cameraLostChecks: 4,
+  multipleFacesChecks: 3,
+  mismatchChecks: 3,
+  /** No "no face" violations while the camera and the models are still starting. */
+  startupGraceMs: 10000
+} as const;
 
+const TAB_SWITCH = {
+  /** Losing focus while the page stays visible (a click on the browser UI, a system popup) counts only after this long. */
+  blurGraceMs: 2000,
+  /** While the user stays away, the violation is counted again this often. */
+  repeatMs: 30000
+} as const;
 
-const MaxWarningsModal: FC<MaxWarningsModalProps> = ({
-  isOpen,
-  onClose
-}) => {
-  const { t } = useI18n();
-  const navigate = useNavigate();
+/** Shortest time between two reports of the same violation. */
+const REPORT_COOLDOWN_MS = 1500;
 
-  useBodyScrollLock(isOpen);
+const ACTIVE_SESSION_STATUSES = ['started', 'in_progress'];
 
-  const handleClose = () => {
-    onClose();
-    // Terminate test and redirect to main page
-    logout();
-    navigate('/', { replace: true });
-  };
+type DetectedFace = {
+  score: number;
+  width: number;
+  /** Head turn, 0 = facing the camera, about ±1 = profile. */
+  yaw: number;
+  descriptor: Float32Array | null;
+};
 
-  if (!isOpen) return null;
+type FrameResult =
+  | { camera: false; }
+  | { camera: true; faceCount: number; main: DetectedFace | null; };
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div className="absolute w-full h-full inset-0 bg-red-600 bg-opacity-90 transition-opacity" />
+type AwayState = {
+  graceTimer?: ReturnType<typeof setTimeout>;
+  repeatTimer?: ReturnType<typeof setInterval>;
+};
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full p-6 z-10">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-              <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900">
-              {t('faceMonitoring.maxWarningsTitle')}
-            </h3>
-          </div>
-        </div>
+// Head turn estimated from the nose position between the two sides of the jaw
+const estimateYaw = (landmarks: faceapi.FaceLandmarks68): number => {
+  const points = landmarks.positions;
+  const left = points[1];
+  const right = points[15];
+  const nose = points[30];
+  const halfWidth = Math.abs(right.x - left.x) / 2;
+  if (!halfWidth) return 0;
+  return (nose.x - (left.x + right.x) / 2) / halfWidth;
+};
 
-        {/* Content */}
-        <div className="mb-6">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-            <p className="text-red-800 text-sm font-medium">
-              {t('faceMonitoring.maxWarningsReached')}
-            </p>
-          </div>
-        </div>
+// Pick the examinee's face and count the faces that matter
+const countFaces = (faces: DetectedFace[]): { main: DetectedFace | null; count: number; } => {
+  if (faces.length === 0) return { main: null, count: 0 };
 
-        {/* Actions */}
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={handleClose}
-            className="px-4 py-2 rounded-lg transition-colors bg-red-600 hover:bg-red-700 text-white"
-          >
-            {t('faceMonitoring.close')}
-          </button>
-        </div>
-      </div>
-    </div>
+  const confident = faces.filter((face) => face.score >= DETECTION.extraFaceScore);
+  // The main face is the largest one the detector is sure about, or else its best guess
+  const main = confident.length > 0
+    ? confident.reduce((best, face) => (face.width > best.width ? face : best))
+    : faces.reduce((best, face) => (face.score > best.score ? face : best));
+  const extras = confident.filter(
+    (face) => face !== main && face.width >= main.width * DETECTION.extraFaceRelativeWidth
   );
+
+  return { main, count: 1 + extras.length };
 };
 
 const ViolationAlert: FC<ViolationAlertProps> = ({
   isOpen,
   violationType,
   shouldTerminate,
+  progress,
   onClose
 }) => {
   const { t } = useI18n();
@@ -181,51 +201,44 @@ const ViolationAlert: FC<ViolationAlertProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="alertdialog" aria-modal="true"
+      aria-labelledby="violation-alert-title">
       {/* Backdrop */}
-      <div className="absolute w-full h-full inset-0 bg-red-500 bg-opacity-75 transition-opacity" />
+      <div className="absolute inset-0 bg-navy-deep/75" />
 
-      {/* Alert Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full p-6 z-10">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-              <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900">
-              {isLastAttempt ? t('faceMonitoring.testTerminated') : t('faceMonitoring.violationWarning')}
-            </h3>
+      {/* Alert */}
+      <div className="relative z-10 w-full max-w-md rounded-md border border-line border-t-4 border-t-bad-fill bg-surface text-ink shadow-pop">
+        <div className="px-5 pb-5 pt-4">
+          <div className="caps !text-bad">
+            {isLastAttempt ? t('faceMonitoring.testTerminated') : t('faceMonitoring.violationWarning')}
           </div>
-        </div>
+          <h3 id="violation-alert-title" className="mt-1.5 text-lg font-semibold leading-snug">
+            {getViolationMessage()}
+          </h3>
+          {isLastAttempt && (
+            <p className="mt-2 text-sm text-ink-2">{t('faceMonitoring.maxWarningsTitle')}</p>
+          )}
 
-        {/* Content */}
-        <div className="mb-6">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-            <p className="text-red-800 text-sm font-medium">
-              {getViolationMessage()}
-            </p>
-          </div>
-
-          {!isLastAttempt && (
-            <div className="text-center text-sm text-gray-600">
-              {t('faceMonitoring.autoCloseCountdown', { seconds: remainingSeconds })}
+          {!isLastAttempt && progress && (
+            <div className="mt-4 flex items-center gap-3">
+              {/* One square per allowed violation: filled ones are already used up */}
+              <div className="flex gap-1" aria-hidden="true">
+                {Array.from({ length: Math.min(progress.max, 12) }).map((_, index) => (
+                  <span key={index}
+                    className={`h-3 w-3 rounded-[1px] ${index < progress.count ? 'bg-bad-fill' : 'border border-line-strong'}`} />
+                ))}
+              </div>
+              <span className="text-sm font-semibold text-bad">{t('faceMonitoring.violationCount', progress)}</span>
             </div>
           )}
         </div>
 
-        {/* Actions */}
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className={`px-4 py-2 rounded-lg transition-colors ${isLastAttempt
-              ? 'bg-red-600 hover:bg-red-700 text-white'
-              : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-              }`}
-          >
+        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3.5">
+          <span className="text-[13px] text-ink-3">
+            {!isLastAttempt && t('faceMonitoring.autoCloseCountdown', { seconds: remainingSeconds })}
+          </span>
+          <button type="button" onClick={onClose} autoFocus
+            className={`btn ${isLastAttempt ? 'btn-danger-solid' : 'btn-outline'}`}>
             {isLastAttempt ? t('faceMonitoring.close') : t('faceMonitoring.continue')}
           </button>
         </div>
@@ -234,54 +247,51 @@ const ViolationAlert: FC<ViolationAlertProps> = ({
   );
 };
 
+
 export const FaceMonitoring: FC<FaceMonitoringProps> = ({
   isActive,
   sessionId,
-  userId, // Add userId parameter
   onViolation,
   onTestTerminated,
-  checkInterval = 1500, // default to 1.5 seconds for faster detection cadence
-  referenceDescriptor
+  checkInterval = 3000,
+  referenceDescriptor,
+  violationRules,
+  onStream
 }) => {
-  const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunkNumberRef = useRef<number>(0);
   const currentChunkStartTimeRef = useRef<number>(0);
   const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const hiddenMonitorIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const consecutiveNoFaceCountRef = useRef<number>(0);
-  const consecutiveMultipleFacesCountRef = useRef<number>(0);
-  const consecutiveGoodDetectionsRef = useRef<number>(0);
-  const consecutiveMismatchCountRef = useRef<number>(0);
   const referenceDescriptorRef = useRef<Float32Array | null>(null);
 
+  // Monitoring state lives in refs: it is read from timers and must never be stale
+  const countersRef = useRef({ noFace: 0, cameraLost: 0, multipleFaces: 0, mismatch: 0 });
+  const monitoringStartedAtRef = useRef<number>(0);
+  const lastReportAtRef = useRef<Partial<Record<ApiViolationType, number>>>({});
+  const awayRef = useRef<AwayState | null>(null);
+  const stoppedRef = useRef<boolean>(false); // nothing is checked or reported any more
+  const terminatedRef = useRef<boolean>(false); // the server ended the test for violations
+
   const [isModelsLoaded, setIsModelsLoaded] = useState(false);
-  const [isMonitoring, setIsMonitoring] = useState(false);
   const [showViolationAlert, setShowViolationAlert] = useState(false);
-  const [showMaxWarningsModal, setShowMaxWarningsModal] = useState(false);
-  const [currentViolationType, setCurrentViolationType] = useState<'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch'>('no_face');
-  const [lastViolationTime, setLastViolationTime] = useState<number>(0);
-  const violationCooldown = 1500; // shorter cooldown between violations for faster feedback
-  const hiddenTabCheckInterval = 1500; // how often to re-check hidden tab violations
-  const faceMismatchThreshold = 0.58; // Euclidean distance threshold for face mismatch detection
+  const [currentViolationType, setCurrentViolationType] = useState<ViolationType>('no_face');
+  const [violationProgress, setViolationProgress] = useState<{ count: number; max: number; } | null>(null);
+  const [isTerminated, setIsTerminated] = useState(false);
 
-  // Get user from auth store to check if moderator
-  const { user } = useAuthStore();
-  const isModerator = user?.is_moderator || false;
-
-  // Proctor API hooks
-  const proctorHeartbeat = useProctorHeartbeat();
-  const proctorRecordViolation = useProctorRecordViolation();
-  const proctorUploadChunk = useProctorUploadChunk();
-  
-  // Only fetch violations for moderators
-  const violationCountQuery = useModeratorSessionViolations(isModerator ? sessionId : undefined);
-  const serverViolationCount = (violationCountQuery.data as { violation_count?: number; })?.violation_count || 0;
-  const shouldTerminate = (violationCountQuery.data as { should_terminate?: boolean; })?.should_terminate || false;
+  // Latest props for the timers
+  const rulesRef = useRef(violationRules);
+  const onViolationRef = useRef(onViolation);
+  const onTestTerminatedRef = useRef(onTestTerminated);
+  const onStreamRef = useRef(onStream);
+  useEffect(() => {
+    rulesRef.current = violationRules;
+    onViolationRef.current = onViolation;
+    onTestTerminatedRef.current = onTestTerminated;
+    onStreamRef.current = onStream;
+  });
 
   // Apply reference descriptor from verification (if available)
   useEffect(() => {
@@ -291,15 +301,6 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
     }
   }, [referenceDescriptor]);
 
-  // Update violation alert when server count changes
-  useEffect(() => {
-    if (serverViolationCount > 0 && !showViolationAlert) {
-
-      setShowViolationAlert(true);
-    }
-  }, [serverViolationCount, showViolationAlert]);
-
-  // Page Visibility API detection
   // Load face-api.js models
   useEffect(() => {
     const loadModels = async () => {
@@ -322,49 +323,11 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
     }
   }, [isActive]);
 
-  // Initialize camera when monitoring starts
-  useEffect(() => {
-    const initializeCamera = async () => {
-      if (!isActive || !isModelsLoaded) return;
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            width: { ideal: 320 },
-            height: { ideal: 240 },
-            facingMode: 'user'
-          }
-        });
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          streamRef.current = stream;
-
-          videoRef.current.onloadedmetadata = () => {
-            videoRef.current?.play();
-            startMonitoring();
-          };
-
-          // Monitor video element errors
-          videoRef.current.onerror = () => {
-            console.log('❌ Face Monitoring: Video element error');
-          };
-        }
-      } catch (error) {
-        console.log('❌ Face Monitoring: Failed to initialize camera', error);
-      }
-    };
-
-    initializeCamera();
-
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, isModelsLoaded]);
+  // A violation type the survey switched off is not reported. Unknown rules: the server decides.
+  const isEnabled = useCallback((type: ViolationType) => {
+    const rule = rulesRef.current?.find((item) => item.type === API_VIOLATION_TYPE[type]);
+    return rule ? rule.enabled : true;
+  }, []);
 
   // Capture snapshot from video frame
   const captureSnapshot = useCallback(async (): Promise<Blob | null> => {
@@ -416,18 +379,16 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       const chunkFile = new File([videoBlob], `chunk-${chunkNumber}.webm`, { type: normalizedMimeType });
 
       try {
-        await proctorUploadChunk.mutateAsync({
-          data: {
-            session_id: sessionId,
-            chunk_number: chunkNumber,
-            video_chunk: chunkFile,
-            duration_seconds: chunkDuration,
-            start_time: chunkStartTime,
-            end_time: chunkEndTime,
-            has_audio: hasAudio,
-            resolution: resolution,
-            fps: 15, // Standard FPS for webcam
-          },
+        await uploadProctorChunk({
+          session_id: sessionId,
+          chunk_number: chunkNumber,
+          video_chunk: chunkFile,
+          duration_seconds: chunkDuration,
+          start_time: chunkStartTime,
+          end_time: chunkEndTime,
+          has_audio: hasAudio,
+          resolution: resolution,
+          fps: 15 // Standard FPS for webcam
         });
 
         console.log('✅ Face Monitoring: Chunk uploaded successfully', {
@@ -437,13 +398,13 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
           resolution,
           startTime: new Date(chunkStartTime).toISOString(),
           endTime: new Date(chunkEndTime).toISOString(),
-          mimeType: normalizedMimeType,
+          mimeType: normalizedMimeType
         });
       } catch (error) {
         console.log('❌ Face Monitoring: Failed to upload chunk:', error);
       }
     });
-  }, [sessionId, proctorUploadChunk]);
+  }, [sessionId]);
 
   // Start video recording
   const startVideoRecording = useCallback(() => {
@@ -458,12 +419,17 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       return;
     }
 
+    // One recorder at a time: a second one would upload the same video twice
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      return;
+    }
+
     try {
       // Only reset chunk number on first start (not on restarts)
       if (chunkNumberRef.current === 0) {
-        currentChunkStartTimeRef.current = Date.now();
         console.log('✅ Face Monitoring: Starting new recording session, chunk number: 0');
       }
+      currentChunkStartTimeRef.current = Date.now();
 
       // Try different WebM codecs in order of preference.
       // We avoid MP4 containers because the backend expects WebM chunks and FFmpeg will fail otherwise.
@@ -519,378 +485,390 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
   // Stop video recording
   const stopVideoRecording = useCallback(() => {
     const mediaRecorder = mediaRecorderRef.current;
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      // Request final data before stopping
-      mediaRecorder.requestData();
-
-      // Stop after a brief delay to allow final data to be captured
-      setTimeout(() => {
-        mediaRecorder.stop();
-        console.log('✅ Face Monitoring: Video recording stopped, total chunks:', chunkNumberRef.current);
-      }, 100);
-    }
     mediaRecorderRef.current = null;
     // Don't reset chunk number - it should continue throughout the session
     // chunkNumberRef.current will be reset only when component unmounts
-  }, []);
-
-  type FaceDetectionResult = {
-    faceCount: number;
-    confidence: number;
-    descriptor?: Float32Array | null;
-  };
-
-  const detectFace = useCallback(async (): Promise<FaceDetectionResult | null> => {
-    if (!videoRef.current || !isModelsLoaded) return null;
-
-    const video = videoRef.current;
-
-    // Check if video stream is active and receiving frames
-    if (!video.srcObject) {
-      console.log('⚠️ Face Monitoring: Video stream not available');
-      return { faceCount: 0, confidence: 0, descriptor: null };
-    }
-
-    // Check if video is playing and has valid dimensions
-    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      console.log('⚠️ Face Monitoring: Video not ready or has invalid dimensions', {
-        readyState: video.readyState,
-        width: video.videoWidth,
-        height: video.videoHeight
-      });
-      return { faceCount: 0, confidence: 0, descriptor: null };
-    }
-
-    // Check if stream tracks are active
-    const stream = video.srcObject as MediaStream;
-    const videoTrack = stream.getVideoTracks()[0];
-    if (!videoTrack || videoTrack.readyState !== 'live' || !videoTrack.enabled) {
-      console.log('⚠️ Face Monitoring: Video track not active', {
-        hasTrack: !!videoTrack,
-        readyState: videoTrack?.readyState,
-        enabled: videoTrack?.enabled
-      });
-      return { faceCount: 0, confidence: 0, descriptor: null };
-    }
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
 
     try {
-      const detections = await faceapi
-        .detectAllFaces(
-          video,
-          new faceapi.TinyFaceDetectorOptions({
-            inputSize: 320, // Larger input size for better detection
-            scoreThreshold: 0.4 // Lower threshold to detect faces at angles
-          })
-        )
-        .withFaceLandmarks()
-        .withFaceDescriptors();
-
-      // Log detailed face detection data for server communication
-      console.log('📊 Face Detection Data:', {
-        timestamp: new Date().toISOString(),
-        faceCount: detections.length,
-        detections: detections.map(detection => ({
-          confidence: detection.detection.score,
-          box: {
-            x: detection.detection.box.x,
-            y: detection.detection.box.y,
-            width: detection.detection.box.width,
-            height: detection.detection.box.height
-          },
-          hasDescriptor: !!detection.descriptor
-        })),
-        videoDimensions: {
-          width: video.videoWidth,
-          height: video.videoHeight
-        }
-      });
-
-      // Send heartbeat to proctor API
-      if (sessionId && userId) {
-        try {
-          await proctorHeartbeat.mutateAsync({
-            data: {
-              session_id: sessionId,
-              face_count: detections.length,
-              confidence_score: detections.length > 0 ? detections[0].detection.score : 0,
-              timestamp: new Date().toISOString(),
-            },
-          });
-        } catch (error) {
-          console.log('❌ Face Monitoring: Failed to send heartbeat:', error);
-        }
-      }
-
-      return {
-        faceCount: detections.length,
-        confidence: detections.length > 0 ? detections[0].detection.score : 0,
-        descriptor: detections.length === 1 ? detections[0].descriptor : null
-      };
+      // Stopping hands over the last recorded data through ondataavailable
+      mediaRecorder.stop();
+      console.log('✅ Face Monitoring: Video recording stopped, total chunks:', chunkNumberRef.current);
     } catch (error) {
-      console.log('❌ Face Monitoring: Face detection error occurred', error);
-      return null;
+      console.log('❌ Face Monitoring: Failed to stop video recording:', error);
     }
-  }, [sessionId, userId, isModelsLoaded, proctorHeartbeat]);
+  }, []);
 
-  const handleTabSwitch = useCallback(async () => {
-    const now = Date.now();
-
-    // Check cooldown period
-    if (now - lastViolationTime < violationCooldown) {
-      return;
+  const releaseCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      onStreamRef.current?.(null);
     }
+    if (videoRef.current) {
+      videoRef.current.onloadedmetadata = null;
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  // The user is back on the test page
+  const endAway = useCallback(() => {
+    const away = awayRef.current;
+    if (!away) return;
+    if (away.graceTimer !== undefined) clearTimeout(away.graceTimer);
+    if (away.repeatTimer !== undefined) clearInterval(away.repeatTimer);
+    awayRef.current = null;
+  }, []);
+
+  // The server ended the test because a violation limit was reached
+  const endForViolations = useCallback((violationType: ViolationType) => {
+    if (terminatedRef.current) return;
+    terminatedRef.current = true;
+    stoppedRef.current = true;
+
+    endAway();
+    stopVideoRecording();
+    // Give the recorder a moment to hand over its last chunk before the camera goes off
+    window.setTimeout(releaseCamera, 500);
+
+    setCurrentViolationType(violationType);
+    setIsTerminated(true);
+    setShowViolationAlert(true);
+  }, [endAway, stopVideoRecording, releaseCamera]);
+
+  // Show the warning and report the violation; the server counts it and decides what follows
+  const reportViolation = useCallback(async (
+    violationType: ViolationType,
+    seen?: { faceCount?: number; confidence?: number; }
+  ) => {
+    if (stoppedRef.current || !sessionId || !isEnabled(violationType)) return;
 
     // Only record violation if on test page
-    const isOnTestPage = window.location.pathname.includes('test');
-    if (!isOnTestPage) {
+    if (!window.location.pathname.includes('test')) {
       console.log('⚠️ Face Monitoring: Not on test page, skipping violation recording');
       return;
     }
 
-    if (!showViolationAlert) {
-      setCurrentViolationType('tab_switched');
-      setShowViolationAlert(true);
-    } else {
-      setCurrentViolationType('tab_switched');
-    }
-    setLastViolationTime(now);
+    const apiType = API_VIOLATION_TYPE[violationType];
+    const now = Date.now();
+    if (now - (lastReportAtRef.current[apiType] ?? 0) < REPORT_COOLDOWN_MS) return;
+    lastReportAtRef.current[apiType] = now;
+
+    setCurrentViolationType(violationType);
+    setViolationProgress(null);
+    setShowViolationAlert(true);
 
     try {
       // Capture snapshot before reporting violation
       const snapshot = await captureSnapshot();
 
-      // Report tab switch violation to proctor API
-      if (sessionId) {
-        await proctorRecordViolation.mutateAsync({
-          data: {
-            session_id: sessionId,
-            violation_type: mapViolationTypeToAPI('tab_switched'),
-            snapshot: snapshot || undefined,
-            face_count: 0,
-            confidence_score: 0,
-          },
-        });
+      const result = await recordViolation({
+        session_id: sessionId,
+        violation_type: apiType,
+        snapshot: snapshot || undefined,
+        face_count: seen?.faceCount ?? 0,
+        confidence_score: seen?.confidence ?? 0
+      });
+
+      if (result.session_terminated) {
+        endForViolations(violationType);
+        return;
       }
-    } catch (error) {
-      console.log('❌ Face Monitoring: Failed to report tab switch violation:', error);
-    }
 
-    onViolation('tab_switched');
-  }, [sessionId, lastViolationTime, violationCooldown, showViolationAlert, proctorRecordViolation, onViolation, captureSnapshot]);
-
-  const startHiddenMonitor = useCallback(() => {
-    if (hiddenMonitorIntervalRef.current) return;
-    hiddenMonitorIntervalRef.current = setInterval(() => {
-      handleTabSwitch();
-    }, hiddenTabCheckInterval);
-  }, [handleTabSwitch, hiddenTabCheckInterval]);
-
-  const stopHiddenMonitor = useCallback(() => {
-    if (hiddenMonitorIntervalRef.current) {
-      clearInterval(hiddenMonitorIntervalRef.current);
-      hiddenMonitorIntervalRef.current = null;
-    }
-  }, []);
-
-
-  const handleViolation = useCallback(async (violationType: 'no_face' | 'multiple_faces' | 'face_lost' | 'face_mismatch', detectionData?: { faceCount?: number; confidence?: number; descriptorDistance?: number; }) => {
-    const now = Date.now();
-
-    // Check cooldown period
-    if (now - lastViolationTime < violationCooldown) {
-      return;
-    }
-
-    // Only record violation if on test page
-    const isOnTestPage = window.location.pathname.includes('test');
-    if (!isOnTestPage) {
-      console.log('⚠️ Face Monitoring: Not on test page, skipping violation recording');
-      return;
-    }
-
-    if (!showViolationAlert || currentViolationType !== violationType) {
-      setCurrentViolationType(violationType);
-      if (!showViolationAlert) {
-        setShowViolationAlert(true);
+      if (result.recorded === false) {
+        // Not counted: the survey does not track this violation, or the session is already over
+        setShowViolationAlert(false);
+        if (result.session_status && !ACTIVE_SESSION_STATUSES.includes(result.session_status)) {
+          stoppedRef.current = true;
+        }
+        return;
       }
-    }
-    setLastViolationTime(now);
 
-    try {
-      // Capture snapshot before reporting violation
-      const snapshot = await captureSnapshot();
-
-      // Report violation to proctor API
-      if (sessionId) {
-        await proctorRecordViolation.mutateAsync({
-          data: {
-            session_id: sessionId,
-            violation_type: mapViolationTypeToAPI(violationType),
-            snapshot: snapshot || undefined,
-            face_count: detectionData?.faceCount ?? 0,
-            confidence_score: detectionData?.confidence ?? 0,
-          },
-        });
-      }
+      // With a limit set for this violation, show how close the user is to it
+      setViolationProgress(
+        result.max_count && result.type_count
+          ? { count: result.type_count, max: result.max_count }
+          : null
+      );
     } catch (error) {
       console.log('❌ Face Monitoring: Failed to report violation:', error);
     }
 
-    onViolation(violationType);
-  }, [sessionId, lastViolationTime, violationCooldown, showViolationAlert, currentViolationType, proctorRecordViolation, onViolation, captureSnapshot]);
+    onViolationRef.current(violationType);
+  }, [sessionId, isEnabled, captureSnapshot, endForViolations]);
 
-  const startMonitoring = useCallback(() => {
-    if (!isActive || !isModelsLoaded) return;
+  // The user left the test page: another tab, another window, a minimized browser.
+  // Leaving counts once, however many browser events announce it, and again only if the user stays away.
+  const beginAway = useCallback(() => {
+    const away = awayRef.current;
 
-    setIsMonitoring(true);
-
-    // Reset consecutive detection counters when starting monitoring
-    consecutiveNoFaceCountRef.current = 0;
-    consecutiveMultipleFacesCountRef.current = 0;
-    consecutiveGoodDetectionsRef.current = 0;
-    consecutiveMismatchCountRef.current = 0;
-
-    // Start video recording
-    startVideoRecording();
-
-    const processDetection = async () => {
-      // Check stream status before detection
-      const video = videoRef.current;
-      if (video && streamRef.current) {
-        const videoTrack = streamRef.current.getVideoTracks()[0];
-        if (!videoTrack || videoTrack.readyState !== 'live' || !videoTrack.enabled || videoTrack.muted) {
-          console.log('⚠️ Face Monitoring: Stream track is inactive', {
-            hasTrack: !!videoTrack,
-            readyState: videoTrack?.readyState,
-            enabled: videoTrack?.enabled,
-            muted: videoTrack?.muted
-          });
-          consecutiveNoFaceCountRef.current++;
-          consecutiveMultipleFacesCountRef.current = 0;
-          consecutiveGoodDetectionsRef.current = 0;
-
-          if (consecutiveNoFaceCountRef.current >= 2) {
-            handleViolation('face_lost', { faceCount: 0, confidence: 0 });
-            consecutiveNoFaceCountRef.current = 0;
-          }
-          return;
-        }
+    if (away) {
+      // Lost focus first, hidden now: no reason to wait for the grace period any more
+      if (document.hidden && away.graceTimer !== undefined) {
+        clearTimeout(away.graceTimer);
+        away.graceTimer = undefined;
+        reportViolation('tab_switched');
       }
-
-      const detectionResult = await detectFace();
-
-      if (detectionResult === null) {
-        // Detection failed (error occurred)
-        consecutiveNoFaceCountRef.current++;
-        consecutiveMultipleFacesCountRef.current = 0; // Reset multiple faces counter
-        consecutiveGoodDetectionsRef.current = 0; // Reset good detection counter
-
-        // Only trigger violation after 3 consecutive failures
-        if (consecutiveNoFaceCountRef.current >= 3) {
-          handleViolation('face_lost', { faceCount: 0, confidence: 0 });
-          consecutiveNoFaceCountRef.current = 0; // Reset after violation
-        }
-        return;
-      }
-
-      if (detectionResult.faceCount === 0) {
-        // No face detected - increment counter
-        consecutiveNoFaceCountRef.current++;
-        consecutiveMultipleFacesCountRef.current = 0; // Reset multiple faces counter
-        consecutiveGoodDetectionsRef.current = 0; // Reset good detection counter
-
-        // Only trigger violation after 3 consecutive failures
-        if (consecutiveNoFaceCountRef.current >= 3) {
-          handleViolation('no_face', { faceCount: 0, confidence: 0 });
-          consecutiveNoFaceCountRef.current = 0; // Reset after violation
-        }
-        return;
-      }
-
-      if (detectionResult.faceCount > 1) {
-        // Multiple faces detected - increment counter
-        consecutiveMultipleFacesCountRef.current++;
-        consecutiveNoFaceCountRef.current = 0; // Reset no face counter
-        consecutiveGoodDetectionsRef.current = 0; // Reset good detection counter
-
-        // Trigger violation after 2 consecutive detections (more sensitive for multiple faces)
-        if (consecutiveMultipleFacesCountRef.current >= 2) {
-          handleViolation('multiple_faces', {
-            faceCount: detectionResult.faceCount,
-            confidence: detectionResult.confidence
-          });
-          consecutiveMultipleFacesCountRef.current = 0; // Reset after violation
-        }
-        return;
-      }
-
-      // Exactly one face detected - evaluate identity
-      consecutiveNoFaceCountRef.current = 0;
-      consecutiveMultipleFacesCountRef.current = 0;
-      const descriptor = detectionResult.descriptor;
-
-      if (descriptor) {
-        if (!referenceDescriptorRef.current) {
-          referenceDescriptorRef.current = descriptor;
-          console.log('🎯 Face Monitoring: Reference face descriptor captured for identity validation');
-        } else {
-          const reference = referenceDescriptorRef.current;
-          const distance = faceapi.euclideanDistance(Array.from(reference), Array.from(descriptor));
-          console.log(`🆔 Face Monitoring: Descriptor distance ${distance.toFixed(4)} (threshold ${faceMismatchThreshold})`);
-
-          if (distance > faceMismatchThreshold) {
-            consecutiveMismatchCountRef.current++;
-            consecutiveGoodDetectionsRef.current = 0;
-
-            if (consecutiveMismatchCountRef.current >= 2) {
-              handleViolation('face_mismatch', {
-                faceCount: detectionResult.faceCount,
-                confidence: detectionResult.confidence,
-                descriptorDistance: distance
-              });
-              consecutiveMismatchCountRef.current = 0;
-            }
-            return;
-          }
-        }
-      }
-
-      // Good detection of the verified user - reset violation counters
-      consecutiveMismatchCountRef.current = 0;
-      consecutiveGoodDetectionsRef.current++;
-    };
-
-    // Start periodic face detection
-    intervalRef.current = setInterval(processDetection, checkInterval);
-    // Run immediately for quicker feedback
-    processDetection();
-
-  }, [isActive, isModelsLoaded, detectFace, checkInterval, handleViolation, startVideoRecording]);
-
-  useEffect(() => {
-    if (!isActive) {
-      stopHiddenMonitor();
       return;
     }
 
+    const next: AwayState = {};
+    awayRef.current = next;
+
+    if (document.hidden) {
+      reportViolation('tab_switched');
+    } else {
+      next.graceTimer = setTimeout(() => {
+        next.graceTimer = undefined;
+        reportViolation('tab_switched');
+      }, TAB_SWITCH.blurGraceMs);
+    }
+
+    next.repeatTimer = setInterval(() => {
+      reportViolation('tab_switched');
+    }, TAB_SWITCH.repeatMs);
+  }, [reportViolation]);
+
+  // Look at the current camera frame
+  const readFrame = useCallback(async (): Promise<FrameResult> => {
+    const video = videoRef.current;
+    const videoTrack = streamRef.current?.getVideoTracks()[0];
+
+    // The camera must be delivering a picture
+    if (
+      !video || !videoTrack ||
+      videoTrack.readyState !== 'live' || !videoTrack.enabled || videoTrack.muted ||
+      video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0
+    ) {
+      console.log('⚠️ Face Monitoring: No camera picture', {
+        hasTrack: !!videoTrack,
+        trackState: videoTrack?.readyState,
+        enabled: videoTrack?.enabled,
+        muted: videoTrack?.muted,
+        videoReadyState: video?.readyState
+      });
+      return { camera: false };
+    }
+
+    const options = new faceapi.TinyFaceDetectorOptions({
+      inputSize: DETECTION.inputSize,
+      scoreThreshold: DETECTION.presenceScore
+    });
+
+    let faces: DetectedFace[];
+    if (isEnabled('face_mismatch')) {
+      const detections = await faceapi
+        .detectAllFaces(video, options)
+        .withFaceLandmarks()
+        .withFaceDescriptors();
+      faces = detections.map((item) => ({
+        score: item.detection.score,
+        width: item.detection.box.width,
+        yaw: estimateYaw(item.landmarks),
+        descriptor: item.descriptor
+      }));
+    } else {
+      // Identity is not checked for this survey: finding the faces is enough
+      const detections = await faceapi.detectAllFaces(video, options);
+      faces = detections.map((item) => ({
+        score: item.score,
+        width: item.box.width,
+        yaw: 0,
+        descriptor: null
+      }));
+    }
+
+    const { main, count } = countFaces(faces);
+
+    console.log('📊 Face Detection Data:', {
+      timestamp: new Date().toISOString(),
+      detected: faces.map((face) => ({ score: Number(face.score.toFixed(2)), width: Math.round(face.width) })),
+      countedFaces: count
+    });
+
+    return { camera: true, faceCount: count, main };
+  }, [isEnabled]);
+
+  // One monitoring check
+  const runCheck = useCallback(async () => {
+    if (stoppedRef.current) return;
+
+    const counters = countersRef.current;
+    const isStarting = Date.now() - monitoringStartedAtRef.current < DETECTION.startupGraceMs;
+
+    let frame: FrameResult;
+    try {
+      frame = await readFrame();
+    } catch (error) {
+      console.log('❌ Face Monitoring: Face detection error occurred', error);
+      frame = { camera: false };
+    }
+
+    // The test may have ended while the frame was being analysed
+    if (stoppedRef.current) return;
+
+    if (!frame.camera) {
+      counters.cameraLost += 1;
+      if (!isStarting && counters.cameraLost >= DETECTION.cameraLostChecks) {
+        counters.cameraLost = 0;
+        reportViolation('face_lost', { faceCount: 0, confidence: 0 });
+      }
+      return;
+    }
+    counters.cameraLost = 0;
+
+    const confidence = frame.main?.score ?? 0;
+
+    // Send heartbeat to proctor API. It must not wait for the user profile in the local
+    // store: after a password login that store stays empty, and no heartbeat was ever sent.
+    if (sessionId) {
+      sendProctorHeartbeat({
+        session_id: sessionId,
+        face_count: frame.faceCount,
+        confidence_score: confidence
+      }).catch((error) => {
+        console.log('❌ Face Monitoring: Failed to send heartbeat:', error);
+      });
+    }
+
+    if (!frame.main) {
+      counters.multipleFaces = 0;
+      counters.noFace += 1;
+      if (!isStarting && counters.noFace >= DETECTION.noFaceChecks) {
+        counters.noFace = 0;
+        reportViolation('no_face', { faceCount: 0, confidence: 0 });
+      }
+      return;
+    }
+    counters.noFace = 0;
+
+    if (frame.faceCount > 1) {
+      counters.multipleFaces += 1;
+      if (counters.multipleFaces >= DETECTION.multipleFacesChecks) {
+        counters.multipleFaces = 0;
+        reportViolation('multiple_faces', { faceCount: frame.faceCount, confidence });
+      }
+      return;
+    }
+    counters.multipleFaces = 0;
+
+    // Exactly one face: is it still the person who passed the verification?
+    const face = frame.main;
+    const isReliable = face.score >= DETECTION.identityScore && Math.abs(face.yaw) <= DETECTION.identityMaxYaw;
+    if (!face.descriptor || !isReliable) {
+      // Head turned or a weak detection: the descriptor is not trustworthy, so it proves nothing either way
+      return;
+    }
+
+    const reference = referenceDescriptorRef.current;
+    if (!reference) {
+      referenceDescriptorRef.current = face.descriptor;
+      console.log('🎯 Face Monitoring: Reference face descriptor captured for identity validation');
+      return;
+    }
+
+    const distance = faceapi.euclideanDistance(reference, face.descriptor);
+    console.log(`🆔 Face Monitoring: Descriptor distance ${distance.toFixed(4)} (threshold ${DETECTION.mismatchDistance})`);
+
+    if (distance <= DETECTION.mismatchDistance) {
+      counters.mismatch = 0;
+      return;
+    }
+
+    counters.mismatch += 1;
+    if (counters.mismatch >= DETECTION.mismatchChecks) {
+      counters.mismatch = 0;
+      reportViolation('face_mismatch', { faceCount: 1, confidence });
+    }
+  }, [sessionId, readFrame, reportViolation]);
+
+  // Camera, recording and the check loop. Exactly one loop runs while monitoring is active.
+  useEffect(() => {
+    if (!isActive || !isModelsLoaded) return;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    stoppedRef.current = terminatedRef.current;
+    monitoringStartedAtRef.current = Date.now();
+    countersRef.current = { noFace: 0, cameraLost: 0, multipleFaces: 0, mismatch: 0 };
+
+    const initializeCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 320 },
+            height: { ideal: 240 },
+            facingMode: 'user'
+          }
+        });
+
+        const video = videoRef.current;
+        if (cancelled || !video) {
+          // Monitoring stopped while the camera was opening
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
+        streamRef.current = stream;
+        video.srcObject = stream;
+        onStreamRef.current?.(stream);
+        video.onloadedmetadata = () => {
+          video.play().catch(() => { /* autoplay of a muted video does not fail in practice */ });
+          startVideoRecording();
+        };
+
+        // Monitor video element errors
+        video.onerror = () => {
+          console.log('❌ Face Monitoring: Video element error');
+        };
+      } catch (error) {
+        console.log('❌ Face Monitoring: Failed to initialize camera', error);
+      }
+    };
+
+    // Each check is scheduled after the previous one finished, so checks never overlap
+    const tick = async () => {
+      try {
+        await runCheck();
+      } catch (error) {
+        console.log('❌ Face Monitoring: Check failed', error);
+      }
+      if (!cancelled) {
+        timer = setTimeout(tick, checkInterval);
+      }
+    };
+
+    initializeCamera();
+    timer = setTimeout(tick, checkInterval);
+
+    return () => {
+      cancelled = true;
+      stoppedRef.current = true;
+      if (timer !== undefined) clearTimeout(timer);
+      stopVideoRecording();
+      releaseCamera();
+    };
+  }, [isActive, isModelsLoaded, checkInterval, runCheck, startVideoRecording, stopVideoRecording, releaseCamera]);
+
+  // Leaving the test page: tab switch, another window, minimized browser
+  useEffect(() => {
+    if (!isActive) return;
+
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        handleTabSwitch();
-        startHiddenMonitor();
-      } else {
-        stopHiddenMonitor();
+        beginAway();
+      } else if (document.hasFocus()) {
+        endAway();
       }
     };
 
     const handleWindowBlur = () => {
-      if (isActive) {
-        handleTabSwitch();
-        startHiddenMonitor();
-      }
+      beginAway();
     };
 
     const handleWindowFocus = () => {
-      stopHiddenMonitor();
+      endAway();
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -901,54 +879,25 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
+      endAway();
     };
-  }, [isActive, handleTabSwitch, startHiddenMonitor, stopHiddenMonitor]);
+  }, [isActive, beginAway, endAway]);
 
-  const stopMonitoring = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-
-    // Stop video recording
-    stopVideoRecording();
-    stopHiddenMonitor();
-
-    setIsMonitoring(false);
-
-  }, [stopVideoRecording, stopHiddenMonitor]);
+  // Reset chunk counter on unmount (session ended)
+  useEffect(() => {
+    return () => {
+      chunkNumberRef.current = 0;
+      currentChunkStartTimeRef.current = 0;
+    };
+  }, []);
 
   const handleViolationAlertClose = useCallback(() => {
     setShowViolationAlert(false);
 
-    // Server will handle termination logic
-
-  }, []);
-
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      stopMonitoring();
-      stopVideoRecording();
-      stopHiddenMonitor();
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-      // Reset chunk counter on unmount (session ended)
-      chunkNumberRef.current = 0;
-      currentChunkStartTimeRef.current = 0;
-    };
-  }, [stopMonitoring, stopVideoRecording, stopHiddenMonitor]);
-
-  // Start/stop monitoring based on isActive
-  useEffect(() => {
-    if (isActive && isModelsLoaded && !isMonitoring) {
-      startMonitoring();
-    } else if (!isActive && isMonitoring) {
-      stopMonitoring();
+    if (terminatedRef.current) {
+      onTestTerminatedRef.current();
     }
-  }, [isActive, isModelsLoaded, isMonitoring, startMonitoring, stopMonitoring]);
+  }, []);
 
   return (
     <>
@@ -971,18 +920,10 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       <ViolationAlert
         isOpen={showViolationAlert}
         violationType={currentViolationType}
-        shouldTerminate={shouldTerminate}
+        shouldTerminate={isTerminated}
+        progress={violationProgress}
         onClose={handleViolationAlertClose}
       />
-
-      {/* Max Warnings Modal */}
-      <MaxWarningsModal
-        isOpen={showMaxWarningsModal}
-        onClose={() => {
-          setShowMaxWarningsModal(false);
-        }}
-      />
-
     </>
   );
 };

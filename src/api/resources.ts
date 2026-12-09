@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 export interface UsefulResource {
   id: number;
   title: string;
+  description?: string | null;
   resource_type: 'folder' | 'file' | 'link';
   url: string | null;
   file: string | null;

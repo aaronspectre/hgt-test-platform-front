@@ -2,11 +2,11 @@ import type { FC } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
+import { ArrowPathIcon } from '@heroicons/react/20/solid';
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
-import { BackgroundWrapper } from '../components/BackgroundWrapper';
-import { PageTransition } from '../components/animations';
-import { CARD_STYLES } from '../components/test/test.data';
+import { Notice, Page, Spinner } from '../components/ui';
 
 type CreateCandidateFormValues = {
   phone_number: string;
@@ -15,7 +15,13 @@ type CreateCandidateFormValues = {
   confirmPassword: string;
 };
 
-const authInputStyle = 'block !border-1 w-full !text-[#64748B] focus:!text-black !text-base !h-11 !rounded-xl border-[#E2E8F0] focus:ring-[#00A2DE] focus:border-[#00A2DE] px-3 py-2';
+type ServerErrors = {
+  error?: string;
+  detail?: string;
+  phone_number?: string[];
+  name?: string[];
+  password?: string[];
+};
 
 const CreateCandidatePage: FC = () => {
   const {t} = useI18n();
@@ -29,7 +35,6 @@ const CreateCandidatePage: FC = () => {
     handleSubmit,
     formState: {errors},
     setError,
-    watch,
     setValue,
     getValues,
     clearErrors,
@@ -42,8 +47,6 @@ const CreateCandidatePage: FC = () => {
       confirmPassword: '',
     },
   });
-
-  const password = watch('password');
 
   // Generate secure password
   const generatePassword = () => {
@@ -77,7 +80,7 @@ const CreateCandidatePage: FC = () => {
     required: t('auth.passwordRequired'),
     minLength: {
       value: 8,
-      message: t('auth.passwordMinLength')
+      message: t('mod.candidate.passwordMin')
     }
   };
 
@@ -96,7 +99,7 @@ const CreateCandidatePage: FC = () => {
     try {
       setIsSubmitting(true);
 
-      const response = await customInstance({
+      await customInstance({
         method: 'POST',
         url: '/api/moderator/users/create-candidate/',
         data: {
@@ -109,8 +112,8 @@ const CreateCandidatePage: FC = () => {
       // Show success message and navigate back
       alert(t('admin.candidateCreatedSuccess'));
       navigate('/admin/employees');
-    } catch (error: any) {
-      const errorData = error?.response?.data;
+    } catch (error) {
+      const errorData = (error as { response?: { data?: ServerErrors } })?.response?.data;
       if (errorData) {
         if (errorData.error) {
           setError('root', {type: 'server', message: errorData.error});
@@ -132,191 +135,156 @@ const CreateCandidatePage: FC = () => {
   };
 
   return (
-    <BackgroundWrapper>
-      <PageTransition>
-        <div className="md:p-6">
-          <section className={CARD_STYLES}>
-            <div className="">
-              <h3 className="text-xl md:text-2xl font-semibold mb-6">{t('admin.createCandidate')}</h3>
+    <Page
+      photo="canopy"
+      title={t('admin.createCandidate')}
+      subtitle={t('mod.candidate.subtitle')}
+      back={{ to: '/admin/employees', label: t('nav.employees') }}
+    >
+      <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off" className="panel max-w-[640px]">
+        <div className="panel-body space-y-5">
+          {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
 
-              <form onSubmit={handleSubmit(onSubmit)} className="" autoComplete="off">
-                {errors.root && (
-                  <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg">
-                    {errors.root.message}
-                  </div>
-                )}
+          <div>
+            <label htmlFor="candidate-phone" className="field-label">{t('auth.phone')}</label>
+            <Controller
+              name="phone_number"
+              control={control}
+              rules={{required: t('auth.phoneRequired')}}
+              render={({field}) => (
+                <input
+                  {...field}
+                  id="candidate-phone"
+                  type="text"
+                  placeholder={t('auth.phonePlaceholder')}
+                  className="input"
+                  autoComplete="username"
+                  aria-invalid={!!errors.phone_number}
+                  aria-describedby="candidate-phone-note"
+                />
+              )}
+            />
+            {errors.phone_number
+              ? <p id="candidate-phone-note" className="field-error">{errors.phone_number.message}</p>
+              : <p id="candidate-phone-note" className="field-hint">{t('mod.candidate.loginHint')}</p>}
+          </div>
 
-                <div className="mb-6">
-                  <label className="block text-base text-black font-medium mb-1.5">{t('auth.phone')}</label>
-                  <Controller
-                    name="phone_number"
-                    control={control}
-                    rules={{required: t('auth.phoneRequired')}}
-                    render={({field}) => (
-                      <input
-                        {...field}
-                        type="text"
-                        placeholder={t('auth.phonePlaceholder')}
-                        className={authInputStyle}
-                        autoComplete="username"
-                      />
-                    )}
-                  />
-                  {errors.phone_number && (
-                    <p className="text-red-600 text-base mt-1">{errors.phone_number.message}</p>
-                  )}
-                </div>
+          <div>
+            <label htmlFor="candidate-name" className="field-label">{t('auth.fullName')}</label>
+            <Controller
+              name="name"
+              control={control}
+              rules={{required: t('auth.nameRequired')}}
+              render={({field}) => (
+                <input
+                  {...field}
+                  id="candidate-name"
+                  type="text"
+                  className="input"
+                  autoComplete="name"
+                  aria-invalid={!!errors.name}
+                  aria-describedby={errors.name ? 'candidate-name-note' : undefined}
+                />
+              )}
+            />
+            {errors.name && <p id="candidate-name-note" className="field-error">{errors.name.message}</p>}
+          </div>
 
-                <div className="mb-6">
-                  <label className="block text-base text-black font-medium mb-1.5">{t('auth.name')}</label>
-                  <Controller
-                    name="name"
-                    control={control}
-                    rules={{required: t('auth.nameRequired')}}
-                    render={({field}) => (
-                      <input
-                        {...field}
-                        type="text"
-                        placeholder={t('auth.fullNamePlaceholder')}
-                        className={authInputStyle}
-                        autoComplete="name"
-                      />
-                    )}
-                  />
-                  {errors.name && (
-                    <p className="text-red-600 text-base mt-1">{errors.name.message}</p>
-                  )}
-                </div>
-
-                <div className="mb-6">
-                  <label className="block text-base text-black font-medium mb-1.5">{t('auth.password')}</label>
-                  <div className="relative flex gap-2">
-                    <Controller
-                      name="password"
-                      control={control}
-                      rules={passwordValidationRules}
-                      render={({field}) => (
-                        <input
-                          {...field}
-                          type={showPassword ? "text" : "password"}
-                          placeholder={t('auth.passwordPlaceholder')}
-                          className={authInputStyle + ' flex-1 pr-10'}
-                          autoComplete="new-password"
-                        />
-                      )}
+          <div>
+            <label htmlFor="candidate-password" className="field-label">{t('auth.password')}</label>
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Controller
+                  name="password"
+                  control={control}
+                  rules={passwordValidationRules}
+                  render={({field}) => (
+                    <input
+                      {...field}
+                      id="candidate-password"
+                      type={showPassword ? "text" : "password"}
+                      className={`input pr-11 ${showPassword ? 'font-mono' : ''}`}
+                      autoComplete="new-password"
+                      aria-invalid={!!errors.password}
+                      aria-describedby="candidate-password-note"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-[127px] flex items-center px-3 text-gray-500 hover:text-gray-700"
-                    >
-                      {showPassword ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                             stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                        </svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                             stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                        </svg>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={generatePassword}
-                      className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl border border-gray-300 transition-colors whitespace-nowrap flex items-center gap-2"
-                      title={t('auth.generatePassword')}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                           stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                      </svg>
-                      <span className="hidden sm:inline">{t('auth.generatePassword')}</span>
-                    </button>
-                  </div>
-                  {errors.password && (
-                    <p className="text-red-600 text-base mt-1">{errors.password.message}</p>
                   )}
-                </div>
-
-                <div className="mb-6">
-                  <label className="block text-base text-black font-medium mb-1.5">{t('auth.confirmPassword')}</label>
-                  <div className="relative">
-                    <Controller
-                      name="confirmPassword"
-                      control={control}
-                      rules={confirmPasswordValidationRules}
-                      render={({field}) => (
-                        <input
-                          {...field}
-                          type={showConfirmPassword ? "text" : "password"}
-                          placeholder={t('auth.confirmPasswordPlaceholder')}
-                          className={authInputStyle + ' pr-10'}
-                          autoComplete="new-password"
-                        />
-                      )}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
-                    >
-                      {showConfirmPassword ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                             stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                        </svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                             stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  {errors.confirmPassword && (
-                    <p className="text-red-600 text-base mt-1">{errors.confirmPassword.message}</p>
-                  )}
-                </div>
-
-                <div className="mb-4 p-3 bg-yellow-100 border border-yellow-400 text-yellow-700 rounded-lg">
-                  <p className="text-sm">{t('admin.candidateExpirationWarning')}</p>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/employees')}
-                    className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium"
-                  >
-                    {t('cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex-1 px-6 py-3 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
-                  >
-                    {isSubmitting ? t('admin.creating') : t('admin.create')}
-                  </button>
-                </div>
-              </form>
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-3 hover:text-ink"
+                >
+                  {showPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={generatePassword}
+                className="btn btn-outline h-11 shrink-0"
+                title={t('mod.candidate.generate')}
+              >
+                <ArrowPathIcon className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('mod.candidate.generate')}</span>
+                <span className="sr-only sm:hidden">{t('mod.candidate.generate')}</span>
+              </button>
             </div>
-          </section>
+            {errors.password
+              ? <p id="candidate-password-note" className="field-error">{errors.password.message}</p>
+              : <p id="candidate-password-note" className="field-hint">{t('mod.candidate.passwordHint')}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="candidate-confirm" className="field-label">{t('auth.confirmPassword')}</label>
+            <div className="relative">
+              <Controller
+                name="confirmPassword"
+                control={control}
+                rules={confirmPasswordValidationRules}
+                render={({field}) => (
+                  <input
+                    {...field}
+                    id="candidate-confirm"
+                    type={showConfirmPassword ? "text" : "password"}
+                    className={`input pr-11 ${showConfirmPassword ? 'font-mono' : ''}`}
+                    autoComplete="new-password"
+                    aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={errors.confirmPassword ? 'candidate-confirm-note' : undefined}
+                  />
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                aria-pressed={showConfirmPassword}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-3 hover:text-ink"
+              >
+                {showConfirmPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+              </button>
+            </div>
+            {errors.confirmPassword && (
+              <p id="candidate-confirm-note" className="field-error">{errors.confirmPassword.message}</p>
+            )}
+          </div>
+
+          <Notice tone="warn">{t('admin.candidateExpirationWarning')}</Notice>
         </div>
-      </PageTransition>
-    </BackgroundWrapper>
+
+        <div className="flex flex-wrap gap-2 border-t border-line px-5 py-3.5">
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary min-w-[8.5rem]">
+            {isSubmitting && <Spinner className="h-4 w-4" />}
+            {isSubmitting ? t('admin.creating') : t('admin.create')}
+          </button>
+          <button type="button" onClick={() => navigate('/admin/employees')} className="btn btn-outline">
+            {t('cancel')}
+          </button>
+        </div>
+      </form>
+    </Page>
   );
 };
 
 export default CreateCandidatePage;
-

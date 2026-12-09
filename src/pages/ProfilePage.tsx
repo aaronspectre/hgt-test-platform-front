@@ -1,15 +1,16 @@
 import type { FC } from 'react';
 import { useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronRightIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
-import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCurrentSession, useMyHistory } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
-import { useSessionsAllAnswersRetrieve } from '../api/generated/respondentWebAPI';
-import { MyProfileBanner } from "../components/MyProfileBanner.tsx";
-import { ProfileCardItem } from "../components/ProfileCardItem.tsx";
-import { BackgroundWrapper } from "../components/BackgroundWrapper.tsx";
-import { FadeIn, PageTransition, StaggeredFadeIn } from "../components/animations";
+import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
+import { positionOf } from '../utils/user';
+import { EmptyBlock, ErrorBlock, Notice, Page } from '../components/ui';
 import { useAuthStore } from "../stores/authStore";
+import { formatDate } from '../utils/format';
+import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
 // Type for session data from the API
 interface Session {
@@ -24,7 +25,7 @@ interface Session {
     max_attempts: number;
     total_questions: string;
   };
-  status: "started" | "completed" | "cancelled" | "expired";
+  status: "started" | "in_progress" | "completed" | "cancelled" | "expired";
   attempt_number: number;
   started_at: string;
   expires_at: string;
@@ -32,27 +33,30 @@ interface Session {
   progress: string;
   time_remaining: string;
   current_question: string;
-  score: number;
-  total_points: number;
-  percentage: string;
-  is_passed: boolean;
+  score: number | null;
+  total_points: number | null;
+  percentage: string | null;
+  is_passed: boolean | null;
 }
 
+const STATUS_TAG: Record<string, string> = {
+  started: 'tag tag-info',
+  in_progress: 'tag tag-info',
+  cancelled: 'tag tag-bad',
+  expired: 'tag',
+};
+
 const ProfilePage: FC = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const currentSession = useCurrentSession();
   const myHistory = useMyHistory();
   const { user } = useAuthStore();
+  const { data: me } = useUsersMeRetrieve();
 
-  useEffect(() => {
-    const error = searchParams.get('error');
-    if (error === 'test_terminated') {
-      // Show error message if test was terminated
-      // You can add error display here if needed
-    }
-  }, [searchParams, navigate, t]);
+  // The test page sends the user here with ?error=test_terminated when the server ended the test for violations
+  const isTestTerminated = searchParams.get('error') === 'test_terminated';
 
   // Check for active session on component mount
   useEffect(() => {
@@ -98,180 +102,162 @@ const ProfilePage: FC = () => {
   const lastCorrectAnswers = lastSessionQuestions.filter((q: any) => q.answer && q.answer.is_correct).length;
   const lastIncorrectAnswers = lastTotalQuestions - lastCorrectAnswers;
   const lastSessionScore = lastCompletedSession?.score || lastCorrectAnswers;
+  const lastVerdict = verdictOf(lastSessionScore);
 
-  const scoreMeta = (() => {
-    if (lastSessionScore <= 55) {
-      return { statusText: t('session.scoreStatus.failed'), color: 'text-red-600' };
-    }
-    if (lastSessionScore <= 85) {
-      return { statusText: t('session.scoreStatus.conditional'), color: 'text-orange-500' };
-    }
-    return { statusText: t('session.scoreStatus.passed'), color: 'text-green-600' };
-  })();
+  const name = me?.name || user?.name || '';
+  const position = positionOf(me, lang);
+  const branch = (me as any)?.employee_data?.branch as string | undefined;
+  const workplace = [position, branch].filter(Boolean).join(' · ');
 
-  const handleStartTest = async () => {
-    // Navigate to survey selection page instead of directly starting survey
-    navigate('/surveys/select');
-  };
-
-
-  // Loading state
-  if (myHistory.isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-cyan-600 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('loading.profile')}</h2>
-          <p className="text-gray-600">
-            {t('loading.profileDesc')}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
-  if (myHistory.error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('error.connection')}</h2>
-          <p className="text-gray-600 mb-4">
-            {t('error.connectionDesc')}
-          </p>
-          <button
-            onClick={() => myHistory.refetch()}
-            className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const startButton = (
+    <Link to="/surveys/select" className="btn btn-primary btn-lg">
+      {t('profile.newTest')}
+    </Link>
+  );
 
   return (
-    <BackgroundWrapper>
-      <PageTransition>
-        <div className="space-y-6 md:p-6">
-          <FadeIn delay={100}>
-            <MyProfileBanner />
-          </FadeIn>
+    <Page
+      photo="inspector"
+      eyebrow={workplace || t('profile.title')}
+      title={name || t('profile.title')}
+      actions={startButton}
+    >
+      {isTestTerminated && (
+        <Notice tone="bad" className="mb-6" onDismiss={() => navigate('/', { replace: true })}>
+          {t('faceMonitoring.testTerminatedMessage')}
+        </Notice>
+      )}
 
+      {myHistory.error ? (
+        <ErrorBlock onRetry={() => myHistory.refetch()} />
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {/* Results history */}
+          <section className="panel order-2 min-w-0 overflow-hidden lg:order-1" aria-labelledby="results-title">
+            <div className="panel-head">
+              <h2 id="results-title" className="panel-title">{t('profile.results')}</h2>
+            </div>
 
-          {lastCompletedSession && lastSessionQuestions.length > 0 && (
-            <FadeIn delay={150}>
-              <section className="p-4 md:p-8 bg-[#F8FAFC] border border-[#F1F5F9] rounded-[16px]">
-                <h2 className={`text-lg md:text-2xl font-bold mb-6 ${scoreMeta.color}`}>
-                  {user?.name
-                    ? t('session.scoreStatusGreeting', { name: user.name, status: scoreMeta.statusText })
-                    : scoreMeta.statusText}
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {[
-                    {
-                      value: lastTotalQuestions,
-                      label: t('session.totalQuestions'),
-                      color: 'text-[#00A2DE]'
-                    },
-                    {
-                      value: lastCorrectAnswers,
-                      label: t('session.correctAnswers'),
-                      color: 'text-green-600'
-                    },
-                    {
-                      value: lastIncorrectAnswers,
-                      label: t('session.incorrectAnswers'),
-                      color: 'text-red-600'
-                    },
-                    {
-                      value: lastSessionScore,
-                      label: t('session.scorePoints'),
-                      color: scoreMeta.color
-                    }
-                  ].map((stat, idx) => (
-                    <div className="bg-white border border-[#E2E8F0] rounded-xl p-6" key={idx}>
-                      <div className={`text-3xl font-medium mb-2 ${stat.color}`}>
-                        {stat.value}
-                      </div>
-                      <div className="text-[#334155] text-[18px] font-medium">
-                        {stat.label}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </FadeIn>
-          )}
-
-          <FadeIn delay={200}>
-            <section
-              className={`flex md:gap-4 gap-2.5 flex-col p-4 md:p-8 justify-between bg-[#F8FAFC] border border-[#F1F5F9] rounded-[16px]`}>
-              <div className="flex items-center gap-2 justify-between">
-                <h3 className="text-base md:text-2xl font-semibold">{t('profile.results')}</h3>
-                <button
-                  onClick={handleStartTest}
-                  className="inline-flex whitespace-nowrap items-center rounded-xl bg-[#F58634] px-4 h-10 md:h-[46px] md:px-5 text-white hover:bg-cyan-700 transition-colors duration-200"
-                >
-                  <span className={'justify-center flex gap-3 items-center'}>
-                    {t('profile.newTest')}
-                  </span>
-                </button>
+            {myHistory.isLoading ? (
+              <div className="space-y-3 p-5" role="status" aria-label={t('loading')}>
+                {[0, 1, 2, 3].map((row) => <div key={row} className="skeleton h-10" />)}
               </div>
+            ) : surveyHistory.length === 0 ? (
+              <EmptyBlock
+                title={t('empty.noTestHistory')}
+                description={t('empty.noTestHistoryDesc')}
+                action={<Link to="/surveys/select" className="btn btn-brand">{t('empty.startFirstTest')}</Link>}
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('history.test')}</th>
+                      <th className="hidden sm:table-cell">{t('history.date')}</th>
+                      <th className="hidden text-right md:table-cell">{t('history.attempt')}</th>
+                      <th className="text-right">{t('session.scorePoints')}</th>
+                      <th className="hidden sm:table-cell">{t('history.status')}</th>
+                      <th><span className="sr-only">{t('profile.details')}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {surveyHistory.map((session: Session, index: number) => {
+                      const isCompleted = session.status === 'completed' && session.score != null;
+                      const verdict = isCompleted ? verdictOf(session.score as number) : null;
+                      const status = verdict
+                        ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
+                        : <span className={STATUS_TAG[session.status] ?? 'tag'}>{t(`status.${session.status}`)}</span>;
+                      return (
+                        <tr key={session.id} className="cursor-pointer" onClick={() => navigate(`/session/${session.id}`)}>
+                          <td>
+                            <Link to={`/session/${session.id}`} onClick={(event) => event.stopPropagation()}
+                              className="font-medium hover:text-brand hover:underline">
+                              {session.survey?.title || t('session.testNumber', { number: index + 1 })}
+                            </Link>
+                            {/* On phones the date and the status move under the title */}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 sm:hidden">
+                              {status}
+                              <span className="text-xs tabular-nums text-ink-3">{formatDate(session.started_at)}</span>
+                            </div>
+                          </td>
+                          <td className="hidden whitespace-nowrap tabular-nums text-ink-2 sm:table-cell">
+                            {formatDate(session.started_at)}
+                          </td>
+                          <td className="hidden text-right tabular-nums text-ink-2 md:table-cell">{session.attempt_number}</td>
+                          <td className="whitespace-nowrap text-right font-mono tabular-nums">
+                            {isCompleted ? (
+                              <>
+                                <span className="text-[15px] font-medium">{session.score}</span>
+                                <span className="text-ink-3"> / {session.total_points ?? 100}</span>
+                              </>
+                            ) : <span className="text-ink-3">—</span>}
+                          </td>
+                          <td className="hidden sm:table-cell">{status}</td>
+                          <td className="w-px pl-0 text-ink-3">
+                            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
-              {surveyHistory.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-                    <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">{t('empty.noTestHistory')}</h3>
-                  <button
-                    onClick={handleStartTest}
-                    className="bg-cyan-600 text-white px-6 py-3 rounded-lg hover:bg-cyan-700 font-medium transition-colors duration-200"
-                  >
-                    <span className={'justify-center flex gap-3 items-center'}>
-                      {t('empty.startFirstTest')}
-                    </span>
-                  </button>
-                  {/*<button*/}
-                  {/*  onClick={() => navigate(`/rules`)}*/}
-                  {/*  className="bg-cyan-600 text-white px-6 py-3 rounded-lg hover:bg-cyan-700 font-medium transition-colors duration-200"*/}
-                  {/*>*/}
-                  {/*  {t('empty.startFirstTest')}*/}
-                  {/*</button>*/}
+          {/* Last finished test at a glance */}
+          {lastCompletedSession && (
+            <aside className="panel order-1 lg:order-2" aria-labelledby="last-result-title">
+              <div className="panel-head">
+                <h2 id="last-result-title" className="panel-title">{t('profile.lastResult')}</h2>
+                <span className="caps tabular-nums">{formatDate(lastCompletedSession.started_at)}</span>
+              </div>
+              <div className="panel-body">
+                <p className="text-sm text-ink-2">{lastCompletedSession.survey?.title}</p>
+                <div className="mt-4 flex items-baseline gap-2 font-mono tabular-nums">
+                  <span className={`text-5xl font-medium leading-none ${VERDICT_TEXT[lastVerdict]}`}>{lastSessionScore}</span>
+                  <span className="text-ink-3">/ {lastCompletedSession.total_points ?? 100}</span>
                 </div>
-              ) : (
-                <StaggeredFadeIn delay={300} staggerDelay={100} direction="top"
-                  className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 auto-rows-fr">
-                  {surveyHistory.map((session: Session, index: number) => (
-                    <ProfileCardItem key={session.id} survey={session} index={index} noButton={false} />
-                  ))}
-                </StaggeredFadeIn>
-              )}
-            </section>
-          </FadeIn>
-        </div>
-      </PageTransition>
+                <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[lastVerdict]}`}>
+                  {t(`session.scoreStatus.${lastVerdict}`)}
+                </p>
 
-    </BackgroundWrapper>
+                {lastTotalQuestions > 0 && (
+                  <>
+                    {/* Share of right and wrong answers */}
+                    <div className="mt-5 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
+                      <div className="bg-ok" style={{ width: `${(lastCorrectAnswers / lastTotalQuestions) * 100}%` }} />
+                      <div className="bg-bad" style={{ width: `${(lastIncorrectAnswers / lastTotalQuestions) * 100}%` }} />
+                    </div>
+                    <dl className="mt-3 space-y-1.5 text-sm">
+                      {[
+                        [t('session.correctAnswers'), lastCorrectAnswers, 'bg-ok'],
+                        [t('session.incorrectAnswers'), lastIncorrectAnswers, 'bg-bad'],
+                        [t('session.totalQuestions'), lastTotalQuestions, ''],
+                      ].map(([label, value, marker]) => (
+                        <div key={label as string} className="flex items-center justify-between gap-3">
+                          <dt className="flex items-center gap-2 text-ink-2">
+                            <span className={`h-2 w-2 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
+                            {label}
+                          </dt>
+                          <dd className="font-mono font-medium tabular-nums">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </>
+                )}
+
+                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-outline mt-5 w-full">
+                  {t('profile.scoreDetails')}
+                </Link>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
+    </Page>
   );
 };
 
 export default ProfilePage;
-
-

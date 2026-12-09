@@ -1,26 +1,280 @@
+@import './styles/fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html, body {
-  font-family: "Nunito Sans", sans-serif;
+/*
+ * Colours come from the LPG-Trade logo: navy lettering (#01194A), the blue flame
+ * (#0050D8 to #00B0F8) and the orange flame (#F88A00). Each value is an "R G B"
+ * triplet so Tailwind can add opacity (bg-brand/20). tailwind.config.js maps them
+ * to class names; index.html sets data-theme before the first paint.
+ */
+:root {
+  color-scheme: light;
+
+  --c-bg: 240 243 248;
+  --c-surface: 255 255 255;
+  --c-sunken: 232 237 245;
+  --c-line: 210 217 230;
+  --c-line-strong: 164 176 200;
+
+  --c-ink: 1 25 74;
+  --c-ink-2: 58 73 110;
+  --c-ink-3: 94 107 141;
+
+  --c-brand: 0 80 216;
+  --c-brand-strong: 0 62 172;
+  --c-brand-soft: 228 237 255;
+  --c-on-brand: 255 255 255;
+
+  --c-flame: 248 138 0;
+  --c-flame-strong: 228 120 0;
+  --c-on-flame: 1 25 74;
+
+  --c-ok: 18 122 72;
+  --c-ok-soft: 224 243 232;
+  --c-warn: 166 88 0;
+  --c-warn-soft: 255 239 214;
+  --c-bad: 196 38 26;
+  --c-bad-soft: 253 231 228;
+  --c-bad-fill: 196 38 26;
+
+  --c-shadow: 1 25 74;
+  --c-plate: 1 25 74;
 }
 
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-body {
-  /* Background now handled by BackgroundWrapper components with random images */
+  --c-bg: 5 12 31;
+  --c-surface: 11 23 53;
+  --c-sunken: 7 16 40;
+  --c-line: 34 51 95;
+  --c-line-strong: 62 83 138;
+
+  --c-ink: 234 240 252;
+  --c-ink-2: 178 191 221;
+  --c-ink-3: 130 145 184;
+
+  --c-brand: 84 182 255;
+  --c-brand-strong: 135 204 255;
+  --c-brand-soft: 17 42 96;
+  --c-on-brand: 1 25 74;
+
+  --c-flame: 255 156 36;
+  --c-flame-strong: 255 178 84;
+  --c-on-flame: 1 25 74;
+
+  --c-ok: 84 204 146;
+  --c-ok-soft: 13 52 44;
+  --c-warn: 255 186 84;
+  --c-warn-soft: 62 43 12;
+  --c-bad: 255 128 114;
+  --c-bad-soft: 72 22 24;
+  --c-bad-fill: 208 52 40;
+
+  --c-shadow: 0 0 0;
+  --c-plate: 2 9 28;
 }
 
-[type='checkbox'], [type='radio'] {
-  border-color: #CBD5E1;
+@layer base {
+  html {
+    font-family: theme('fontFamily.sans');
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg text-ink antialiased;
+    min-height: 100vh;
+  }
+
+  /* The printed certificate keeps the look it was designed with (see CertificateLayout) */
+  html.certificate-document, html.certificate-document body {
+    font-family: "Nunito Sans", sans-serif;
+    background: #fff;
+    color: #111827;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-brand));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--c-flame) / 0.4);
+  }
+
+  /* Bare form controls (pages that do not use .input yet) follow the theme too */
+  [type='text'], [type='email'], [type='url'], [type='password'], [type='number'], [type='date'],
+  [type='datetime-local'], [type='search'], [type='tel'], input:where(:not([type])), select, textarea {
+    background-color: rgb(var(--c-surface));
+    border-color: rgb(var(--c-line-strong));
+    color: rgb(var(--c-ink));
+  }
+
+  [type='checkbox'], [type='radio'] {
+    color: rgb(var(--c-brand));
+    background-color: rgb(var(--c-surface));
+    border-color: rgb(var(--c-line-strong));
+  }
+
+  [type='checkbox']:focus, [type='radio']:focus {
+    --tw-ring-color: rgb(var(--c-brand));
+    --tw-ring-offset-color: rgb(var(--c-surface));
+  }
+
+  ::placeholder {
+    color: rgb(var(--c-ink-3));
+    opacity: 1;
+  }
 }
 
-[type='checkbox']:checked, [type='radio']:checked {
-  background-color: #00A2DE !important;
+@layer components {
+  /* ---- Buttons ---- */
+  .btn {
+    @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded border border-transparent px-4 text-sm font-semibold transition-colors;
+  }
+  .btn:disabled, .btn[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .btn-primary { @apply bg-flame text-flame-ink; }
+  .btn-primary:hover:not(:disabled) { @apply bg-flame-strong; }
+  .btn-brand { @apply bg-brand text-brand-ink; }
+  .btn-brand:hover:not(:disabled) { @apply bg-brand-strong; }
+  .btn-outline { @apply border-line-strong bg-surface text-ink; }
+  .btn-outline:hover:not(:disabled) { @apply bg-sunken; }
+  .btn-ghost { @apply text-ink-2; }
+  .btn-ghost:hover:not(:disabled) { @apply bg-sunken text-ink; }
+  .btn-danger { @apply border-bad/40 text-bad; }
+  .btn-danger:hover:not(:disabled) { @apply bg-bad-soft; }
+  .btn-danger-solid { @apply bg-bad-fill text-white; }
+  .btn-danger-solid:hover:not(:disabled) { @apply opacity-90; }
+  .btn-sm { @apply h-8 px-3 text-[13px]; }
+  .btn-lg { @apply h-12 px-6 text-base; }
+  .btn-icon { @apply w-10 px-0; }
+  .btn-icon.btn-sm { @apply w-8; }
+
+  /* ---- Form fields ---- */
+  .field-label { @apply mb-1.5 block text-[13px] font-semibold text-ink-2; }
+  .field-error { @apply mt-1.5 text-[13px] text-bad; }
+  .field-hint { @apply mt-1.5 text-[13px] text-ink-3; }
+
+  .input {
+    @apply block h-11 w-full rounded border border-line-strong bg-surface px-3 text-[15px] text-ink transition-colors;
+  }
+  .input:focus {
+    border-color: rgb(var(--c-brand));
+    box-shadow: 0 0 0 3px rgb(var(--c-brand) / 0.22);
+    outline: none;
+  }
+  .input:disabled, .input[readonly] { @apply cursor-not-allowed bg-sunken text-ink-2; }
+  .input[aria-invalid='true'] { border-color: rgb(var(--c-bad)); }
+  .input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(var(--c-bad) / 0.2); }
+  textarea.input { @apply h-auto min-h-[120px] py-2.5 leading-relaxed; }
+  select.input { @apply pr-9; }
+
+  /* ---- Surfaces ---- */
+  .panel { @apply rounded-md border border-line bg-surface; }
+  .panel-head { @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3.5; }
+  .panel-title { @apply text-[15px] font-semibold text-ink; }
+  .panel-body { @apply p-5; }
+
+  /* Small uppercase label: column heads, field groups, counters */
+  .caps { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3; }
+
+  /* ---- Tables ---- */
+  /* :where() keeps these as light as a single class, so utilities on a cell (text-right, pl-0…) still win */
+  .data-table { @apply w-full border-collapse text-sm; }
+  .data-table :where(th) {
+    @apply whitespace-nowrap border-b border-line bg-sunken px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3;
+  }
+  .data-table :where(td) { @apply border-b border-line px-4 py-3 align-middle; }
+  .data-table :where(tbody tr:last-child td) { border-bottom-width: 0; }
+  .data-table tbody tr:hover :where(td) { background-color: rgb(var(--c-sunken) / 0.55); }
+
+  /* ---- Status tags: square marker plus word, never colour alone ---- */
+  .tag {
+    @apply inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm bg-sunken px-2 text-xs font-semibold text-ink-2;
+  }
+  .tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    background: currentColor;
+    flex: none;
+  }
+  .tag-ok { @apply bg-ok-soft text-ok; }
+  .tag-warn { @apply bg-warn-soft text-warn; }
+  .tag-bad { @apply bg-bad-soft text-bad; }
+  .tag-info { @apply bg-brand-soft text-brand; }
+
+  /* ---- Inline messages ---- */
+  .notice {
+    @apply flex items-start gap-3 rounded border border-line bg-surface px-4 py-3 text-sm text-ink;
+    border-left-width: 3px;
+    border-left-color: rgb(var(--c-brand));
+  }
+  .notice-bad { @apply border-bad/30 bg-bad-soft; border-left-color: rgb(var(--c-bad)); }
+  .notice-warn { @apply border-warn/30 bg-warn-soft; border-left-color: rgb(var(--c-warn)); }
+  .notice-ok { @apply border-ok/30 bg-ok-soft; border-left-color: rgb(var(--c-ok)); }
+
+  .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
+
+  .skeleton { @apply animate-pulse rounded bg-sunken; }
+
+  /* The logo has navy lettering, so on dark surfaces it sits on a white plate */
+  .logo-plate { @apply inline-flex items-center rounded bg-white; }
+
+  /* ---- Page masthead: site photo under a navy plate, orange rule below ---- */
+  .masthead {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #fff;
+    background: rgb(var(--c-plate));
+    border-bottom: 3px solid rgb(var(--c-flame));
+  }
+  /* The photo fills the right part of the plate; on phones it lies under the whole of it */
+  .masthead-photo {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .masthead::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgb(var(--c-plate) / 0.94) 0%, rgb(var(--c-plate) / 0.7) 100%);
+  }
+  @media (min-width: 768px) {
+    .masthead-photo {
+      left: auto;
+      width: 58%;
+    }
+    .masthead::after {
+      background: linear-gradient(90deg,
+        rgb(var(--c-plate)) 0%,
+        rgb(var(--c-plate)) 42%,
+        rgb(var(--c-plate) / 0.82) 58%,
+        rgb(var(--c-plate) / 0.38) 100%);
+    }
+  }
 }
 
-[type='checkbox']:focus, [type='radio']:focus {
-  border-color: #00A2DE !important;
-  outline-color: #00A2DE !important;
-  outline-width: 1px !important;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

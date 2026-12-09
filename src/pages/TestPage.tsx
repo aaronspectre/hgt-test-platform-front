@@ -1,7 +1,8 @@
 import type { FC } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { type Option, ProgressBar, QuestionCard, QuestionNavigator } from '../components/test';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/20/solid';
+import { ExamBar, type Option, QuestionCard, QuestionNavigator } from '../components/test';
 import {
   useFinishSession,
   useGetQuestion,
@@ -13,10 +14,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { customInstance } from '../api/mutator/custom-instance';
 import { handleAuthError } from '../api/auth';
 import { useI18n } from "../i18n.tsx";
-import { ACTION_BTN_STYLES, CARD_STYLES } from "../components/test/test.data.ts";
-import { BackgroundWrapper } from "../components/BackgroundWrapper.tsx";
-import { FaceMonitoring } from "../components/FaceMonitoring.tsx";
-import { FadeIn, PageTransition } from "../components/animations";
+import { ConfirmationModal } from "../components/ConfirmationModal.tsx";
+import { FaceMonitoring, type ViolationType } from "../components/FaceMonitoring.tsx";
+import { ErrorBlock, Notice, Spinner } from "../components/ui";
 import { useAuthStore } from "../stores/authStore";
 import { BASE_URL } from "../api/config";
 
@@ -32,6 +32,10 @@ type BuiltQuestion = {
   sourceQuestion: any;
 };
 
+
+/** An answer as text, so the one on screen can be compared with the one the server holds. */
+const answerSignature = (isOpen: boolean, letters: string[], text: string) =>
+  isOpen ? `text:${text.trim()}` : `choices:${[...letters].sort().join(',')}`;
 
 const TestPage: FC = () => {
   // Build questions dynamically from session/progress; cache loaded question details by order
@@ -63,25 +67,6 @@ const TestPage: FC = () => {
       sessionStorage.removeItem('faceReferenceDescriptor');
     };
   }, []);
-
-  // Function to determine survey category based on survey data
-  const getSurveyCategory = (surveyData: any): string => {
-    if (!surveyData) return t('progress.mainQuestions');
-
-    const title = surveyData.title || '';
-    const description = surveyData.description || '';
-    const text = `${title} ${description}`.toLowerCase();
-
-    if (text.includes('iq') || text.includes('айкью')) {
-      return t('progress.iqQuestions');
-    } else if (text.includes('дополнительн') || text.includes('qo\'shimcha')) {
-      return t('progress.additionalQuestions');
-    } else if (text.includes('газ') || text.includes('gaz') || text.includes('региональн') || text.includes('hududiy')) {
-      return t('progress.regionalGasSupply');
-    } else {
-      return t('progress.mainQuestions');
-    }
-  };
 
   // Get sessionId from URL params or localStorage
   const sessionId = useMemo(() => {
@@ -116,7 +101,14 @@ const TestPage: FC = () => {
   const [textAnswers, setTextAnswers] = useState<Record<number, string>>({}); // key: order → text answer
   const submitAnswer = useSubmitAnswer();
   const finishSession = useFinishSession();
-  const [navOpen, setNavOpen] = useState(false);
+  // What the server already holds for each question (order → answer as text), to tell saved from changed
+  const savedRef = useRef<Record<number, string>>({});
+  // Questions answered in this visit, shown as answered at once without waiting for the next progress fetch
+  const [submittedOrders, setSubmittedOrders] = useState<number[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<'finish' | 'lastAnswer' | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const selfViewRef = useRef<HTMLVideoElement>(null);
   const hasInitialized = useRef(false); // Track if we've already initialized the current order
   const hasCheckedVerificationRef = useRef(false); // Track if we've checked face verification
   const hasCheckedStatusRef = useRef(false); // Track if we've checked session status
@@ -230,31 +222,23 @@ const TestPage: FC = () => {
 
   // Face monitoring handlers
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleFaceViolation = (_violationType: 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch') => {
+  const handleFaceViolation = (_violationType: ViolationType) => {
     // Violation count is tracked by the server via survey settings
   };
 
-  const handleTestTermination = async () => {
-
+  // The server ended the session because a violation limit of the survey was reached
+  const handleTestTermination = () => {
     setIsFaceMonitoringActive(false);
     sessionStorage.removeItem('faceReferenceDescriptor');
 
-    try {
-      // Cancel the session
-      await customInstance({
-        method: 'POST',
-        url: `/api/sessions/${sessionId}/cancel/`
-      });
-
-      // Clear session data
-      localStorage.removeItem('currentSurveySession');
-
-      // Navigate to profile with error message
-      navigate('/profile?error=test_terminated');
-    } catch (error) {
-
-      navigate('/profile?error=test_terminated');
+    // Clear session data so that the profile page does not send the user back to the test
+    localStorage.removeItem('currentSurveySession');
+    if (sessionId) {
+      sessionStorage.removeItem(`faceVerificationCompleted_${sessionId}`);
     }
+
+    // Navigate to profile with error message
+    navigate('/?error=test_terminated');
   };
 
   // When expired, cleanup and push to profile
@@ -276,12 +260,14 @@ const TestPage: FC = () => {
       if (existingAnswer) {
         if (built.isOpen && existingAnswer.text_answer) {
           setTextAnswers((prev) => ({ ...prev, [currentQuestionFromNav.order]: existingAnswer.text_answer }));
+          savedRef.current[currentQuestionFromNav.order] = answerSignature(true, [], existingAnswer.text_answer);
         } else if (existingAnswer.choice_ids && existingAnswer.choice_ids.length > 0) {
           // Convert choice IDs back to letters
           const letters = Object.keys(built.choiceLetterToId).filter(letter =>
             existingAnswer.choice_ids.includes(built.choiceLetterToId[letter])
           );
           setAnswers((prev) => ({ ...prev, [currentQuestionFromNav.order]: letters }));
+          savedRef.current[currentQuestionFromNav.order] = answerSignature(false, letters, '');
         }
       }
       return;
@@ -421,8 +407,20 @@ const TestPage: FC = () => {
   // Check if current question has any answers selected
   const hasAnswers = built?.isOpen ? textAnswer.trim().length > 0 : selected.length > 0;
 
-  // Check if this is the last question
-  const isLastQuestion = !navigationData?.has_next || order === total;
+  // Which questions the server has an answer for
+  const questionsData = progressData?.questions ?? [];
+  const answeredFlags = Array.from({ length: Math.max(total, 0) }).map((_, i) =>
+    !!questionsData[i]?.is_answered || submittedOrders.includes(i + 1));
+  const answeredCount = answeredFlags.filter(Boolean).length;
+
+  // The answer on screen differs from what the server holds
+  const isDirty = hasAnswers && answerSignature(!!built?.isOpen, selected, textAnswer) !== savedRef.current[order];
+
+  // The server ends the test by itself once every question has an answer,
+  // so answering the last open question is the same as finishing
+  const othersUnanswered = answeredFlags.filter((isAnswered, i) => !isAnswered && i !== order - 1).length;
+  const isFinalAnswer = total > 0 && othersUnanswered === 0;
+  const hasNext = !!navigationData?.has_next && !!navigationData?.next_order && order !== total;
 
   function toggleOption(key: string) {
     setAnswers((prev) => {
@@ -439,334 +437,333 @@ const TestPage: FC = () => {
   }
 
   const [isFinishing, setIsFinishing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  function leaveTest() {
+    localStorage.removeItem('currentSurveySession');
+    navigate('/');
+  }
 
   async function finishTest() {
     if (!sessionId) {
-      alert('No active session to finish');
+      leaveTest();
       return;
     }
 
     setIsFinishing(true);
     try {
-
       await finishSession.mutateAsync(sessionId);
-      // Clean up and navigate to main page
-      localStorage.removeItem('currentSurveySession');
-      navigate('/');
+      leaveTest();
     } catch (error) {
-
       // Check if it's an authentication error and handle it
       if (handleAuthError(error)) {
         return; // Already redirected to login
       }
-
-      // Still navigate even if finish fails
-      localStorage.removeItem('currentSurveySession');
-      navigate('/');
+      // Still leave even if finish fails: the server closes the session when its time is up
+      leaveTest();
     } finally {
       setIsFinishing(false);
     }
   }
 
-  async function go(delta: number) {
-    if (delta > 0) {
-      // Submit current answer if we have one and session exists
-      if (sessionId && hasAnswers && built) {
-        // Use the question ID from the current question data (from get_question endpoint)
-        const currentQuestionId = currentQuestionFromNav?.question?.id ?? currentQuestion?.question?.id;
+  /** Sends the answer on screen. 'finished' means the server closed the test with it. */
+  async function submitCurrent(): Promise<'saved' | 'finished' | 'failed' | 'nothing'> {
+    if (!sessionId || !built || !hasAnswers) return 'nothing';
 
-        if (!currentQuestionId) {
+    // Use the question ID from the current question data (from get_question endpoint)
+    const currentQuestionId = currentQuestionFromNav?.question?.id ?? currentQuestion?.question?.id;
+    if (!currentQuestionId) return 'failed';
 
-          return;
-        }
-
-        const payload: any = {
-          question_id: currentQuestionId
-        };
-
-        if (built.isOpen) {
-          // For open-ended questions, submit text answer
-          const trimmedAnswer = textAnswer.trim();
-          if (trimmedAnswer.length === 0) {
-
-            return;
-          }
-          payload.text_answer = trimmedAnswer;
-        } else {
-          // For multiple choice questions, submit choice IDs
-          const choiceIds = selected.map((letter) => built.choiceLetterToId[letter]).filter(Boolean);
-          if (choiceIds.length === 0) {
-
-            return;
-          }
-          payload.choice_ids = choiceIds;
-        }
-
-        try {
-
-          const res: any = await submitAnswer.mutateAsync({ sessionId, payload });
-
-          // Check if this was the last question and if the session was automatically finished
-          if (isLastQuestion) {
-            // If final_score is present in the response, the session was automatically finished
-            if (res?.final_score) {
-
-              // Clean up and navigate to main page
-              localStorage.removeItem('currentSurveySession');
-              navigate('/');
-              return;
-            } else {
-              // Manually finish the session if it wasn't automatically finished
-              try {
-
-                const finishRes = await finishSession.mutateAsync(sessionId);
-
-                // Clean up and navigate to main page
-                localStorage.removeItem('currentSurveySession');
-                navigate('/');
-                return;
-              } catch (finishError) {
-
-                // Check if it's an authentication error and handle it
-                if (handleAuthError(finishError)) {
-                  return; // Already redirected to login
-                }
-
-                // Still try to navigate even if finish fails
-                localStorage.removeItem('currentSurveySession');
-                navigate('/');
-                return;
-              }
-            }
-          }
-
-          // Update navigation based on response (for non-last questions)
-          if (res?.session?.current_question) {
-            const nextQ = res.session.current_question;
-            if (nextQ.order) {
-              const bq = buildQuestionFrom(nextQ);
-              setByOrder((prev) => ({ ...prev, [nextQ.order]: bq }));
-              setCurrent(nextQ.order);
-            }
-          }
-
-          // Refresh data
-          await sessionQuery.refetch();
-          await progressQuery.refetch();
-        } catch (error) {
-
-          // Check if it's an authentication error and handle it
-          if (handleAuthError(error)) {
-            return; // Already redirected to login
-          }
-
-          // Don't proceed if submission failed
-          return;
-        }
-      }
+    const payload: any = { question_id: currentQuestionId };
+    if (built.isOpen) {
+      payload.text_answer = textAnswer.trim();
+    } else {
+      const choiceIds = selected.map((letter) => built.choiceLetterToId[letter]).filter(Boolean);
+      if (choiceIds.length === 0) return 'failed';
+      payload.choice_ids = choiceIds;
     }
 
-    // Update current based on navigation data (for backward navigation or when no submission needed)
-    if (navigationData) {
-      if (delta > 0 && navigationData.has_next && navigationData.next_order) {
-        setCurrent(navigationData.next_order);
-      } else if (delta < 0 && navigationData.has_previous && navigationData.previous_order) {
-        setCurrent(navigationData.previous_order);
-      }
+    setIsSaving(true);
+    try {
+      const res: any = await submitAnswer.mutateAsync({ sessionId, payload });
+      savedRef.current[order] = answerSignature(built.isOpen, selected, textAnswer);
+      setSubmittedOrders((prev) => prev.includes(order) ? prev : [...prev, order]);
+      setSaveError(null);
+      if (res?.final_score || res?.session?.status === 'completed') return 'finished';
+      return 'saved';
+    } catch (error) {
+      if (handleAuthError(error)) return 'failed'; // Already redirected to login
+      setSaveError(t('test.saveError'));
+      return 'failed';
+    } finally {
+      setIsSaving(false);
     }
   }
 
-  const questionsData = progressData?.questions ?? [];
-  const answeredFlags = Array.from({ length: Math.max(total, 0) }).map((_, i) => !!answers[i + 1]?.length || !!questionsData[i]?.is_answered);
+  /** Go to another question, first saving a changed answer so that it is not lost. */
+  async function moveTo(targetOrder: number) {
+    if (targetOrder === order || isSaving) return;
+    // The very last open answer is not sent on the way out: sending it would end the test
+    if (isDirty && !isFinalAnswer) {
+      const result = await submitCurrent();
+      if (result === 'failed') return;
+      if (result === 'finished') {
+        leaveTest();
+        return;
+      }
+      progressQuery.refetch();
+    }
+    setSaveError(null);
+    setCurrent(targetOrder);
+  }
 
+  /** The main button under the question: save and go on, or save and finish. */
+  async function handlePrimary() {
+    if (!hasAnswers || isSaving) return;
+
+    if (isFinalAnswer) {
+      setConfirm('lastAnswer');
+      return;
+    }
+
+    if (isDirty || !answeredFlags[order - 1]) {
+      const result = await submitCurrent();
+      if (result === 'failed') return;
+      if (result === 'finished') {
+        leaveTest();
+        return;
+      }
+      // Refresh data
+      sessionQuery.refetch();
+      progressQuery.refetch();
+    }
+
+    if (hasNext) {
+      setCurrent(navigationData.next_order);
+    } else {
+      // Last question in order while others are still open: offer to finish or go back to them
+      setConfirm('finish');
+    }
+  }
+
+  async function confirmLastAnswer() {
+    const result = await submitCurrent();
+    if (result === 'failed') {
+      setConfirm(null);
+      return;
+    }
+    if (result === 'finished') {
+      leaveTest();
+      return;
+    }
+    // The server did not close the test by itself (for example the answer was already stored): close it
+    await finishTest();
+  }
+
+  async function confirmFinish() {
+    if (isDirty) {
+      const result = await submitCurrent();
+      if (result === 'finished') {
+        leaveTest();
+        return;
+      }
+      if (result === 'failed') {
+        setConfirm(null);
+        return;
+      }
+    }
+    await finishTest();
+  }
+
+  function goToFirstUnanswered() {
+    setConfirm(null);
+    const firstOpen = answeredFlags.findIndex((isAnswered) => !isAnswered);
+    if (firstOpen >= 0 && firstOpen + 1 !== order) setCurrent(firstOpen + 1);
+  }
+
+  // Self-view: show the camera picture the monitoring is looking at
+  useEffect(() => {
+    if (selfViewRef.current) selfViewRef.current.srcObject = cameraStream;
+  }, [cameraStream]);
+
+  // Questions that will stay without an answer if the test is finished now (the one on screen is sent first)
+  const unansweredAtFinish = answeredFlags.filter((isAnswered, i) =>
+    !isAnswered && !(i === order - 1 && hasAnswers)).length;
 
   // Show error state
   if (hasError) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('error.connection')}</h2>
-          <p className="text-gray-600 mb-4">
-            {t('error.testData')}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
-    );
+    return <ErrorBlock description={t('error.testData')} onRetry={() => window.location.reload()} />;
   }
 
+  const surveyTitle = sessionData?.survey?.title || progressData?.session?.survey?.title || t('progress.mainQuestions');
+  const primaryIsFinish = isFinalAnswer || !hasNext;
+  const primaryDisabled = isExpired || !hasAnswers || isLoading || isSaving;
+
+  const questionNav = (
+    <>
+      <button
+        type="button"
+        disabled={isExpired || isSaving || !navigationData?.has_previous}
+        onClick={() => navigationData?.previous_order && moveTo(navigationData.previous_order)}
+        className="btn btn-outline"
+      >
+        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">{t('test.previous')}</span>
+        <span className="sr-only sm:hidden">{t('test.previous')}</span>
+      </button>
+      <button
+        type="button"
+        disabled={primaryDisabled}
+        onClick={handlePrimary}
+        className={`btn min-w-[132px] ${primaryIsFinish ? 'btn-primary' : 'btn-brand'}`}
+      >
+        {isSaving || isLoading ? <Spinner className="h-4 w-4" /> : null}
+        {primaryIsFinish ? t('test.finish') : t('test.next')}
+        {primaryIsFinish
+          ? <CheckIcon className="h-4 w-4" aria-hidden="true" />
+          : <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />}
+      </button>
+    </>
+  );
 
   return (
-    <BackgroundWrapper>
-      <PageTransition>
-        <div className="space-y-4 relative py-4 md:p-6">
+    <>
+      <ExamBar
+        title={surveyTitle}
+        answered={answeredCount}
+        total={safeTotal}
+        isFinishing={isFinishing}
+        endTime={expiresAtMs}
+        startTime={startedAtMs}
+        timeLimitMinutes={sessionData?.survey?.time_limit_minutes}
+        onExpire={() => {
+          setExpired(true);
+          finishTest();
+        }}
+        onFinishClick={() => setConfirm('finish')}
+      />
 
-          {/* Progress Bar */}
-          <FadeIn delay={100}>
-            <ProgressBar
-              title={getSurveyCategory(sessionData?.survey?.time_limit_minutes)}
-              current={safeOrder}
-              total={safeTotal}
-              isFinishing={isFinishing}
-              endTime={expiresAtMs}
-              startTime={startedAtMs}
-              timeLimitMinutes={sessionData?.survey?.time_limit_minutes}
-              onExpire={() => setExpired(true)}
-              onFinish={finishTest}
-            />
-          </FadeIn>
+      <div className="mx-auto grid max-w-page grid-cols-1 items-start gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:py-6">
+        <div className="min-w-0 space-y-4">
+          {saveError && <Notice tone="bad" onDismiss={() => setSaveError(null)}>{saveError}</Notice>}
 
           {built ? (
-            <FadeIn delay={200} direction="top">
-              <QuestionCard
-                index={order}
-                title={built.title}
-                options={built.options}
-                selectedKeys={selected}
-                multiple={built.multiple}
-                isOpen={built.isOpen}
-                textAnswer={textAnswer}
-                onToggle={toggleOption}
-                onTextChange={handleTextChange}
-                media={built.videoUrl ? (
-                  <div className="aspect-video mb-4 md:mb-0 w-full h-full rounded-xl overflow-hidden bg-gray-100">
-                    <video
-                      src={built.videoUrl.startsWith('http') ? built.videoUrl : `${BASE_URL}${built.videoUrl}`}
-                      controls
-                      playsInline
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : built.mediaUrl ? (
-                  <div className="aspect-video mb-4 md:mb-0 w-full h-full rounded-xl overflow-hidden bg-gray-100">
-                    <img
-                      src={built.mediaUrl}
-                      onError={e => {
-                        (e.currentTarget as HTMLImageElement).src = '/test-image.png';
-                      }}
-                      className="h-full w-full object-cover"
-                      alt="media"
-                    /></div>
-                ) : null}
-              />
-            </FadeIn>
+            <QuestionCard
+              index={order}
+              total={safeTotal}
+              title={built.title}
+              options={built.options}
+              selectedKeys={selected}
+              multiple={built.multiple}
+              isOpen={built.isOpen}
+              textAnswer={textAnswer}
+              onToggle={toggleOption}
+              onTextChange={handleTextChange}
+              footer={questionNav}
+              media={built.videoUrl ? (
+                <div className="aspect-video w-full overflow-hidden rounded border border-line bg-sunken">
+                  <video
+                    src={built.videoUrl.startsWith('http') ? built.videoUrl : `${BASE_URL}${built.videoUrl}`}
+                    controls
+                    playsInline
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              ) : built.mediaUrl ? (
+                <div className="aspect-video w-full overflow-hidden rounded border border-line bg-sunken">
+                  <img
+                    src={built.mediaUrl}
+                    onError={e => {
+                      (e.currentTarget as HTMLImageElement).src = '/test-image.png';
+                    }}
+                    className="h-full w-full object-contain"
+                    alt=""
+                  />
+                </div>
+              ) : null}
+            />
           ) : (
-            <section className="rounded-2xl bg-white shadow-sm ring-1 ring-gray-200 p-6">
-              <div className="animate-pulse">
-                {/* Question number skeleton */}
-                <div className="h-6 bg-gray-200 rounded w-20 mb-4"></div>
-
-                {/* Question title skeleton */}
-                <div className="space-y-2 mb-6">
-                  <div className="h-4 bg-gray-200 rounded w-full"></div>
-                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                </div>
-
-                {/* Answer options skeleton */}
-                <div className="space-y-3">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="flex items-center space-x-3">
-                      <div className="w-6 h-6 bg-gray-200 rounded-full"></div>
-                      <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Loading text */}
-                <div className="mt-6 text-center">
-                  <div className="inline-flex items-center space-x-2 text-gray-500">
-                    <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
-                    <span>{t('test.loadingQuestion')}</span>
-                  </div>
-                </div>
+            <section className="panel p-5 md:p-8" role="status" aria-label={t('test.loadingQuestion')}>
+              <div className="skeleton h-3 w-24" />
+              <div className="skeleton mt-4 h-6 w-full" />
+              <div className="skeleton mt-2 h-6 w-2/3" />
+              <div className="mt-7 space-y-2.5">
+                {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12" />)}
               </div>
             </section>
           )}
-
-          <div className="relative">
-            <div className={`${CARD_STYLES} !flex-row !py-6`}>
-              <button
-                onClick={() => setNavOpen((v) => !v)}
-                className={ACTION_BTN_STYLES}>
-                {t('test.questionOf', { current: safeOrder, total: safeTotal })}
-                <img src="/icon/arrow-t.svg" alt="" />
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={isExpired || !navigationData?.has_previous}
-                  onClick={() => go(-1)}
-                  className={`${ACTION_BTN_STYLES} !bg-[#00A2DE] text-white`}>
-                  <img src={'/icon/arrow-l-w.svg'} alt={'icon left'} />
-                </button>
-                <button
-                  disabled={isExpired || !hasAnswers || isLoading}
-                  onClick={() => go(1)}
-                  onMouseEnter={() => {
-                    // Prefetch next question on hover for even smoother experience
-                    if (!isLastQuestion && sessionId && navigationData?.has_next && navigationData.next_order) {
-                      const nextOrder = navigationData.next_order;
-                      if (!byOrder[nextOrder]) {
-                        queryClient.prefetchQuery({
-                          queryKey: ['sessionsGetQuestionRetrieve', sessionId, { order: nextOrder }],
-                          queryFn: async () => {
-                            const response = await customInstance({
-                              method: 'GET',
-                              url: `/api/sessions/${sessionId}/get_question/`,
-                              params: { order: nextOrder }
-                            });
-                            return response;
-                          },
-                          staleTime: 5 * 60 * 1000,
-                          gcTime: 10 * 60 * 1000,
-                        });
-                      }
-                    }
-                  }}
-                  className={`${ACTION_BTN_STYLES} !bg-[#00A2DE] text-white !text-base ${isExpired || !hasAnswers || isLoading ? 'opacity-50 !cursor-not-allowed' : ''}`}>
-                  {isLoading ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <span className={'md:inline hidden'}>{isLastQuestion ? t('test.finish') : t('test.next')}</span>
-                      {!isLastQuestion ? <img src={'/icon/arrow-r-w.svg'} alt={'icon left'} /> :
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <path
-                            d="M7.24967 9.99999L9.08301 11.8333L12.7497 8.16666M19.1663 9.99999C19.1663 15.0626 15.0623 19.1667 9.99967 19.1667C4.93706 19.1667 0.833008 15.0626 0.833008 9.99999C0.833008 4.93738 4.93706 0.833328 9.99967 0.833328C15.0623 0.833328 19.1663 4.93738 19.1663 9.99999Z"
-                            stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      }
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <QuestionNavigator
-              total={safeTotal}
-              currentIndex={Math.max(safeOrder - 1, 0)} // Convert order to zero-based index for navigator
-              answered={answeredFlags}
-              open={navOpen}
-              onClose={() => setNavOpen(false)}
-              onSelect={(i) => setCurrent(i + 1)} // Convert zero-based index back to order
-              variant="popup"
-            />
-
-            {/* Docked or second navigator removed */}
-          </div>
         </div>
-      </PageTransition>
+
+        <aside className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-1">
+          {/* Map of the test */}
+          <section className="panel" aria-labelledby="question-map-title">
+            <div className="panel-head">
+              <h2 id="question-map-title" className="panel-title">{t('surveySelection.questions')}</h2>
+              <span className="font-mono text-[13px] tabular-nums text-ink-2">{answeredCount} / {safeTotal}</span>
+            </div>
+            <div className="panel-body">
+              <QuestionNavigator
+                total={safeTotal}
+                currentIndex={Math.max(safeOrder - 1, 0)}
+                answered={answeredFlags}
+                disabled={isExpired || isSaving}
+                onSelect={(i) => moveTo(i + 1)}
+              />
+            </div>
+          </section>
+
+          {/* What the camera sees, so the person can keep the face in the frame */}
+          {isFaceMonitoringActive && (
+            <section className="panel overflow-hidden" aria-labelledby="camera-title">
+              <div className="panel-head">
+                <h2 id="camera-title" className="panel-title">{t('exam.camera')}</h2>
+                <span className={`tag ${cameraStream ? 'tag-bad' : ''}`}>
+                  {cameraStream ? t('exam.cameraOn') : t('exam.cameraWaiting')}
+                </span>
+              </div>
+              <div className="aspect-[4/3] bg-navy-deep">
+                <video ref={selfViewRef} autoPlay muted playsInline
+                  className="h-full w-full -scale-x-100 object-cover" />
+              </div>
+              <p className="px-5 py-3 text-[13px] text-ink-2">{t('exam.cameraHint')}</p>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      <ConfirmationModal
+        isOpen={confirm === 'finish'}
+        onClose={() => setConfirm(null)}
+        onConfirm={confirmFinish}
+        isLoading={isFinishing || isSaving}
+        tone="danger"
+        title={t('test.finishConfirmTitle')}
+        message={
+          <>
+            {unansweredAtFinish > 0
+              ? t('test.finishConfirmUnanswered', { count: unansweredAtFinish })
+              : t('test.finishConfirmAll')}
+            {unansweredAtFinish > 0 && (
+              <button type="button" onClick={goToFirstUnanswered} className="link mt-3 block text-left">
+                {t('test.goToUnanswered')}
+              </button>
+            )}
+          </>
+        }
+        confirmText={t('test.finishTest')}
+        cancelText={t('test.continue')}
+      />
+
+      <ConfirmationModal
+        isOpen={confirm === 'lastAnswer'}
+        onClose={() => setConfirm(null)}
+        onConfirm={confirmLastAnswer}
+        isLoading={isFinishing || isSaving}
+        title={t('test.lastAnswerTitle')}
+        message={t('test.lastAnswerText')}
+        confirmText={t('test.submitAndFinish')}
+        cancelText={t('test.continue')}
+      />
 
       {/* Face Monitoring Component */}
       <FaceMonitoring
@@ -777,11 +774,11 @@ const TestPage: FC = () => {
         onTestTerminated={handleTestTermination}
         checkInterval={3000}
         referenceDescriptor={referenceDescriptor}
+        violationRules={sessionData?.survey?.violation_rules}
+        onStream={setCameraStream}
       />
-    </BackgroundWrapper>
+    </>
   );
 };
 
 export default TestPage
-
-

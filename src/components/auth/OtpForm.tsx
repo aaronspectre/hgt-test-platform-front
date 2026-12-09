@@ -13,6 +13,9 @@ interface Props {
 
 type OtpFormValues = { code: string[]; };
 
+// What the backend may send back when the code is refused
+type OtpErrorData = { non_field_errors?: string[]; otp_code?: string[]; };
+
 // OTP Input Component
 const OtpInput: FC<{
   value: string;
@@ -21,7 +24,8 @@ const OtpInput: FC<{
   hasError: boolean;
   index: number;
   onClearError: () => void;
-}> = ({ value, onChange, onPaste, hasError, index, onClearError }) => {
+  label: string;
+}> = ({ value, onChange, onPaste, hasError, index, onClearError, label }) => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value.replace(/\D/g, '').slice(0, 1);
     onChange(inputValue);
@@ -75,15 +79,9 @@ const OtpInput: FC<{
       onChange={handleChange}
       onPaste={handlePaste}
       onKeyDown={handleKeyDown}
-      className={`
-        w-12 h-12 text-center text-lg font-semibold border-1 rounded-lg
-        focus:outline-none focus:ring-2 focus:ring-[#00A2DE] focus:border-transparent
-        transition-colors duration-200
-        ${hasError
-          ? 'border-red-500 bg-red-50 text-red-700'
-          : 'border-gray-300 bg-white text-gray-900 hover:border-gray-400'
-        }
-      `}
+      aria-label={label}
+      aria-invalid={hasError}
+      className="input h-12 px-0 text-center font-mono text-xl font-semibold tabular-nums"
     />
   );
 };
@@ -157,21 +155,22 @@ export const OtpForm: FC<Props> = () => {
           // User needs to complete profile, redirect to profile completion page
           navigate('/profile-completion');
         }
-      } catch (userError) {
+      } catch {
         // If we can't fetch user data, redirect to profile completion as fallback
         navigate('/profile-completion');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle login errors
-      if (error?.response?.data?.non_field_errors?.includes('Invalid OTP code')) {
+      const errorData = (error as { response?: { data?: OtpErrorData } } | undefined)?.response?.data;
+      if (errorData?.non_field_errors?.includes('Invalid OTP code')) {
         setError('code', {
           type: 'manual',
           message: t('otp.invalidCode')
         });
-      } else if (error?.response?.data?.otp_code) {
+      } else if (errorData?.otp_code) {
         setError('code', {
           type: 'manual',
-          message: error.response.data.otp_code[0] || t('otp.codeError')
+          message: errorData.otp_code[0] || t('otp.codeError')
         });
       } else {
         setError('code', {
@@ -200,12 +199,15 @@ export const OtpForm: FC<Props> = () => {
   };
 
   const hasError = !!errors.code;
-  const errorMessage = errors.code?.message;
+  // An empty box fails its own "required" rule, which leaves no message on `code`
+  // itself: say what is missing instead of only turning the boxes red
+  const errorMessage = errors.code?.message ?? (hasError ? t('otp.enterAllDigits') : undefined);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div className="space-y-4">
-        <div className="grid grid-cols-6 gap-3 justify-center">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <div>
+        <label id="otp-label" htmlFor="otp-0" className="field-label">{t('otp.codeLabel')}</label>
+        <div role="group" aria-labelledby="otp-label" className="grid grid-cols-6 gap-2">
           {Array.from({ length: 6 }).map((_, idx) => (
             <Controller
               key={idx}
@@ -226,29 +228,22 @@ export const OtpForm: FC<Props> = () => {
                   hasError={hasError}
                   index={idx}
                   onClearError={clearError}
+                  label={t('otp.digit', { n: idx + 1 })}
                 />
               )}
             />
           ))}
         </div>
-
-        {/* Error message */}
-        {errorMessage && (
-          <div className="text-center">
-            <p className="text-base text-red-600 bg-red-50 border border-red-200 rounded-lg py-2 px-4">
-              {errorMessage}
-            </p>
-          </div>
-        )}
+        {errorMessage && <p className="field-error" role="alert">{errorMessage}</p>}
       </div>
 
       <FormButton isLoading={login.isPending} title={t('otp.confirm')} />
 
-      <div className="text-base text-gray-600 text-center">
-        {t('otp.codeNotReceived')}
+      <p className="text-sm text-ink-2">
+        {t('otp.codeNotReceived')}{' '}
         <button
           type="button"
-          className="text-cyan-700 cursor-pointer ml-2 hover:underline font-medium"
+          className="link"
           onClick={() => {
             setValue('code', ['', '', '', '', '', '']);
             clearError();
@@ -259,11 +254,10 @@ export const OtpForm: FC<Props> = () => {
         >
           {t('otp.resend')}
         </button>
-      </div>
+      </p>
 
-      <Link to="/login"
-        className="text-cyan-700 flex items-center justify-center text-base w-max mx-auto gap-1.5 hover:underline">
-        <ArrowLeftIcon className={'w-4 text-cyan-700'} />
+      <Link to="/login" className="link inline-flex items-center gap-1.5 text-sm">
+        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
         {t('otp.back')}
       </Link>
     </form>

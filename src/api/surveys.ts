@@ -14,9 +14,59 @@ import {
   useModeratorUsersFlaggedSessionsRetrieve,
   useModeratorUsersSessionViolationsRetrieve,
   useModeratorUsersReviewSessionCreate,
+  proctorHeartbeatCreate,
+  proctorRecordViolationCreate,
+  proctorUploadChunkCreate,
 } from './generated/respondentWebAPI';
+import type { ProctorRecordViolationCreateBody, ProctorUploadChunkCreateBody } from './generated/models';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { customInstance } from './mutator/custom-instance';
+
+/** Violation type names as the API stores them. */
+export type ApiViolationType = 'no_face' | 'multiple_face' | 'one_face' | 'switch_tab';
+
+/** How one violation type is handled for a survey (`survey.violation_rules` in the session payload). */
+export type ViolationRule = {
+  type: ApiViolationType | string;
+  /** false: the violation is not counted for this survey and must not be reported. */
+  enabled: boolean;
+  /** Violations of this type that end the session; 0 = no limit. */
+  max_count: number;
+};
+
+/** Answer of POST /api/proctor/record-violation/. */
+export type RecordViolationResult = {
+  violation_id?: number | null;
+  /** false: the type is disabled for the survey or the session is no longer being taken. */
+  recorded?: boolean;
+  violation_type?: string;
+  type_count?: number;
+  max_count?: number;
+  /** Violations of this type left before the session ends; null when there is no limit. */
+  remaining?: number | null;
+  total_violations?: number;
+  flagged_for_review?: boolean;
+  session_status?: string;
+  /** true: the session was ended because a violation limit was reached. */
+  session_terminated?: boolean;
+};
+
+// Plain calls (no hooks) for the monitoring loop, which runs on timers outside of render.
+
+/** Report a proctoring violation. */
+export function recordViolation(body: ProctorRecordViolationCreateBody) {
+  return proctorRecordViolationCreate(body) as Promise<RecordViolationResult>;
+}
+
+/** Send what the face check saw; the backend stores it with the session. */
+export function sendProctorHeartbeat(body: { session_id: string; face_count: number; confidence_score: number; }) {
+  return proctorHeartbeatCreate({ ...body, timestamp: new Date().toISOString() });
+}
+
+/** Upload one chunk of the session recording. */
+export function uploadProctorChunk(body: ProctorUploadChunkCreateBody) {
+  return proctorUploadChunkCreate(body);
+}
 
 export function useStartSurvey() {
   const m = useSurveysStartCreate();

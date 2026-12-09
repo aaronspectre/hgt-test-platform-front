@@ -2,10 +2,12 @@ import type { FC } from 'react';
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
+import { ArrowPathIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { useRegister } from "../../api/auth.ts";
 import { FormButton } from "./FormButton.tsx";
 import { useI18n } from "../../i18n";
 import { customInstance } from "../../api/mutator/custom-instance";
+import { Notice, Spinner } from "../ui";
 
 interface Props {
   className?: string;
@@ -28,9 +30,19 @@ const defaultFormValues: RegisterFormValues = {
 };
 
 
-export const authInputStyle = 'block !border-1 w-full !text-[#64748B] focus:!text-black !text-base !h-11 !rounded-xl border-[#E2E8F0] focus:ring-[#00A2DE] focus:border-[#00A2DE] px-3 py-2';
+// What the backend may send back when registration is refused
+type RegisterErrorData = {
+  non_field_errors?: string[];
+  error?: string;
+  detail?: string;
+  phone_number?: string[];
+  password?: string[];
+  name?: string[];
+};
 
-export const RegisterForm: FC<Props> = ({ }) => {
+export const authInputStyle = 'input';
+
+export const RegisterForm: FC<Props> = () => {
   const navigate = useNavigate();
   const register = useRegister();
   const { t, lang } = useI18n();
@@ -66,15 +78,7 @@ export const RegisterForm: FC<Props> = ({ }) => {
   });
 
   const prevLangRef = useRef(lang);
-  const password = watch('password');
   const pinfl = watch('pinfl');
-
-  const normalizeText = (value?: string | null) =>
-    (value || '')
-      .replace(/["«»]/g, '')
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .trim();
 
   // Update validation messages when language changes
   useEffect(() => {
@@ -127,14 +131,6 @@ export const RegisterForm: FC<Props> = ({ }) => {
 
 
   // Create reactive validation rules
-  const loginValidationRules = {
-    required: t('auth.fieldRequired'),
-    minLength: {
-      value: 1,
-      message: t('auth.loginMinLength')
-    }
-  };
-
   const passwordValidationRules = {
     required: t('auth.fieldRequired'),
     minLength: {
@@ -148,14 +144,6 @@ export const RegisterForm: FC<Props> = ({ }) => {
     validate: (val: string) => {
       const currentPassword = getValues('password');
       return val === currentPassword || t('auth.passwordsDoNotMatch');
-    }
-  };
-
-  const nameValidationRules = {
-    required: t('auth.fieldRequired'),
-    minLength: {
-      value: 2,
-      message: t('auth.nameMinLength')
     }
   };
 
@@ -244,8 +232,6 @@ export const RegisterForm: FC<Props> = ({ }) => {
         branch: employeeData.branch || '',
         department: employeeData.department || '',
       });
-
-      console.log('✅ Employee data fetched from 1C by PINFL:', employeeData);
     } catch (error) {
       console.log('❌ Failed to fetch employee by PINFL:', error);
       setPinflError(t('auth.pinflNotFound'));
@@ -271,9 +257,9 @@ export const RegisterForm: FC<Props> = ({ }) => {
       
       // Navigate to home page - user is now authenticated
       navigate('/', { replace: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle registration errors from backend
-      const errorData = error?.response?.data;
+      const errorData = (error as { response?: { data?: RegisterErrorData } } | undefined)?.response?.data;
       
       if (errorData) {
         // Handle non-field errors (general errors)
@@ -325,20 +311,12 @@ export const RegisterForm: FC<Props> = ({ }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="" autoComplete="off">
-      {/* General error message */}
-      {errors.root && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl">
-          <p className="text-red-600 text-base">{errors.root.message}</p>
-        </div>
-      )}
-      
-      {/* PINFL Field - Optional */}
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">
-          PINFL
-          {/* <span className="text-gray-500 text-sm font-normal">({t('auth.optional')})</span> */}
-        </label>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" autoComplete="off">
+      {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
+
+      {/* Step one: find the employee in the HR records by PINFL */}
+      <div>
+        <label htmlFor="register-pinfl" className="field-label">{t('auth.pinfl')}</label>
         <div className="flex gap-2">
           <Controller
             name="pinfl"
@@ -346,11 +324,14 @@ export const RegisterForm: FC<Props> = ({ }) => {
             render={({ field }) => (
               <input
                 {...field}
+                id="register-pinfl"
                 type="text"
-                placeholder="PINFL"
-                className={authInputStyle + ' flex-1'}
+                inputMode="numeric"
                 maxLength={14}
                 autoComplete="off"
+                aria-invalid={!!pinflError}
+                aria-describedby="register-pinfl-note"
+                className={authInputStyle + ' min-w-0 flex-1 tabular-nums'}
               />
             )}
           />
@@ -358,24 +339,62 @@ export const RegisterForm: FC<Props> = ({ }) => {
             type="button"
             onClick={handleFetchByPinfl}
             disabled={isFetchingPinfl || !pinfl || pinfl.trim().length === 0}
-            className="px-4 py-2 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            aria-busy={isFetchingPinfl}
+            className="btn btn-brand h-11 shrink-0"
           >
-            {isFetchingPinfl ? (
-              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            ) : (
-              t('auth.fetch')
-            )}
+            {isFetchingPinfl
+              ? <Spinner className="h-4 w-4" />
+              : <MagnifyingGlassIcon className="h-4 w-4" aria-hidden="true" />}
+            {t('auth.findEmployee')}
           </button>
         </div>
-        {pinflError && <p className="text-red-600 text-base mt-1">{pinflError}</p>}
+        {pinflError
+          ? <p id="register-pinfl-note" className="field-error" role="alert">{pinflError}</p>
+          : <p id="register-pinfl-note" className="field-hint">{t('auth.pinflHint')}</p>}
+
+        {/*
+          What the lookup found, as plain rows: none of it can be edited here.
+          The name stays a form field (it is sent on submit, and the backend may
+          return an error for it), so its Controller is always mounted.
+        */}
+        <div aria-live="polite">
+          <Controller
+            name="name"
+            control={control}
+            rules={{}}
+            render={({ field }) => {
+              const found = [
+                { label: t('auth.fullName'), value: field.value },
+                { label: t('auth.gtf'), value: employeeData?.org_name },
+                { label: t('auth.position'), value: employeeData?.position },
+                { label: t('auth.branch'), value: employeeData?.branch },
+                { label: t('auth.department'), value: employeeData?.department },
+              ].filter((row) => row.value);
+
+              if (found.length === 0) return <></>;
+
+              return (
+                <div className="mt-4">
+                  <dl className="divide-y divide-line rounded-md border border-line bg-sunken">
+                    {found.map((row) => (
+                      <div key={row.label} className="px-3.5 py-2.5">
+                        <dt className="caps">{row.label}</dt>
+                        <dd className="mt-0.5 break-words text-[15px] font-medium leading-snug">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="field-hint">{t('auth.employeeSource')}</p>
+                </div>
+              );
+            }}
+          />
+        </div>
+        {errors.name && <p className="field-error">{t('auth.fullName')}: {errors.name.message}</p>}
       </div>
 
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.login')}</label>
+      {/* Step two: the sign-in name (filled by the lookup) and a password */}
+      <div>
+        <label htmlFor="register-login" className="field-label">{t('auth.login')}</label>
         <Controller
           name="login"
           control={control}
@@ -383,195 +402,103 @@ export const RegisterForm: FC<Props> = ({ }) => {
           render={({ field }) => (
             <input
               {...field}
+              id="register-login"
               type="text"
-              placeholder={t('auth.loginPlaceholder')}
-              className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
               autoComplete="username"
+              aria-invalid={!!errors.login}
+              aria-describedby="register-login-hint"
+              className={authInputStyle + ' tabular-nums'}
               disabled
               readOnly
             />
           )}
         />
-        {errors.login && <p className="text-red-600 text-base mt-1">{errors.login.message}</p>}
+        {errors.login && <p className="field-error">{errors.login.message}</p>}
+        <p id="register-login-hint" className="field-hint">{t('auth.loginHint')}</p>
       </div>
 
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.fullName')}</label>
-          <Controller
-            name="name"
-            control={control}
-            rules={{}}
-            render={({ field }) => (
-              <input
-                {...field}
-                type="text"
-                placeholder={t('auth.fullNamePlaceholder')}
-                className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
-                autoComplete="name"
-                disabled
-                readOnly
-              />
-            )}
-          />
-        {errors.name && <p className="text-red-600 text-base mt-1">{errors.name.message}</p>}
-      </div>
-
-      {/* Employee data from 1C - Display only if available */}
-      {employeeData && (
-        <>
-          {employeeData.org_name && (
-            <div className={'mb-6'}>
-              <label className="block text-base text-black font-medium mb-1.5">{t('auth.orgName')}</label>
-              <input
-                type="text"
-                value={employeeData.org_name}
-                disabled
-                className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
-                readOnly
-              />
-            </div>
-          )}
-          
-          {employeeData.position && (
-            <div className={'mb-6'}>
-              <label className="block text-base text-black font-medium mb-1.5">{t('auth.position')}</label>
-              <input
-                type="text"
-                value={employeeData.position}
-                disabled
-                className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
-                readOnly
-              />
-            </div>
-          )}
-          
-          {employeeData.branch && (
-            <div className={'mb-6'}>
-              <label className="block text-base text-black font-medium mb-1.5">{t('auth.branch')}</label>
-              <input
-                type="text"
-                value={employeeData.branch}
-                disabled
-                className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
-                readOnly
-              />
-            </div>
-          )}
-          
-          {employeeData.department && (
-            <div className={'mb-6'}>
-              <label className="block text-base text-black font-medium mb-1.5">{t('auth.department')}</label>
-              <input
-                type="text"
-                value={employeeData.department}
-                disabled
-                className={authInputStyle + ' bg-gray-50 cursor-not-allowed'}
-                readOnly
-              />
-            </div>
-          )}
-        </>
-      )}
-
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.password')}</label>
+      <div>
+        <label htmlFor="register-password" className="field-label">{t('auth.password')}</label>
         <div className="flex gap-2">
-          <div className="relative flex-1">
-        <Controller
-          name="password"
-          control={control}
-          rules={passwordValidationRules}
-          render={({ field }) => (
-            <input
-              {...field}
-                  type={showPassword ? "text" : "password"}
-              placeholder={t('auth.passwordPlaceholder')}
-                  className={authInputStyle + ' pr-10'}
+          <div className="relative min-w-0 flex-1">
+            <Controller
+              name="password"
+              control={control}
+              rules={passwordValidationRules}
+              render={({ field }) => (
+                <input
+                  {...field}
+                  id="register-password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
+                  aria-invalid={!!errors.password}
+                  placeholder={t('auth.passwordPlaceholder')}
+                  className={authInputStyle + ' pr-11'}
+                />
+              )}
             />
-          )}
-        />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
-              tabIndex={-1}
+              aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-3 hover:text-ink"
             >
-              {showPassword ? (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                </svg>
-              ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-              )}
+              {showPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
             </button>
           </div>
           <button
             type="button"
             onClick={generatePassword}
-            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl border border-gray-300 transition-colors whitespace-nowrap flex items-center gap-2"
-            title={t('auth.generatePassword')}
+            title={t('auth.generatePasswordLabel')}
+            aria-label={t('auth.generatePasswordLabel')}
+            className="btn btn-outline h-11 w-11 shrink-0 px-0 sm:w-auto sm:px-4"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
+            <ArrowPathIcon className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">{t('auth.generatePassword')}</span>
           </button>
         </div>
-        {errors.password && <p className="text-red-600 text-base mt-1">{errors.password.message}</p>}
+        {errors.password && <p className="field-error">{errors.password.message}</p>}
       </div>
 
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.confirmPassword')}</label>
+      <div>
+        <label htmlFor="register-confirm-password" className="field-label">{t('auth.confirmPassword')}</label>
         <div className="relative">
-        <Controller
-          name="confirmPassword"
-          control={control}
-          rules={confirmPasswordValidationRules}
-          render={({ field }) => (
-            <input
-              {...field}
-                type={showConfirmPassword ? "text" : "password"}
-              placeholder={t('auth.confirmPasswordPlaceholder')}
-                className={authInputStyle + ' pr-10'}
+          <Controller
+            name="confirmPassword"
+            control={control}
+            rules={confirmPasswordValidationRules}
+            render={({ field }) => (
+              <input
+                {...field}
+                id="register-confirm-password"
+                type={showConfirmPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-            />
-          )}
-        />
+                aria-invalid={!!errors.confirmPassword}
+                placeholder={t('auth.confirmPasswordPlaceholder')}
+                className={authInputStyle + ' pr-11'}
+              />
+            )}
+          />
           <button
             type="button"
             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
-            tabIndex={-1}
+            aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-pressed={showConfirmPassword}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-3 hover:text-ink"
           >
-            {showConfirmPassword ? (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            )}
+            {showConfirmPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
           </button>
         </div>
-        {errors.confirmPassword && <p className="text-red-600 text-base mt-1">{errors.confirmPassword.message}</p>}
+        {errors.confirmPassword && <p className="field-error">{errors.confirmPassword.message}</p>}
       </div>
 
-      <FormButton isLoading={isSubmitting} title={t('auth.register')} />
+      <FormButton isLoading={isSubmitting} title={t('auth.registerSubmit')} />
 
-      <div className="text-center mt-4">
-        <p className="text-gray-600 text-base">
-          {t('auth.haveAccount')}{' '}
-          <Link to="/login" className="text-cyan-700 hover:underline font-medium">
-            {t('auth.login')}
-          </Link>
-        </p>
-      </div>
+      <p className="text-sm text-ink-2">
+        {t('auth.haveAccount')}{' '}
+        <Link to="/login" className="link">{t('auth.signIn')}</Link>
+      </p>
     </form>
   );
 };

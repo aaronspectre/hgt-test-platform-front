@@ -1,170 +1,135 @@
-import { LanguageSelect } from "./LanguageSelect.tsx";
-import { Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { useI18n } from "../i18n";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import { ArrowRightStartOnRectangleIcon, UserIcon } from "@heroicons/react/24/outline";
+import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
-import { SettingsModal } from "./SettingsModal";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
-import type { User } from "../api/generated/models/user";
+import { LanguageSelect } from "./LanguageSelect.tsx";
+import { SettingsModal } from "./SettingsModal";
+import { Avatar, ThemeToggle } from "./ui";
+import { positionOf } from "../utils/user";
+
+type NavItem = { to: string; label: string; isActive: (path: string) => boolean; };
 
 export default function Header() {
   const { t, lang } = useI18n();
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Fetch user data from /api/users/me/ endpoint
+  const { pathname } = useLocation();
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { data: userData } = useUsersMeRetrieve();
 
+  // While a test is being taken the navigation is put away: there is nowhere else to go until it ends
+  const isTakingTest = pathname === '/test';
+  const position = positionOf(userData, lang);
 
-  // Get the position name from user data according to current language
-  const getPositionName = (): string => {
-    if (!userData) return '';
+  const items: NavItem[] = [
+    { to: '/', label: t('nav.results'), isActive: (p) => p === '/' || p === '/myprofile' || p.startsWith('/session/') },
+    { to: '/surveys/select', label: t('nav.tests'), isActive: (p) => p.startsWith('/surveys') },
+    { to: '/guides', label: t('nav.guides'), isActive: (p) => p.startsWith('/guides') },
+    { to: '/rules', label: t('nav.rules'), isActive: (p) => p.startsWith('/rules') },
+  ];
+  const moderatorItems: NavItem[] = userData?.is_moderator ? [
+    { to: '/admin/employees', label: t('nav.employees'), isActive: (p) => p.startsWith('/admin/employees') },
+    { to: '/admin/create-candidate', label: t('nav.newCandidate'), isActive: (p) => p.startsWith('/admin/create-candidate') },
+  ] : [];
 
-    const user: User = userData;
+  // Moderators have two more links: their menu moves into the bar, and the name appears, one step later
+  const isModerator = moderatorItems.length > 0;
+  const inlineNav = isModerator ? 'hidden xl:flex' : 'hidden lg:flex';
+  const stripNav = isModerator ? 'xl:hidden' : 'lg:hidden';
+  const nameBlock = isModerator ? 'hidden 2xl:block' : 'hidden xl:block';
 
-    // Try to get position from employee_data first
-    if ((user as any).employee_data?.position) {
-      return (user as any).employee_data.position;
-    }
-
-    // Fallback to old position fields for backward compatibility
-    const localized =
-      lang === 'uz'
-        ? (user.position_name_uz || user.position_name_uz_cyrl || user.position_name_ru || user.position_name)
-        : lang === 'uz-cyrl'
-          ? (user.position_name_uz_cyrl || user.position_name_uz || user.position_name_ru || user.position_name)
-          : (user.position_name_ru || user.position_name_uz || user.position_name_uz_cyrl || user.position_name);
-
-    if (localized) {
-      return localized;
-    }
-
-    // Fallback to position field if position_name is not available
-    if ((user as any).position) {
-      return String((user as any).position);
-    }
-
-    return '';
+  const renderLink = (item: NavItem) => {
+    const active = item.isActive(pathname);
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        aria-current={active ? 'page' : undefined}
+        className={`relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-3 text-sm font-medium transition-colors ${active
+          ? 'text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-flame'
+          : 'text-ink-2 hover:text-ink'}`}
+      >
+        {item.label}
+      </Link>
+    );
   };
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
+  const navigation = (
+    <>
+      {items.map(renderLink)}
+      {moderatorItems.length > 0 && <span className="mx-2 my-auto h-5 w-px shrink-0 bg-line-strong" aria-hidden="true" />}
+      {moderatorItems.map(renderLink)}
+    </>
+  );
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+  const logo = (
+    <span className="logo-plate px-1.5 py-1">
+      <img className="h-8 w-auto md:h-9" alt="LPG-Trade" src="/logo-lpg-trade.png" />
+    </span>
+  );
 
   return (
-    <header className="relative top-0 z-50 bg-white/80 border-[#E2E8F0] backdrop-blur border-b">
-      <div className={'max-w-7xl mx-auto px-4 md:px-8'}>
-        <div className="flex  items-center w-full justify-between py-3">
-          <Link to={'/'} className="flex items-center gap-2 text-xl font-bold text-orange-600">
-            <img className="h-10 md:h-14 w-auto" alt="logo" src="/logo-lpg-trade.png" />
-          </Link>
-          <div className={'flex items-center gap-0 md:gap-4'}>
-            <LanguageSelect />
-            <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center md:gap-3 gap-1 hover:bg-gray-50 rounded-lg md:p-2 p-1 transition-colors duration-200"
-              >
-                <img
-                  className="h-9 w-9 rounded-full object-cover"
-                  src="https://images.unsplash.com/photo-1614286309240-0840d43d651d?q=80&w=400&auto=format&fit=crop"
-                  alt="avatar"
-                  onError={e => {
-                    e.currentTarget.src = "/avatar-default.png";
-                  }}
-                />
-                <div className="leading-tight text-left md:block hidden">
-                  <div className="font-semibold">{userData?.name || '—'}</div>
-                  <div className="text-gray-500 text-base max-w-[100px] truncate" title={getPositionName()}>
-                    {getPositionName()}
-                  </div>
-                </div>
-                <ChevronDownIcon
-                  className={`h-6 w-6 transition-transform duration-200 text-gray-500 ${isDropdownOpen ? 'rotate-180' : ''}`} />
+    <header className="border-b border-line bg-surface">
+      <div className="mx-auto flex h-14 max-w-page items-center gap-3 px-4 sm:px-6 md:h-16">
+        {isTakingTest ? logo : <Link to="/" className="shrink-0">{logo}</Link>}
 
-              </button>
+        {!isTakingTest && (
+          <nav aria-label={t('nav.main')} className={`ml-4 h-full items-stretch ${inlineNav}`}>
+            {navigation}
+          </nav>
+        )}
 
-              {/* Dropdown Menu */}
-              {isDropdownOpen && (
-                <div
-                  className="absolute right-0 w-[200px] md:w-[250px] bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-[100]">
-                  <button
-                    onClick={() => {
-                      setIsDropdownOpen(false);
-                      setIsSettingsModalOpen(true);
-                    }}
-                    className="flex items-center w-full md:px-4 px-2 py-1.5 md:py-3 text-sm md:text-base text-gray-700 hover:bg-gray-50 transition-colors duration-200"
-                  >
-                    <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    {t('header.myProfile')}
-                  </button>
-                  {userData?.is_moderator && <Link
-                    to="/admin/employees"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="flex items-center md:px-4 px-2 py-1.5 md:py-3 text-sm md:text-base text-gray-700 hover:bg-gray-50 transition-colors duration-200"
-                  >
-                    <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    {t('header.adminEmployees')}
-                  </Link>}
-                  {userData?.is_moderator && <Link
-                    to="/admin/create-candidate"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="flex items-center md:px-4 px-2 py-1.5 md:py-3 text-sm md:text-base text-gray-700 hover:bg-gray-50 transition-colors duration-200"
-                  >
-                    <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                    </svg>
-                    {t('header.createCandidate')}
-                  </Link>}
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <LanguageSelect />
+          <ThemeToggle />
 
-                  {/* Divider */}
-                  <div className="border-t border-gray-100 my-1"></div>
+          <Menu as="div" className="relative">
+            <MenuButton
+              className="flex items-center gap-2 rounded py-1 pl-1 pr-1.5 hover:bg-sunken data-[open]:bg-sunken">
+              <Avatar name={userData?.name} />
+              <span className={`max-w-[180px] text-left leading-tight ${nameBlock}`}>
+                <span className="block truncate text-[13px] font-semibold">{userData?.name || '—'}</span>
+                {position && <span className="block truncate text-xs text-ink-3">{position}</span>}
+              </span>
+              <ChevronDownIcon className="h-4 w-4 text-ink-3" aria-hidden="true" />
+              <span className="sr-only">{t('header.account')}</span>
+            </MenuButton>
 
-                  {/* Logout Button */}
-                  <button
-                    onClick={() => {
-                      setIsDropdownOpen(false);
-                      logout();
-                    }}
-                    className="flex items-center w-full md:px-4 px-2 py-1.5 md:py-3 text-sm md:text-base text-red-600 hover:bg-red-50 transition-colors duration-200"
-                  >
-                    <svg className="w-4 h-4 mr-3 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                    {t('logout')}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+            <MenuItems
+              className="absolute right-0 z-50 mt-1.5 w-64 rounded-md border border-line bg-surface py-1 shadow-pop focus:outline-none">
+              <div className="border-b border-line px-3.5 pb-2.5 pt-2">
+                <div className="text-sm font-semibold">{userData?.name || '—'}</div>
+                {position && <div className="mt-0.5 text-xs text-ink-3">{position}</div>}
+              </div>
+              <MenuItem>
+                <button type="button" onClick={() => setIsSettingsOpen(true)}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm data-[focus]:bg-sunken">
+                  <UserIcon className="h-[18px] w-[18px] text-ink-3" aria-hidden="true" />
+                  {t('header.myProfile')}
+                </button>
+              </MenuItem>
+              <MenuItem>
+                <button type="button" onClick={() => logout()}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-bad data-[focus]:bg-bad-soft">
+                  <ArrowRightStartOnRectangleIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  {t('logout')}
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </Menu>
         </div>
       </div>
 
-      {/* Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-      />
+      {/* Below desktop width the same links sit in their own row and scroll sideways */}
+      {!isTakingTest && (
+        <nav aria-label={t('nav.main')} className={`flex h-11 items-stretch overflow-x-auto border-t border-line px-1 sm:px-3 ${stripNav}`}>
+          {navigation}
+        </nav>
+      )}
+
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </header>
   );
 }

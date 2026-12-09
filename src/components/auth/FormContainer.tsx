@@ -3,14 +3,16 @@ import type { FC, ReactNode } from 'react';
 interface Props {
   children: ReactNode;
   title: string;
+  /** One line under the title saying what the form is for */
+  lead?: ReactNode;
 }
 
-export const FormContainer: FC<Props> = ({title, children}) => {
+export const FormContainer: FC<Props> = ({ title, lead, children }) => {
   return (
-    <div
-      className="mx-auto max-w-md w-[360px] md:w-[384px] rounded-2xl bg-white p-6 border border-[#E2E8F0]">
-      <h1 className="text-3xl font-medium text-[#314158] mb-6">{title}</h1>
-      {children}
+    <div>
+      <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.01em]">{title}</h1>
+      {lead && <p className="mt-1.5 text-[15px] text-ink-2">{lead}</p>}
+      <div className="mt-7">{children}</div>
     </div>
   );
 };

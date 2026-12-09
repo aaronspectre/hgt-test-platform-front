@@ -1,6 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, type FC, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
+import authStrings from './i18n-extra/auth';
+import moderatorStrings from './i18n-extra/moderator';
+import resultsStrings from './i18n-extra/results';
+
 export type LanguageCode = 'uz' | 'uz-cyrl' | 'ru';
 
 type DictionaryEntry = Record<LanguageCode, string> & {
@@ -218,14 +222,19 @@ const dictionary: Dictionary = {
     ru: 'Закрыть'
   },
   'faceMonitoring.testTerminatedMessage': {
-    uz: 'Test yuz monitoring qoidabuzarliklari tufayli tugatildi.',
-    'uz-cyrl': 'Тест юз мониторинг қоидабузарликлари туфайли тугатилди.',
-    ru: 'Тест был завершен из-за нарушений мониторинга лица.'
+    uz: 'Test qoidabuzarliklar tufayli tugatildi.',
+    'uz-cyrl': 'Тест қоидабузарликлар туфайли тугатилди.',
+    ru: 'Тест был завершен из-за нарушений.'
+  },
+  'faceMonitoring.violationCount': {
+    uz: 'Qoidabuzarlik: {count} / {max}',
+    'uz-cyrl': 'Қоидабузарлик: {count} / {max}',
+    ru: 'Нарушение: {count} из {max}'
   },
   'faceMonitoring.autoCloseCountdown': {
-    uz: 'Modal {seconds} soniyadan keyin yopiladi.',
-    'uz-cyrl': 'Модал {seconds} сониядан кейин ёпилади.',
-    ru: 'Окно закроется через {seconds} секунд.'
+    uz: 'Oyna {seconds} soniyadan keyin yopiladi.',
+    'uz-cyrl': 'Ойна {seconds} сониядан кейин ёпилади.',
+    ru: 'Окно закроется через {seconds} с.'
   },
   'faceMonitoring.maxWarningsReached': {
     uz: 'Siz 8 ogohlantirishga erishdingiz va shuning uchun testni davom ettira olmaysiz.',
@@ -327,14 +336,14 @@ const dictionary: Dictionary = {
   // Test Page
   'test.loadingQuestion': {uz: 'Savol yuklanmoqda...', 'uz-cyrl': 'Савол юкланмоқда...', ru: 'Загрузка вопроса...'},
   'test.questionOf': {
-    uz: 'Savol {current} dan {total}',
-    'uz-cyrl': 'Савол {current} дан {total}',
+    uz: '{current}-savol / {total}',
+    'uz-cyrl': '{current}-савол / {total}',
     ru: 'Вопрос {current} из {total}'
   },
-  'test.next': {uz: 'Keyingi', 'uz-cyrl': 'Кейинги', ru: 'След.'},
+  'test.next': {uz: 'Keyingi', 'uz-cyrl': 'Кейинги', ru: 'Далее'},
   'test.start': {uz: 'Testni boshlash', 'uz-cyrl': 'Тестни бошлаш', ru: 'Запуск теста'},
   'test.finish': {uz: 'Yakunlash', 'uz-cyrl': 'Якунлаш', ru: 'Завершить'},
-  'test.previous': {uz: 'Oldingi', 'uz-cyrl': 'Олдинги', ru: 'Предыдущий'},
+  'test.previous': {uz: 'Oldingi', 'uz-cyrl': 'Олдинги', ru: 'Назад'},
   'test.answered': {uz: 'Javob berilgan', 'uz-cyrl': 'Жавоб берилган', ru: 'Отвечено'},
   'test.notAnswered': {uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Не отвечено'},
   'test.current': {uz: 'Joriy', 'uz-cyrl': 'Жорий', ru: 'Текущий'},
@@ -758,9 +767,9 @@ const dictionary: Dictionary = {
 
   // User Profile Completion
   'profileCompletion.title': {
-    uz: 'Profilni to\'ldiring',
-    'uz-cyrl': 'Qo\'shimcha ma\'lumot',
-    ru: 'Дополнительная информация'
+    uz: "Profilni to'ldiring",
+    'uz-cyrl': 'Профилни тўлдиринг',
+    ru: 'Заполните профиль',
   },
   'profileCompletion.subtitle': {
     uz: 'Iltimos, o\'z ma\'lumotlaringizni kiriting',
@@ -931,11 +940,11 @@ const dictionary: Dictionary = {
   'auth.optional': {uz: 'ixtiyoriy', 'uz-cyrl': 'ихтиёрий', ru: 'необязательно'},
   'auth.fetch': {uz: 'Yuklash', 'uz-cyrl': 'Юклаш', ru: 'Загрузить'},
   'auth.generatePassword': {uz: 'Yaratish', 'uz-cyrl': 'Яратиш', ru: 'Сгенерировать'},
-  'auth.pinflEmpty': {uz: 'PINFL raqamini kiriting', 'uz-cyrl': 'PINFL рақамини киритинг', ru: 'Введите номер PINFL'},
+  'auth.pinflEmpty': {uz: 'PINFL raqamini kiriting', 'uz-cyrl': 'ПИНФЛ рақамини киритинг', ru: 'Введите ПИНФЛ'},
   'auth.pinflNotFound': {
-    uz: 'PINFL bo\'yicha foydalanuvchi topilmadi',
-    'uz-cyrl': 'PINFL бўйича фойдаланувчи топилмади',
-    ru: 'Пользователь с таким PINFL не найден'
+    uz: "Bu PINFL bo'yicha xodim topilmadi. Raqamni tekshiring.",
+    'uz-cyrl': 'Бу ПИНФЛ бўйича ходим топилмади. Рақамни текширинг.',
+    ru: 'Сотрудник с таким ПИНФЛ не найден. Проверьте номер.',
   },
   'auth.orgName': {uz: 'Tashkilot nomi', 'uz-cyrl': 'Ташкилот номи', ru: 'Название организации'},
   'auth.department': {uz: 'Bo\'lim', 'uz-cyrl': 'Бўлим', ru: 'Отдел'},
@@ -1111,6 +1120,7 @@ const dictionary: Dictionary = {
   'position.analyst': {uz: 'Tahlilchi', 'uz-cyrl': 'Таҳлилчи', ru: 'Аналитик'},
 
   // Regions
+  'region.navoi': {uz: 'Navoiy', 'uz-cyrl': 'Навоий', ru: 'Навои'},
   'region.tashkent': {uz: 'Toshkent', 'uz-cyrl': 'Тошкент', ru: 'Ташкент'},
   'region.samarkand': {uz: 'Samarqand', 'uz-cyrl': 'Самарқанд', ru: 'Самарканд'},
   'region.bukhara': {uz: 'Buxoro', 'uz-cyrl': 'Бухоро', ru: 'Бухара'},
@@ -1141,19 +1151,19 @@ const dictionary: Dictionary = {
 
   // Survey Selection Page
   'surveySelection.title': {
-    uz: 'So\'rovlarni tanlash',
-    'uz-cyrl': 'Сўровларни танлаш',
-    ru: 'Выбор опросов'
+    uz: 'Testni tanlang',
+    'uz-cyrl': 'Тестни танланг',
+    ru: 'Выберите тест'
   },
   'surveySelection.description': {
-    uz: 'Boshlash uchun so\'rovni tanlang.',
-    'uz-cyrl': 'Бошлаш учун сўровни танланг.',
-    ru: 'Выберите опрос для начала.'
+    uz: "Ro'yxatdan topshirmoqchi bo'lgan testni tanlang.",
+    'uz-cyrl': 'Рўйхатдан топширмоқчи бўлган тестни танланг.',
+    ru: 'Выберите из списка тест, который хотите пройти.'
   },
   'surveySelection.noSurveySelected': {
-    uz: 'Iltimos, kamida bitta so\'rovni tanlang',
-    'uz-cyrl': 'Илтимос, камида битта сўровни танланг',
-    ru: 'Пожалуйста, выберите хотя бы один опрос'
+    uz: 'Iltimos, testni tanlang',
+    'uz-cyrl': 'Илтимос, тестни танланг',
+    ru: 'Пожалуйста, выберите тест'
   },
   'surveySelection.selectedCount': {
     uz: '{count} ta so\'rov tanlandi',
@@ -1161,9 +1171,9 @@ const dictionary: Dictionary = {
     ru: 'Выбрано опросов: {count}'
   },
   'surveySelection.noSurveys': {
-    uz: 'Mavjud so\'rovlar yo\'q',
-    'uz-cyrl': 'Мавжуд сўровлар йўқ',
-    ru: 'Нет доступных опросов'
+    uz: "Hozircha mavjud testlar yo'q",
+    'uz-cyrl': 'Ҳозирча мавжуд тестлар йўқ',
+    ru: 'Сейчас нет доступных тестов'
   },
   'surveySelection.timeLimit': {
     uz: 'Vaqt cheklovi',
@@ -1186,14 +1196,14 @@ const dictionary: Dictionary = {
     ru: 'Начать тест'
   },
   'surveySelection.startError': {
-    uz: 'So\'rovni boshlashda xatolik yuz berdi. Iltimos, qayta urinib ko\'ring.',
-    'uz-cyrl': 'Сўровни бошлашда хатолик юз берди. Илтимос, қайта уриниб кўринг.',
-    ru: 'Не удалось начать опрос. Пожалуйста, попробуйте снова.'
+    uz: "Testni boshlab bo'lmadi. Qayta urinib ko'ring.",
+    'uz-cyrl': 'Тестни бошлаб бўлмади. Қайта уриниб кўринг.',
+    ru: 'Не удалось начать тест. Попробуйте ещё раз.'
   },
   'loading.surveys': {
-    uz: 'So\'rovlar yuklanmoqda',
-    'uz-cyrl': 'Сўровлар юкланмоқда',
-    ru: 'Загрузка опросов'
+    uz: 'Testlar yuklanmoqda',
+    'uz-cyrl': 'Тестлар юкланмоқда',
+    ru: 'Загрузка тестов'
   },
 
   // Common UI elements
@@ -1264,7 +1274,142 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Ёпиш',
     ru: 'Закрыть'
   },
+  // ---- Redesigned interface (navigation, theme, shared labels) ----
+  'nav.main': {uz: 'Asosiy menyu', 'uz-cyrl': 'Асосий меню', ru: 'Основное меню'},
+  'nav.results': {uz: 'Natijalarim', 'uz-cyrl': 'Натижаларим', ru: 'Мои результаты'},
+  'nav.tests': {uz: 'Testlar', 'uz-cyrl': 'Тестлар', ru: 'Тесты'},
+  'nav.guides': {uz: "Qo'llanmalar", 'uz-cyrl': 'Қўлланмалар', ru: 'Материалы'},
+  'nav.rules': {uz: 'Qoidalar', 'uz-cyrl': 'Қоидалар', ru: 'Правила'},
+  'nav.employees': {uz: 'Xodimlar', 'uz-cyrl': 'Ходимлар', ru: 'Сотрудники'},
+  'nav.newCandidate': {uz: 'Yangi kandidat', 'uz-cyrl': 'Янги кандидат', ru: 'Новый кандидат'},
+  'theme.toDark': {uz: "Tungi rejimga o'tish", 'uz-cyrl': 'Тунги режимга ўтиш', ru: 'Включить тёмную тему'},
+  'theme.toLight': {uz: "Kunduzgi rejimga o'tish", 'uz-cyrl': 'Кундузги режимга ўтиш', ru: 'Включить светлую тему'},
+  'language.label': {uz: 'Til', 'uz-cyrl': 'Тил', ru: 'Язык'},
+  'header.account': {uz: 'Hisob menyusi', 'uz-cyrl': 'Ҳисоб менюси', ru: 'Меню аккаунта'},
+  'settings.organization': {uz: 'Tashkilot', 'uz-cyrl': 'Ташкилот', ru: 'Организация'},
+  'settings.department': {uz: "Bo'lim", 'uz-cyrl': 'Бўлим', ru: 'Подразделение'},
+
+  'auth.signIn': {uz: 'Kirish', 'uz-cyrl': 'Кириш', ru: 'Войти'},
+  'auth.signInTitle': {uz: 'Tizimga kirish', 'uz-cyrl': 'Тизимга кириш', ru: 'Вход в систему'},
+  'auth.signInLead': {uz: 'Login va parolingizni kiriting.', 'uz-cyrl': 'Логин ва паролингизни киритинг.', ru: 'Введите логин и пароль.'},
+  'auth.showPassword': {uz: "Parolni ko'rsatish", 'uz-cyrl': 'Паролни кўрсатиш', ru: 'Показать пароль'},
+  'auth.hidePassword': {uz: 'Parolni yashirish', 'uz-cyrl': 'Паролни яшириш', ru: 'Скрыть пароль'},
+  'auth.sideTitle': {
+    uz: 'Xodimlar bilimini tekshirish platformasi',
+    'uz-cyrl': 'Ходимлар билимини текшириш платформаси',
+    ru: 'Платформа проверки знаний сотрудников'
+  },
+  'auth.sideFactCamera': {
+    uz: "Test veb-kamera nazorati ostida o'tadi.",
+    'uz-cyrl': 'Тест веб-камера назорати остида ўтади.',
+    ru: 'Тест проходит под контролем веб-камеры.'
+  },
+  'auth.sideFactFace': {
+    uz: 'Boshlashdan oldin yuzingiz tekshiriladi.',
+    'uz-cyrl': 'Бошлашдан олдин юзингиз текширилади.',
+    ru: 'Перед началом система проверит ваше лицо.'
+  },
+  'auth.sideFactResults': {
+    uz: 'Natijalar shaxsiy kabinetingizda saqlanadi.',
+    'uz-cyrl': 'Натижалар шахсий кабинетингизда сақланади.',
+    ru: 'Результаты сохраняются в личном кабинете.'
+  },
+
+  'history.test': {uz: 'Test', 'uz-cyrl': 'Тест', ru: 'Тест'},
+  'history.date': {uz: 'Sana', 'uz-cyrl': 'Сана', ru: 'Дата'},
+  'history.attempt': {uz: 'Urinish', 'uz-cyrl': 'Уриниш', ru: 'Попытка'},
+  'history.status': {uz: 'Holat', 'uz-cyrl': 'Ҳолат', ru: 'Статус'},
+  'profile.details': {uz: 'Batafsil', 'uz-cyrl': 'Батафсил', ru: 'Подробнее'},
+  'profile.lastResult': {uz: 'Oxirgi natija', 'uz-cyrl': 'Охирги натижа', ru: 'Последний результат'},
+  'verdict.failed': {uz: "O'tmadi", 'uz-cyrl': 'Ўтмади', ru: 'Не сдан'},
+  'verdict.conditional': {uz: "Shartli o'tdi", 'uz-cyrl': 'Шартли ўтди', ru: 'Сдан условно'},
+  'verdict.passed': {uz: "O'tdi", 'uz-cyrl': 'Ўтди', ru: 'Сдан'},
+  'surveySelection.passingScore': {uz: "O'tish bali", 'uz-cyrl': 'Ўтиш бали', ru: 'Проходной балл'},
+  'surveySelection.faceVerifyError': {
+    uz: "Yuzni tekshirib bo'lmadi. Qayta urinib ko'ring.",
+    'uz-cyrl': 'Юзни текшириб бўлмади. Қайта уриниб кўринг.',
+    ru: 'Не удалось проверить лицо. Попробуйте ещё раз.'
+  },
+  'surveySelection.faceRequired': {
+    uz: "Testni boshlash uchun yuz tekshiruvidan o'tish kerak.",
+    'uz-cyrl': 'Тестни бошлаш учун юз текширувидан ўтиш керак.',
+    ru: 'Чтобы начать тест, нужно пройти проверку лица.'
+  },
+  'prestart.title': {uz: 'Boshlashdan oldin', 'uz-cyrl': 'Бошлашдан олдин', ru: 'Перед началом'},
+  'prestart.chooseTest': {uz: "Avval ro'yxatdan testni tanlang.", 'uz-cyrl': 'Аввал рўйхатдан тестни танланг.', ru: 'Сначала выберите тест из списка.'},
+  'prestart.camera': {
+    uz: "Test boshlanishidan oldin kamera orqali yuzingiz tekshiriladi. Brauzer so'raganda kameraga ruxsat bering.",
+    'uz-cyrl': 'Тест бошланишидан олдин камера орқали юзингиз текширилади. Браузер сўраганда камерага рухсат беринг.',
+    ru: 'Перед началом теста система проверит ваше лицо через камеру. Разрешите доступ к камере, когда браузер спросит.'
+  },
+  'prestart.monitoring': {uz: 'Test davomida nazorat', 'uz-cyrl': 'Тест давомида назорат', ru: 'Контроль во время теста'},
+  'prestart.rule.no_face': {uz: "Yuz kadrda ko'rinmasa", 'uz-cyrl': 'Юз кадрда кўринмаса', ru: 'Лицо не видно в кадре'},
+  'prestart.rule.multiple_face': {uz: "Kadrda bir nechta odam bo'lsa", 'uz-cyrl': 'Кадрда бир нечта одам бўлса', ru: 'В кадре несколько человек'},
+  'prestart.rule.one_face': {uz: "Kadrda boshqa odam bo'lsa", 'uz-cyrl': 'Кадрда бошқа одам бўлса', ru: 'В кадре другой человек'},
+  'prestart.rule.switch_tab': {uz: "Boshqa oyna yoki varaqqa o'tilsa", 'uz-cyrl': 'Бошқа ойна ёки вараққа ўтилса', ru: 'Переход в другое окно или вкладку'},
+  'prestart.limit': {uz: '{count}-martada test tugatiladi', 'uz-cyrl': '{count}-мартада тест тугатилади', ru: 'на {count}-й раз тест завершается'},
+  'prestart.recorded': {uz: 'qayd etiladi', 'uz-cyrl': 'қайд этилади', ru: 'фиксируется'},
+  'routeError.title': {uz: "Sahifani ochib bo'lmadi", 'uz-cyrl': 'Саҳифани очиб бўлмади', ru: 'Не удалось открыть страницу'},
+  'routeError.text': {
+    uz: "Sayt yangilangan yoki internet aloqasi uzilgan bo'lishi mumkin. Sahifani qayta yuklang.",
+    'uz-cyrl': 'Сайт янгиланган ёки интернет алоқаси узилган бўлиши мумкин. Саҳифани қайта юкланг.',
+    ru: 'Возможно, сайт обновился или пропал интернет. Обновите страницу.'
+  },
+  'routeError.notFoundTitle': {uz: 'Sahifa topilmadi', 'uz-cyrl': 'Саҳифа топилмади', ru: 'Страница не найдена'},
+  'routeError.notFoundText': {
+    uz: "Bunday manzil yo'q. Havola noto'g'ri yozilgan bo'lishi mumkin.",
+    'uz-cyrl': 'Бундай манзил йўқ. Ҳавола нотўғри ёзилган бўлиши мумкин.',
+    ru: 'Такого адреса нет. Возможно, ссылка набрана с ошибкой.'
+  },
+  'routeError.reload': {uz: 'Qayta yuklash', 'uz-cyrl': 'Қайта юклаш', ru: 'Обновить страницу'},
+  'routeError.home': {uz: 'Bosh sahifa', 'uz-cyrl': 'Бош саҳифа', ru: 'На главную'},
+  'exam.timeLeft': {uz: 'Qolgan vaqt', 'uz-cyrl': 'Қолган вақт', ru: 'Осталось времени'},
+  'exam.camera': {uz: 'Kamera', 'uz-cyrl': 'Камера', ru: 'Камера'},
+  'exam.cameraOn': {uz: 'Yozilmoqda', 'uz-cyrl': 'Ёзилмоқда', ru: 'Идёт запись'},
+  'exam.cameraWaiting': {uz: 'Ulanmoqda…', 'uz-cyrl': 'Уланмоқда…', ru: 'Подключение…'},
+  'exam.cameraHint': {
+    uz: "Yuzingiz kadrda to'liq ko'rinib tursin.",
+    'uz-cyrl': 'Юзингиз кадрда тўлиқ кўриниб турсин.',
+    ru: 'Держите лицо полностью в кадре.'
+  },
+  'question.multipleHint': {
+    uz: 'Bir nechta javobni belgilash mumkin.',
+    'uz-cyrl': 'Бир нечта жавобни белгилаш мумкин.',
+    ru: 'Можно выбрать несколько ответов.'
+  },
+  'test.continue': {uz: 'Testni davom ettirish', 'uz-cyrl': 'Тестни давом эттириш', ru: 'Продолжить тест'},
+  'test.finishConfirmTitle': {uz: 'Testni yakunlaysizmi?', 'uz-cyrl': 'Тестни якунлайсизми?', ru: 'Завершить тест?'},
+  'test.finishConfirmAll': {
+    uz: "Yakunlagandan keyin javoblarni o'zgartirib bo'lmaydi.",
+    'uz-cyrl': 'Якунлагандан кейин жавобларни ўзгартириб бўлмайди.',
+    ru: 'После завершения изменить ответы будет нельзя.'
+  },
+  'test.finishConfirmUnanswered': {
+    uz: "Javob berilmagan savollar: {count} ta. Yakunlagandan keyin ularga qaytib bo'lmaydi.",
+    'uz-cyrl': 'Жавоб берилмаган саволлар: {count} та. Якунлагандан кейин уларга қайтиб бўлмайди.',
+    ru: 'Вопросов без ответа: {count}. После завершения вернуться к ним будет нельзя.'
+  },
+  'test.goToUnanswered': {
+    uz: "Javob berilmagan savolga o'tish",
+    'uz-cyrl': 'Жавоб берилмаган саволга ўтиш',
+    ru: 'Перейти к вопросу без ответа'
+  },
+  'test.lastAnswerTitle': {uz: 'Oxirgi javob', 'uz-cyrl': 'Охирги жавоб', ru: 'Последний ответ'},
+  'test.lastAnswerText': {
+    uz: "Bu javobsiz qolgan oxirgi savol. Javob yuborilgach test yakunlanadi va javoblarni o'zgartirib bo'lmaydi.",
+    'uz-cyrl': 'Бу жавобсиз қолган охирги савол. Жавоб юборилгач тест якунланади ва жавобларни ўзгартириб бўлмайди.',
+    ru: 'Это последний вопрос без ответа. После отправки тест завершится, и изменить ответы будет нельзя.'
+  },
+  'test.submitAndFinish': {uz: 'Javob berish va yakunlash', 'uz-cyrl': 'Жавоб бериш ва якунлаш', ru: 'Ответить и завершить'},
+  'test.saveError': {
+    uz: "Javob saqlanmadi. Internet aloqasini tekshirib, qayta urinib ko'ring.",
+    'uz-cyrl': 'Жавоб сақланмади. Интернет алоқасини текшириб, қайта уриниб кўринг.',
+    ru: 'Ответ не сохранён. Проверьте интернет и попробуйте ещё раз.'
+  },
+
 };
+
+Object.assign(dictionary, authStrings, moderatorStrings, resultsStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;
@@ -1275,12 +1420,16 @@ type I18nContextValue = {
 const I18nContext = createContext<I18nContextValue | undefined>(undefined);
 
 export const I18nProvider: FC<{ children: ReactNode; }> = ({children}) => {
-  const [lang, setLangState] = useState<LanguageCode>('uz');
+  // Read the saved language at once, so the first paint is already in it
+  const [lang, setLangState] = useState<LanguageCode>(() => {
+    const stored = localStorage.getItem('lang');
+    return stored === 'uz' || stored === 'uz-cyrl' || stored === 'ru' ? stored : 'uz';
+  });
 
+  // Tell the browser and screen readers which language the page is in
   useEffect(() => {
-    const stored = localStorage.getItem('lang') as LanguageCode | null;
-    if (stored === 'uz' || stored === 'uz-cyrl' || stored === 'ru') setLangState(stored);
-  }, []);
+    document.documentElement.lang = lang === 'ru' ? 'ru' : lang === 'uz-cyrl' ? 'uz-Cyrl' : 'uz';
+  }, [lang]);
 
   const setLang = (l: LanguageCode) => {
     setLangState(l);

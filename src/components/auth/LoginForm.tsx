@@ -1,10 +1,12 @@
 import type { FC } from 'react';
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { usePasswordLogin } from "../../api/auth.ts";
 import { FormButton } from "./FormButton.tsx";
 import { useI18n } from "../../i18n";
+import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import { Notice } from "../ui";
 
 interface Props {
   className?: string;
@@ -14,10 +16,10 @@ interface Props {
 type LoginFormValues = { login: string; password: string; };
 
 
-export const authInputStyle = 'block !border-1 w-full !text-[#64748B] focus:!text-black !text-base !h-11 !rounded-xl border-[#E2E8F0] focus:ring-[#00A2DE] focus:border-[#00A2DE] px-3 py-2';
+export const authInputStyle = 'input';
 
 
-export const LoginForm: FC<Props> = ({ }) => {
+export const LoginForm: FC<Props> = () => {
   const navigate = useNavigate();
   const passwordLogin = usePasswordLogin();
   const { t, lang } = useI18n();
@@ -26,6 +28,7 @@ export const LoginForm: FC<Props> = ({ }) => {
   });
 
   const prevLangRef = useRef(lang);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Update validation messages when language changes
   useEffect(() => {
@@ -112,16 +115,11 @@ export const LoginForm: FC<Props> = ({ }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="">
-      {/* General error message */}
-      {errors.root && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl">
-          <p className="text-red-600 text-base">{errors.root.message}</p>
-        </div>
-      )}
-      
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.login')}</label>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
+
+      <div>
+        <label htmlFor="login-name" className="field-label">{t('auth.login')}</label>
         <Controller
           name="login"
           control={control}
@@ -129,43 +127,58 @@ export const LoginForm: FC<Props> = ({ }) => {
           render={({ field }) => (
             <input
               {...field}
+              id="login-name"
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoFocus
+              aria-invalid={!!errors.login}
               placeholder={t('auth.loginPlaceholder')}
               className={authInputStyle}
             />
           )}
         />
-        {errors.login && <p className="text-red-600 text-base mt-1">{errors.login.message}</p>}
+        {errors.login && <p className="field-error">{errors.login.message}</p>}
       </div>
 
-      <div className={'mb-6'}>
-        <label className="block text-base text-black font-medium mb-1.5">{t('auth.password')}</label>
-        <Controller
-          name="password"
-          control={control}
-          rules={passwordValidationRules}
-          render={({ field }) => (
-            <input
-              {...field}
-              type="password"
-              placeholder={t('auth.passwordPlaceholder')}
-              className={authInputStyle}
-            />
-          )}
-        />
-        {errors.password && <p className="text-red-600 text-base mt-1">{errors.password.message}</p>}
+      <div>
+        <label htmlFor="login-password" className="field-label">{t('auth.password')}</label>
+        <div className="relative">
+          <Controller
+            name="password"
+            control={control}
+            rules={passwordValidationRules}
+            render={({ field }) => (
+              <input
+                {...field}
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                aria-invalid={!!errors.password}
+                placeholder={t('auth.passwordPlaceholder')}
+                className={authInputStyle + ' pr-11'}
+              />
+            )}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((shown) => !shown)}
+            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-3 hover:text-ink"
+          >
+            {showPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+          </button>
+        </div>
+        {errors.password && <p className="field-error">{errors.password.message}</p>}
       </div>
 
-      <FormButton isLoading={isSubmitting} title={t('auth.login')} />
+      <FormButton isLoading={isSubmitting} title={t('auth.signIn')} />
 
-      <div className="text-center mt-4">
-        <p className="text-gray-600 text-base">
-          {t('auth.noAccount')}{' '}
-          <Link to="/register" className="text-cyan-700 hover:underline font-medium">
-            {t('auth.register')}
-          </Link>
-        </p>
-      </div>
+      <p className="text-sm text-ink-2">
+        {t('auth.noAccount')}{' '}
+        <Link to="/register" className="link">{t('auth.register')}</Link>
+      </p>
     </form>
   );
 };

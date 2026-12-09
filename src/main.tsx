@@ -1,31 +1,36 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProfilePage from './pages/ProfilePage.tsx';
-import TestPage from './pages/TestPage.tsx';
-import SessionDetailsPage from './pages/SessionDetailsPage.tsx';
-import CertificatePage from './pages/CertificatePage.tsx';
 import { I18nProvider } from './i18n.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 import RegisterPage from './pages/RegisterPage.tsx';
 import OtpPage from './pages/OtpPage.tsx';
-import AdminEmployeesPage from './pages/AdminEmployeesPage.tsx';
-import CreateCandidatePage from './pages/CreateCandidatePage.tsx';
-import PageRules from './pages/PageRules.tsx';
 import ProtectedRoute from './components/ProtectedRoute.tsx';
 import AuthLayout from './layouts/AuthLayout.tsx';
 import CertificateLayout from './layouts/CertificateLayout.tsx';
 import ProfileCompletionPage from "./pages/ProfileCompletionPage.tsx";
-import SurveySelectionPage from "./pages/SurveySelectionPage.tsx";
-import GuidesPage from "./pages/guides/GuidesPage.tsx";
+import { RouteError } from './components/RouteError.tsx';
+
+// Pages that pull in heavy libraries (face recognition, video player, QR code) are loaded
+// when they are first opened, so signing in does not wait for them.
+const SurveySelectionPage = lazy(() => import('./pages/SurveySelectionPage.tsx'));
+const TestPage = lazy(() => import('./pages/TestPage.tsx'));
+const SessionDetailsPage = lazy(() => import('./pages/SessionDetailsPage.tsx'));
+const GuidesPage = lazy(() => import('./pages/guides/GuidesPage.tsx'));
+const PageRules = lazy(() => import('./pages/PageRules.tsx'));
+const AdminEmployeesPage = lazy(() => import('./pages/AdminEmployeesPage.tsx'));
+const CreateCandidatePage = lazy(() => import('./pages/CreateCandidatePage.tsx'));
+const CertificatePage = lazy(() => import('./pages/CertificatePage.tsx'));
 
 const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    errorElement: <RouteError />,
     children: [
       {
         index: true, element: (
@@ -95,6 +100,7 @@ const router = createBrowserRouter([
   {
     path: '/certificate',
     element: <CertificateLayout />,
+    errorElement: <RouteError />,
     children: [
       {
         path: ':id',
@@ -105,6 +111,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <AuthLayout />,
+    errorElement: <RouteError />,
     children: [
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },

@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { useState } from 'react';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
 
 export interface Column<T = any> {
@@ -29,7 +30,7 @@ export const DataTable: FC<DataTableProps> = ({
   itemsPerPage = 10,
   showPagination = true,
   className = '',
-  emptyMessage = 'No data available',
+  emptyMessage = '—',
   onRowClick
 }) => {
   const { t } = useI18n();
@@ -117,79 +118,53 @@ export const DataTable: FC<DataTableProps> = ({
 
   if (data.length === 0) {
     return (
-      <div className="bg-white rounded-lg border border-[#E2E8F0] overflow-hidden">
-        <div className="p-8 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No Data</h3>
-          <p className="text-gray-600">{emptyMessage}</p>
-        </div>
+      <div className={`panel px-5 py-8 text-sm text-ink-2 ${className}`}>
+        {emptyMessage}
       </div>
     );
   }
 
   return (
-    <div className={`bg-white rounded-2xl border border-[#E2E8F080] overflow-hidden ${className}`}>
+    <div className={`panel overflow-hidden ${className}`}>
       <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              {columns.map((column) => (
-                <th
-                  key={column.key}
-                  className={`px-6 py-4 text-left text-xs font-semibold text-gray-900 uppercase tracking-wider ${column.headerClassName || ''
-                    } ${column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
-                  onClick={() => column.sortable && handleSort(column.key)}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>{column.title}</span>
-                    {column.sortable && (
-                      <div className="flex flex-col">
-                        <svg
-                          className={`w-3 h-3 ${sortColumn === column.key && sortDirection === 'asc'
-                            ? 'text-gray-900'
-                            : 'text-gray-400'
-                            }`}
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path
-                            d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                        </svg>
-                        <svg
-                          className={`w-3 h-3 -mt-1 ${sortColumn === column.key && sortDirection === 'desc'
-                            ? 'text-gray-900'
-                            : 'text-gray-400'
-                            }`}
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path
-                            d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" />
-                        </svg>
-                      </div>
-                    )}
-                  </div>
-                </th>
-              ))}
+              {columns.map((column) => {
+                const isSorted = sortColumn === column.key;
+                return (
+                  <th
+                    key={column.key}
+                    className={column.headerClassName || ''}
+                    aria-sort={isSorted ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    {column.sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(column.key)}
+                        className="inline-flex items-center gap-1.5 uppercase tracking-[0.08em] hover:text-ink"
+                      >
+                        {column.title}
+                        <span className="flex flex-col" aria-hidden="true">
+                          <ChevronUpIcon className={`h-3 w-3 ${isSorted && sortDirection === 'asc' ? 'text-ink' : 'text-line-strong'}`} />
+                          <ChevronDownIcon className={`-mt-1 h-3 w-3 ${isSorted && sortDirection === 'desc' ? 'text-ink' : 'text-line-strong'}`} />
+                        </span>
+                      </button>
+                    ) : column.title}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody>
             {finalData.map((item, index) => (
               <tr
                 key={index}
-                className={`hover:bg-gray-50 ${onRowClick ? 'cursor-pointer' : ''}`}
+                className={onRowClick ? 'cursor-pointer' : ''}
                 onClick={() => onRowClick?.(item, index)}
               >
                 {columns.map((column) => (
-                  <td
-                    key={column.key}
-                    className={`px-6 py-4 text-sm text-gray-900 ${column.className || ''}`}
-                  >
+                  <td key={column.key} className={column.className || ''}>
                     {column.render
                       ? column.render(item[column.key], item, startIndex + index)
                       : item[column.key]}
@@ -202,45 +177,48 @@ export const DataTable: FC<DataTableProps> = ({
       </div>
 
       {showPagination && totalPages > 1 && (
-        <div
-          className="bg-gray-50 md:px-6 md:py-4 py-2 flex flex-col gap-3 md:flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sunken/60 px-4 py-2.5">
+          <div className="text-[13px] tabular-nums text-ink-2">
+            {t('table.results')}: {startIndex + 1}–{Math.min(endIndex, data.length)} / {data.length}
+          </div>
+          <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
-              className="px-1 py-2 text-base font-medium text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label={t('test.previous')}
+              className="btn btn-ghost btn-icon btn-sm"
             >
-              <img src="/icon/arrow-l.svg" alt="" />
+              <ChevronLeftIcon className="h-4 w-4" />
             </button>
 
-            <div className="flex gap-1">
-              {getPageNumbers().map((pageNum, index) => (
+            {getPageNumbers().map((pageNum, index) => (
+              typeof pageNum === 'number' ? (
                 <button
                   key={index}
-                  onClick={() => typeof pageNum === 'number' && handlePageChange(pageNum)}
-                  disabled={typeof pageNum !== 'number'}
-                  className={`px-3 py-1.5 text-sm font-medium rounded ${typeof pageNum === 'number'
-                    ? currentPage === pageNum
-                      ? 'bg-[#00A2DE] text-white'
-                      : 'text-gray-500 hover:text-gray-700'
-                    : 'text-gray-500 cursor-default'
-                    }`}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  aria-current={currentPage === pageNum ? 'page' : undefined}
+                  className={`h-8 min-w-[32px] rounded px-2 text-[13px] font-semibold tabular-nums ${currentPage === pageNum
+                    ? 'bg-ink text-surface'
+                    : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}
                 >
                   {pageNum}
                 </button>
-              ))}
-            </div>
+              ) : (
+                <span key={index} className="px-1 text-ink-3">…</span>
+              )
+            ))}
 
             <button
+              type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="px-1 py-2 text-base font-medium text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label={t('test.next')}
+              className="btn btn-ghost btn-icon btn-sm"
             >
-              <img src="/icon/arrow-r.svg" alt="" />
+              <ChevronRightIcon className="h-4 w-4" />
             </button>
-          </div>
-          <div className="text-base text-gray-700">
-            {t('table.results')}: {startIndex + 1}-{Math.min(endIndex, data.length)} / {data.length}
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { ProfileCompletionForm } from '../components/auth/ProfileCompletionForm';
 import { FormContainer } from '../components/auth/FormContainer';
+import { Spinner } from '../components/ui';
 import { useI18n } from '../i18n';
 
 const ProfileCompletionPage: FC = () => {
@@ -13,7 +14,7 @@ const ProfileCompletionPage: FC = () => {
 
   useEffect(() => {
     // If user data is loaded and user has all required fields, redirect to main page
-    if (user && user.name && (user as any).employee_level && (user as any).work_domain) {
+    if (user && user.name && user.employee_level && user.work_domain) {
       navigate('/', { replace: true });
     }
   }, [user, navigate]);
@@ -22,9 +23,9 @@ const ProfileCompletionPage: FC = () => {
   if (isLoading) {
     return (
       <FormContainer title={t('profileCompletion.title')}>
-        <div className="text-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#00A2DE] mx-auto"></div>
-          <p className="text-gray-600 mt-2">{t('loading')}</p>
+        <div className="flex items-center gap-3 text-ink-2" role="status">
+          <Spinner />
+          <span className="text-sm font-medium">{t('loading')}</span>
         </div>
       </FormContainer>
     );
@@ -37,17 +38,16 @@ const ProfileCompletionPage: FC = () => {
   }
 
   // If user already has complete profile, redirect to main page
-  if (user && user.name && (user as any).employee_level && (user as any).work_domain) {
+  if (user && user.name && user.employee_level && user.work_domain) {
     navigate('/', { replace: true });
     return null;
   }
 
   return (
-    <FormContainer title={t('profileCompletion.title')}>
+    <FormContainer title={t('profileCompletion.title')} lead={t('profileCompletion.lead')}>
       <ProfileCompletionForm />
     </FormContainer>
   );
 };
 
 export default ProfileCompletionPage;
-

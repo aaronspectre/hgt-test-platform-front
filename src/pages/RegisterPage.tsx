@@ -7,7 +7,7 @@ const RegisterPage: FC = () => {
   const { t } = useI18n();
 
   return (
-    <FormContainer title={t('auth.register')}>
+    <FormContainer title={t('auth.register')} lead={t('auth.registerLead')}>
       <RegisterForm />
     </FormContainer>
   );

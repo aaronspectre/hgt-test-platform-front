@@ -1,22 +1,60 @@
 import type { FC } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import Hls from 'hls.js';
 import { useI18n } from '../i18n';
 import { handleAuthError } from '../api/auth';
 import { useModeratorUserSessionDetails } from '../api/moderator';
 import { useModeratorUsersSessionViolationsRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
-import { MyProfileBanner } from "../components/MyProfileBanner.tsx";
+import { customInstance } from '../api/mutator/custom-instance';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
-import { CARD_STYLES } from "../components/test/test.data.ts";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { BackgroundWrapper } from "../components/BackgroundWrapper.tsx";
+import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
+import { formatDateTime } from '../utils/format';
+import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 import UserSessionDetailsPage from './UserSessionDetailsPage';
-import { useQuery } from '@tanstack/react-query';
-import { customInstance } from '../api/mutator/custom-instance';
-import Hls from 'hls.js';
 
-type TabType = 'results' | 'violations';
+type AnswerFilter = 'all' | 'wrong';
+
+interface LocalizedText {
+  text?: string;
+  text_uz?: string;
+  text_uz_cyrl?: string;
+  text_ru?: string;
+}
+
+interface Choice extends LocalizedText {
+  id: number;
+}
+
+interface SessionAnswer {
+  is_correct: boolean;
+  text_answer?: string;
+  selected_choices?: Choice[];
+}
+
+interface SessionQuestion {
+  question: LocalizedText & { question_type?: string; choices?: Choice[] };
+  answer: SessionAnswer | null;
+}
+
+interface SessionDetails {
+  session?: {
+    survey?: { title?: string };
+    user?: { name?: string; position?: string; branch?: string };
+    attempt_number?: number;
+    status?: string;
+    score?: number | null;
+    total_points?: number | null;
+    started_at?: string;
+    terminated_for_violation?: string;
+  };
+  questions?: SessionQuestion[];
+}
+
+type AnswerRow = SessionQuestion & { order: number; yourAnswer: string };
 
 interface ViolationData {
   id: number;
@@ -44,15 +82,47 @@ interface RecordingData {
   }>;
 }
 
-const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; className?: string; }> = ({
+/** 09.12.2026, 16:05:42 — violations can be seconds apart, so the seconds are shown */
+const formatMoment = (iso: string): string => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${formatDateTime(iso)}:${String(date.getSeconds()).padStart(2, '0')}`;
+};
+
+const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded bg-navy-deep';
+
+const SkeletonRows: FC = () => {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-3 p-5" role="status" aria-label={t('loading')}>
+      {[0, 1, 2].map((row) => <div key={row} className="skeleton h-10" />)}
+    </div>
+  );
+};
+
+/** A block inside a panel could not be loaded */
+const PanelError: FC<{ message: string; onRetry: () => void }> = ({ message, onRetry }) => {
+  const { t } = useI18n();
+  return (
+    <div className="px-5 py-6" role="alert">
+      <p className="text-sm text-ink-2">{message}</p>
+      <button type="button" onClick={onRetry} className="btn btn-outline btn-sm mt-3">{t('retry')}</button>
+    </div>
+  );
+};
+
+// `key` is an interface string, `details` is the technical code from hls.js
+type PlayerError = { key: string; details?: string };
+
+const HlsVideoPlayer: FC<{ playlistUrl: string; className?: string; }> = ({
   playlistUrl,
-  fallbackMessage,
   className
 }) => {
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PlayerError | null>(null);
   const [hlsReady, setHlsReady] = useState(false);
 
   useEffect(() => {
@@ -110,7 +180,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
           switch (data.type) {
             case Hls.ErrorTypes.NETWORK_ERROR:
               console.error('Fatal network error');
-              setError(`Network error: ${data.details}`);
+              setError({ key: 'results.video.networkError', details: data.details });
               setIsLoading(false);
               break;
             case Hls.ErrorTypes.MEDIA_ERROR:
@@ -118,7 +188,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
               hls.recoverMediaError();
               break;
             default:
-              setError(`Video error: ${data.details}`);
+              setError({ key: 'results.video.playbackError', details: data.details });
               setIsLoading(false);
               break;
           }
@@ -135,7 +205,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
       hls.attachMedia(videoElement);
     } else {
       console.error('HLS not supported in this browser');
-      setError('HLS video playback is not supported in this browser');
+      setError({ key: 'results.video.notSupported' });
       setIsLoading(false);
     }
 
@@ -149,25 +219,19 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
 
   if (error) {
     return (
-      <div className="text-center text-red-600 text-sm p-4 bg-red-50 rounded-lg">
-        {error}
-        <br />
-        <span className="text-xs text-gray-500 break-all">URL: {playlistUrl}</span>
-      </div>
+      <Notice tone="bad">
+        <p>{t(error.key)}{error.details ? ` (${error.details})` : ''}</p>
+        <p className="mt-1 break-all font-mono text-xs text-ink-2">URL: {playlistUrl}</p>
+      </Notice>
     );
   }
 
   return (
     <div className="relative">
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-900 rounded-lg z-10">
-          <div className="text-white flex items-center gap-2">
-            <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-            </svg>
-            Loading video...
-          </div>
+        <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded bg-sunken text-sm font-medium text-ink-2" role="status">
+          <Spinner />
+          {t('results.video.loading')}
         </div>
       )}
       <video
@@ -175,7 +239,6 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
         controls
         playsInline
         className={className}
-        style={{ minHeight: '200px', backgroundColor: '#000' }}
         onCanPlay={() => {
           console.log('Video can play');
           setIsLoading(false);
@@ -184,7 +247,7 @@ const HlsVideoPlayer: FC<{ playlistUrl: string; fallbackMessage: string; classNa
           // Only show error if HLS.js hasn't taken control
           if (!hlsReady && !hlsRef.current) {
             console.error('Video element error:', e.nativeEvent);
-            setError('Failed to load video');
+            setError({ key: 'results.video.loadFailed' });
           }
         }}
       />
@@ -196,14 +259,17 @@ const SessionDetailsPage: FC = () => {
   const { t, lang } = useI18n();
   const { id } = useParams<{ id: string; }>();
   const userQuery = useUsersMeRetrieve();
-  const [activeTab, setActiveTab] = useState<TabType>('results');
+  const [answerFilter, setAnswerFilter] = useState<AnswerFilter>('all');
 
   const sessionQuery = useModeratorUserSessionDetails(id);
+
+  // Violations and the recording are shown on the page itself, so they load with it: for a moderator only
+  const isModerator = !!userQuery.data?.is_moderator;
 
   // Fetch violations data
   const violationsQuery = useModeratorUsersSessionViolationsRetrieve(id || '', {
     query: {
-      enabled: !!id && activeTab === 'violations',
+      enabled: !!id && isModerator,
     }
   });
 
@@ -217,10 +283,8 @@ const SessionDetailsPage: FC = () => {
         url: `/api/moderator/users/session/${id}/recording/`,
       });
     },
-    enabled: !!id && activeTab === 'violations',
+    enabled: !!id && isModerator,
   });
-
-  console.log('recordingQuery data', recordingQuery.data);
 
   useEffect(() => {
     if (sessionQuery.error && handleAuthError(sessionQuery.error)) {
@@ -233,70 +297,42 @@ const SessionDetailsPage: FC = () => {
     return <UserSessionDetailsPage />;
   }
 
-  // Fetch session details with moderator API
-
-  // Handle authentication errors
+  // Moderators open a session from the employees list, so that is where "back" leads
+  const backLink = { to: '/admin/employees', label: t('nav.employees') };
 
   // Loading state
   if (sessionQuery.isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-cyan-600 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('loading.sessionDetails')}</h2>
-          <p className="text-gray-600">
-            {t('loading.sessionDetailsDesc')}
-          </p>
-        </div>
-      </div>
+      <Page photo="crew" title={t('session.testResults')} back={backLink}>
+        <LoadingBlock />
+      </Page>
     );
   }
 
   // Error state
   if (sessionQuery.error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('error.connection')}</h2>
-          <p className="text-gray-600 mb-4">
-            {t('error.connectionDesc')}
-          </p>
-          <button
-            onClick={() => {
-              sessionQuery.refetch();
-            }}
-            className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
+      <Page photo="crew" title={t('session.testResults')} back={backLink}>
+        <ErrorBlock onRetry={() => { sessionQuery.refetch(); }} />
+      </Page>
     );
   }
 
-  const sessionData = sessionQuery.data as any;
-  const userData = userQuery.data as any;
+  const sessionData = sessionQuery.data as SessionDetails | undefined;
+  const session = sessionData?.session;
   const questions = sessionData?.questions || [];
 
   // Calculate statistics
   const totalQuestions = questions.length;
-  const correctAnswers = questions.filter((q: any) => q.answer && q.answer.is_correct).length;
+  const correctAnswers = questions.filter((q) => q.answer && q.answer.is_correct).length;
   const incorrectAnswers = totalQuestions - correctAnswers;
-  const sessionScore = sessionData?.session?.score || correctAnswers;
+  const sessionScore = session?.score || correctAnswers;
 
-  const getAnswerStatus = (question: any) => {
+  // The same rule as on the results list: only a finished test with a score gets a verdict
+  const isCompleted = session?.status === 'completed' && session?.score != null;
+  const verdict = isCompleted ? verdictOf(sessionScore) : null;
+
+  const getAnswerStatus = (question: SessionQuestion) => {
     if (!question.answer) return { status: 'incorrect', text: t('session.incorrect') };
     const isCorrect = question.answer.is_correct;
     return {
@@ -305,7 +341,7 @@ const SessionDetailsPage: FC = () => {
     };
   };
 
-  const getLocalizedText = (entity: any): string => {
+  const getLocalizedText = (entity?: LocalizedText | null): string => {
     if (!entity) return '';
     const byLang: Record<string, string | undefined> = {
       uz: entity.text_uz,
@@ -320,7 +356,7 @@ const SessionDetailsPage: FC = () => {
     );
   };
 
-  const getAnswerLetter = (answer: any, question: any) => {
+  const getAnswerLetter = (answer: SessionAnswer | null, question: SessionQuestion) => {
     if (!answer) return '-';
 
     // For open text questions - check text_answer first
@@ -339,17 +375,18 @@ const SessionDetailsPage: FC = () => {
       }
 
       // Fallback to letter index
-      const choiceIndex = question.question.choices?.findIndex((c: any) => c.id === selectedChoice.id);
-      return String.fromCharCode(65 + choiceIndex); // A, B, C, D
+      const choiceIndex = question.question.choices?.findIndex((c) => c.id === selectedChoice.id);
+      return String.fromCharCode(65 + (choiceIndex as number)); // A, B, C, D
     }
 
     // For multiple choice questions
+    // (not reached today: the branch above returns for any non-empty selection, so only the first choice is shown)
     if (answer.selected_choices && answer.selected_choices.length > 1) {
-      const selectedTexts = answer.selected_choices.map((choice: any) => {
+      const selectedTexts = answer.selected_choices.map((choice) => {
         // Use localized text if available, otherwise use letter index
         const localized = getLocalizedText(choice);
         if (localized && localized.trim() !== '') return localized;
-        const choiceIndex = question.question.choices.findIndex((c: any) => c.id === choice.id);
+        const choiceIndex = (question.question.choices as Choice[]).findIndex((c) => c.id === choice.id);
         return String.fromCharCode(65 + choiceIndex);
       });
       return selectedTexts.join(', ');
@@ -358,302 +395,302 @@ const SessionDetailsPage: FC = () => {
     return '-';
   };
 
-  const getCorrectAnswerLetter = (question: any) => {
-    // For single choice questions, we need to find the correct choice
-    if (question.question.question_type === 'single') {
-      // Since we don't have explicit correct choice in the response,
-      // we'll show the first choice as a placeholder
-      // In a real implementation, you'd need the correct answer from the question data
-      return 'A';
-    }
-
-    // For multiple choice questions
-    if (question.question.question_type === 'multiple') {
-      // Similar to single choice, would need correct answers from question data
-      return 'A, B';
-    }
-
-    // For open questions
-    if (question.question.question_type === 'open') {
-      return 'Text';
-    }
-
-    return 'A';
-  };
-
   const getViolationTypeLabel = (type: string) => {
     const normalized = type.toLowerCase();
     const translationKey = `session.violationType.${normalized}`;
     return t(translationKey);
   };
 
+  const renderAnswer = (row: AnswerRow) => (
+    row.yourAnswer === '-' ? <span className="text-ink-3">{t('results.noAnswer')}</span> : row.yourAnswer
+  );
+
   // Define table columns
-  const columns: Column[] = [
+  const columns: Column<AnswerRow>[] = [
     {
       key: 'order',
-      title: t('session.questions'),
-      className: 'whitespace-nowrap font-medium',
+      title: '№',
+      // `!` because the cell rules of .data-table are more specific than a plain utility
+      className: 'w-px whitespace-nowrap !pr-0 !align-top font-mono tabular-nums text-ink-3 md:!align-middle',
+      headerClassName: '!pr-0',
       sortable: true
     },
     {
-      key: 'questionText',
-      title: t('session.questionTitle'),
-      className: 'max-w-md',
-      render: (_, question) => {
-        const q = question?.question;
-        const text = q ? getLocalizedText(q) : `Question ${question.order}`;
+      key: 'question',
+      title: t('results.colQuestion'),
+      render: (_, row) => {
+        const q = row?.question;
+        const text = q ? getLocalizedText(q) : t('results.questionN', { number: row.order });
         return (
-          <div className="truncate">
-            {text}
-          </div>
+          <>
+            <div className="max-w-[70ch]">{text}</div>
+            {/* On phones the answer and its mark move under the question */}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:hidden">
+              <StatusBadge status={getAnswerStatus(row).status} />
+              <span className="text-[13px] text-ink-2">{renderAnswer(row)}</span>
+            </div>
+          </>
         );
       }
     },
     {
+      key: 'yourAnswer',
+      title: t('results.colAnswer'),
+      className: 'hidden md:table-cell',
+      headerClassName: 'hidden md:table-cell',
+      render: (_, row) => renderAnswer(row)
+    },
+    {
       key: 'answerStatus',
-      title: t('session.status'),
-      className: 'whitespace-nowrap',
-      render: (_, question) => {
-        const answerStatus = getAnswerStatus(question);
+      title: t('results.colResult'),
+      className: 'hidden w-px whitespace-nowrap md:table-cell',
+      headerClassName: 'hidden md:table-cell',
+      render: (_, row) => {
+        const answerStatus = getAnswerStatus(row);
         return <StatusBadge status={answerStatus.status} />;
       }
     },
-    {
-      key: 'yourAnswer',
-      title: t('session.yourAnswer'),
-      className: 'whitespace-nowrap',
-    },
-    // {
-    //   key: 'yourAnswer',
-    //   title: t('session.yourAnswer'),
-    //   className: 'whitespace-nowrap',
-    //   render: (_, question) => {
-    //     debugger
-    //     const yourAnswer = getAnswerLetter(question.answer, question);
-    //     return (
-    //       <div className="truncate">
-    //         {yourAnswer}
-    //       </div>
-    //     );
-    //   }
-    // }
   ];
 
   // Prepare data for the table
-  const tableData = questions.map((question: any, index: number) => ({
+  const tableData: AnswerRow[] = questions.map((question, index) => ({
     ...question,
     order: index + 1,
-    questionText: (question.question?.question)?.text || `Question ${index + 1}`,
-    correctAnswer: getCorrectAnswerLetter(question),
     yourAnswer: getAnswerLetter(question.answer, question)
   }));
+  const visibleRows = answerFilter === 'wrong'
+    ? tableData.filter((row) => !(row.answer && row.answer.is_correct))
+    : tableData;
+
+  const filters: { value: AnswerFilter; label: string; count: number }[] = [
+    { value: 'all', label: t('results.filterAll'), count: totalQuestions },
+    { value: 'wrong', label: t('results.filterWrong'), count: incorrectAnswers },
+  ];
+
+  // Masthead: who took the test above the title, when and which attempt below it
+  const employee = [session?.user?.name, session?.user?.position, session?.user?.branch].filter(Boolean).join(' · ');
+  const startedAt = session?.started_at ? formatDateTime(session.started_at) : '';
+  const attempt = session?.attempt_number ? t('results.attemptN', { number: session.attempt_number }) : '';
+  const when = [startedAt, attempt].filter(Boolean).join(' · ');
+
+  const violations = violationsQuery.data as ViolationData[] | undefined;
+  const recordingData = recordingQuery.data;
+  // The server answers 404 when the test was not recorded; that is known after the first try, before the retries end
+  const recordingFailure = (recordingQuery.error ?? recordingQuery.failureReason) as { response?: { status?: number } } | null;
+  const hasNoRecording = recordingFailure?.response?.status === 404;
 
   return (
-    <BackgroundWrapper>
-      <div className="min-h-screen md:p-6">
-        <MyProfileBanner title={t('session.scoreDetails')} description={t('session.scoreDetailsDesc')} />
-        <br />
-        <div className={CARD_STYLES}>
-          <div className="">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">
-              {userData?.name
-                ? t('session.personalizedGreeting', {
-                  name: userData.name,
-                  score: sessionScore
-                })
-                : t('session.testDesc')
-              }
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {[
-                {
-                  value: totalQuestions,
-                  label: t('session.totalQuestions'),
-                  color: 'text-[#00A2DE]'
-                },
-                {
-                  value: correctAnswers,
-                  label: t('session.correctAnswers'),
-                  color: 'text-green-600'
-                },
-                {
-                  value: incorrectAnswers,
-                  label: t('session.incorrectAnswers'),
-                  color: 'text-red-600'
-                },
-                {
-                  value: sessionScore,
-                  label: t('session.scorePoints'),
-                  color: 'text-purple-600'
-                }
-              ].map((stat, idx) => (
-                <div className={'bg-white border border-[#E2E8F0] rounded-xl p-6'} key={idx}>
-                  <div className={`text-3xl font-medium mb-2 ${stat.color}`}>
-                    {stat.value}
-                  </div>
-                  <div className="text-[#334155] text-[18px] font-medium">
-                    {stat.label}
-                  </div>
+    <Page
+      photo="crew"
+      back={backLink}
+      eyebrow={employee || undefined}
+      title={session?.survey?.title || t('session.testResults')}
+      subtitle={when || undefined}
+    >
+      <div className="space-y-6">
+        {/* The session was ended automatically: a violation limit of the survey was reached */}
+        {session?.terminated_for_violation && (
+          <Notice tone="bad">
+            {t('faceMonitoring.testTerminatedMessage')}{' '}
+            ({getViolationTypeLabel(session.terminated_for_violation)})
+          </Notice>
+        )}
+
+        {/* Verdict and score */}
+        <section className="panel" aria-labelledby="summary-title">
+          <div className="panel-head">
+            <h2 id="summary-title" className="panel-title">{t('session.testResults')}</h2>
+          </div>
+          <div className="flex flex-col divide-y divide-line md:flex-row md:divide-x md:divide-y-0">
+            <div className="p-5 md:w-[280px] md:shrink-0">
+              <div className="caps">{t('session.scorePoints')}</div>
+              <div className="mt-3 flex items-baseline gap-2 font-mono tabular-nums">
+                <span className={`text-5xl font-medium leading-none ${verdict ? VERDICT_TEXT[verdict] : 'text-ink-3'}`}>
+                  {isCompleted ? sessionScore : '—'}
+                </span>
+                {isCompleted && <span className="text-ink-3">/ {session?.total_points ?? 100}</span>}
+              </div>
+              <div className="mt-3">
+                {verdict
+                  ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
+                  : session?.status ? <StatusBadge status={session.status} /> : null}
+              </div>
+            </div>
+
+            {totalQuestions > 0 && (
+              <div className="min-w-0 flex-1 p-5">
+                {/* Share of right and wrong answers */}
+                <div className="flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
+                  <div className="bg-ok" style={{ width: `${(correctAnswers / totalQuestions) * 100}%` }} />
+                  <div className="bg-bad" style={{ width: `${(incorrectAnswers / totalQuestions) * 100}%` }} />
                 </div>
-              ))}
-            </div>
-            <div className={'w-full my-4 md:my-7 h-[1px] bg-[#E2E8F0]'}></div>
-
-            {/* Tabs */}
-            <div className="flex gap-4 mb-6 border-b border-gray-200">
-              <button
-                onClick={() => setActiveTab('results')}
-                className={`px-4 py-2 font-medium transition-colors ${activeTab === 'results'
-                  ? 'text-cyan-600 border-b-2 border-cyan-600'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                {t('session.testResults')}
-              </button>
-              <button
-                onClick={() => setActiveTab('violations')}
-                className={`px-4 py-2 font-medium transition-colors ${activeTab === 'violations'
-                  ? 'text-cyan-600 border-b-2 border-cyan-600'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                {t('session.violationCases')}
-              </button>
-            </div>
-
-            {/* Tab Content */}
-            {activeTab === 'results' && (
-              <DataTable
-                data={tableData}
-                columns={columns}
-                itemsPerPage={10}
-                showPagination={true}
-                emptyMessage={t('session.noQuestions')}
-              />
-            )}
-
-            {activeTab === 'violations' && (
-              <div className="space-y-6">
-                {/* Recording Section */}
-                {recordingQuery.data && (
-                  <div className="bg-white border border-gray-200 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-4">{t('session.recordingTitle')}</h3>
-
-                    {recordingQuery.data.recording && recordingQuery.data.recording.processed ? (
-                      <div className="space-y-4">
-                        <div className="bg-gray-50 rounded-lg p-4">
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <p className="text-sm text-gray-600">{t('session.duration')}</p>
-                              <p className="text-lg font-medium">
-                                {Math.floor(recordingQuery.data.recording.duration_seconds / 60)}:{(recordingQuery.data.recording.duration_seconds % 60).toString().padStart(2, '0')}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-sm text-gray-600">{t('session.fileSize')}</p>
-                              <p className="text-lg font-medium">
-                                {(recordingQuery.data.recording.file_size / (1024 * 1024)).toFixed(2)} MB
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        {recordingQuery.data.recording.video_file_url ? (
-                          <video
-                            controls
-                            className="w-full rounded-lg bg-black"
-                            src={recordingQuery.data.recording.video_file_url}
-                          >
-                            Your browser does not support video playback.
-                          </video>
-                        ) : recordingQuery.data.recording.playlist_url ? (
-                          <HlsVideoPlayer
-                            playlistUrl={recordingQuery.data.recording.playlist_url}
-                            fallbackMessage={t('session.recordingUnavailable')}
-                            className="w-full rounded-lg bg-black"
-                          />
-                        ) : (
-                          <div className="text-center text-gray-600 text-sm">
-                            {t('session.recordingUnavailable')}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="text-center text-gray-600 text-sm">
-                        {t('session.recordingProcessing')}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Violations Section */}
-                {violationsQuery.data && (violationsQuery.data as ViolationData[]).length > 0 ? (
-                  <div className="bg-white border border-gray-200 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-4">{t('session.violationsTitle')}</h3>
-                    <div className="space-y-4">
-                      {(violationsQuery.data as ViolationData[]).map((violation) => (
-                        <div key={violation.id}
-                          className="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition-colors">
-                          <div className="flex items-start gap-4">
-                            {/* Snapshot */}
-                            {violation.snapshot_url && (
-                              <div className="flex-shrink-0">
-                                <img
-                                  src={violation.snapshot_url}
-                                  alt={`Violation ${violation.id}`}
-                                  className="w-32 h-32 object-cover rounded-lg border border-gray-300"
-                                />
-                              </div>
-                            )}
-
-                            {/* Violation Details */}
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-2">
-                                <span
-                                  className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-medium uppercase tracking-wide">
-                                  {getViolationTypeLabel(violation.violation_type)}
-                                </span>
-                                <span className="text-sm text-gray-500">
-                                  {new Date(violation.timestamp).toLocaleString(lang === 'ru' ? 'ru-RU' : 'uz-UZ')}
-                                </span>
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2 text-sm">
-                                <div>
-                                  <span className="text-gray-600">{t('session.faceCount')}:</span>
-                                  <span className="ml-2 font-medium">{violation.face_count}</span>
-                                </div>
-                                <div>
-                                  <span className="text-gray-600">{t('session.violationId')}:</span>
-                                  <span className="ml-2 font-medium">#{violation.id}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                <dl className="mt-4 grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-3">
+                  {[
+                    [t('session.correctAnswers'), correctAnswers, 'bg-ok'],
+                    [t('session.incorrectAnswers'), incorrectAnswers, 'bg-bad'],
+                    [t('session.totalQuestions'), totalQuestions, ''],
+                  ].map(([label, value, marker]) => (
+                    <div key={label as string} className="flex items-center justify-between gap-3 sm:block">
+                      <dt className="flex items-center gap-2 text-ink-2">
+                        <span className={`h-2 w-2 shrink-0 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
+                        {label}
+                      </dt>
+                      <dd className="font-mono font-medium tabular-nums sm:mt-1.5 sm:text-2xl">{value}</dd>
                     </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-                      <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">{t('session.noViolations')}</h3>
-                    <p className="text-gray-600">
-                      {t('session.noViolationsDesc')}
-                    </p>
-                  </div>
-                )}
+                  ))}
+                </dl>
               </div>
             )}
           </div>
+        </section>
+
+        {/* Answers */}
+        <section className="panel overflow-hidden" aria-labelledby="answers-title">
+          <div className="panel-head">
+            <h2 id="answers-title" className="panel-title">{t('results.answers')}</h2>
+            {totalQuestions > 0 && (
+              <div role="group" aria-label={t('results.filterLabel')} className="inline-flex rounded border border-line-strong p-0.5">
+                {filters.map((filter) => {
+                  const active = filter.value === answerFilter;
+                  return (
+                    <button
+                      key={filter.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAnswerFilter(filter.value)}
+                      className={`h-7 rounded-sm px-2.5 text-[13px] font-semibold transition-colors ${active
+                        ? 'bg-ink text-surface'
+                        : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}
+                    >
+                      {filter.label}
+                      <span className="ml-1.5 font-mono font-medium tabular-nums opacity-70">{filter.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          {/* The key starts the table again from page 1 when the filter changes */}
+          <DataTable
+            key={answerFilter}
+            className="rounded-none border-0"
+            data={visibleRows}
+            columns={columns}
+            itemsPerPage={10}
+            showPagination={true}
+            emptyMessage={totalQuestions > 0 ? t('results.noWrong') : t('session.noQuestions')}
+          />
+        </section>
+
+        {/* Proctoring: what the camera noticed and the recording itself */}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <section className="panel min-w-0 overflow-hidden" aria-labelledby="violations-title">
+            <div className="panel-head">
+              <h2 id="violations-title" className="panel-title">{t('session.violationCases')}</h2>
+              {violations && violations.length > 0 && <span className="caps tabular-nums">{violations.length}</span>}
+            </div>
+
+            {violations && violations.length > 0 ? (
+              <ul className="divide-y divide-line">
+                {violations.map((violation) => (
+                  <li key={violation.id} className="flex items-start gap-4 px-5 py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span className="tag tag-bad">{getViolationTypeLabel(violation.violation_type)}</span>
+                        <time dateTime={violation.timestamp} className="font-mono text-[13px] tabular-nums text-ink-2">
+                          {formatMoment(violation.timestamp)}
+                        </time>
+                      </div>
+                      <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
+                        <div className="flex gap-1.5">
+                          <dt>{t('session.faceCount')}:</dt>
+                          <dd className="font-mono font-medium tabular-nums text-ink">{violation.face_count}</dd>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <dt>{t('session.violationId')}:</dt>
+                          <dd className="font-mono font-medium tabular-nums text-ink">#{violation.id}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                    {/* Snapshot */}
+                    {violation.snapshot_url && (
+                      <img
+                        src={violation.snapshot_url}
+                        alt={t('results.snapshotAlt', { id: violation.id })}
+                        loading="lazy"
+                        className="h-20 w-28 shrink-0 rounded-sm border border-line bg-sunken object-cover"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : violations ? (
+              <EmptyBlock title={t('session.noViolations')} description={t('session.noViolationsDesc')} />
+            ) : violationsQuery.isError ? (
+              <PanelError message={t('results.violationsError')} onRetry={() => { violationsQuery.refetch(); }} />
+            ) : (
+              <SkeletonRows />
+            )}
+          </section>
+
+          {/* Recording Section */}
+          <section className="panel min-w-0 overflow-hidden" aria-labelledby="recording-title">
+            <div className="panel-head">
+              <h2 id="recording-title" className="panel-title">{t('session.recordingTitle')}</h2>
+            </div>
+
+            {recordingData ? (
+              <div className="panel-body">
+                {recordingData.recording && recordingData.recording.processed ? (
+                  <div className="space-y-4">
+                    <dl className="flex flex-wrap gap-x-8 gap-y-2">
+                      <div>
+                        <dt className="caps">{t('session.duration')}</dt>
+                        <dd className="mt-1 font-mono font-medium tabular-nums">
+                          {Math.floor(recordingData.recording.duration_seconds / 60)}:{(recordingData.recording.duration_seconds % 60).toString().padStart(2, '0')}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="caps">{t('session.fileSize')}</dt>
+                        <dd className="mt-1 font-mono font-medium tabular-nums">
+                          {(recordingData.recording.file_size / (1024 * 1024)).toFixed(2)} {t('results.megabytes')}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {recordingData.recording.video_file_url ? (
+                      <video
+                        controls
+                        preload="metadata"
+                        className={VIDEO_CLASS}
+                        src={recordingData.recording.video_file_url}
+                      >
+                        {t('results.video.tagUnsupported')}
+                      </video>
+                    ) : recordingData.recording.playlist_url ? (
+                      <HlsVideoPlayer
+                        playlistUrl={recordingData.recording.playlist_url}
+                        className={VIDEO_CLASS}
+                      />
+                    ) : (
+                      <Notice tone="warn">{t('session.recordingUnavailable')}</Notice>
+                    )}
+                  </div>
+                ) : (
+                  <Notice>{t('session.recordingProcessing')}</Notice>
+                )}
+              </div>
+            ) : hasNoRecording ? (
+              <EmptyBlock title={t('results.noRecording')} />
+            ) : recordingQuery.isError ? (
+              <PanelError message={t('results.recordingError')} onRetry={() => { recordingQuery.refetch(); }} />
+            ) : (
+              <SkeletonRows />
+            )}
+          </section>
         </div>
       </div>
-    </BackgroundWrapper>
+    </Page>
   );
 };
 

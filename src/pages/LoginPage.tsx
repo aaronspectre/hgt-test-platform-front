@@ -7,7 +7,7 @@ const LoginPage: FC = () => {
   const { t } = useI18n();
 
   return (
-    <FormContainer title={t('auth.login')}>
+    <FormContainer title={t('auth.signInTitle')} lead={t('auth.signInLead')}>
       <LoginForm />
     </FormContainer>
   );

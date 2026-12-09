@@ -1,11 +1,11 @@
 import type { FC, ReactNode } from 'react';
-import { CARD_STYLES } from "./test.data.ts";
 import { useI18n } from "../../i18n";
 
 type Option = { key: string; label: string; };
 
 type Props = {
   index: number;
+  total: number;
   title: string;
   options: Option[];
   selectedKeys: string[];
@@ -15,65 +15,82 @@ type Props = {
   onToggle: (key: string) => void;
   onTextChange?: (value: string) => void;
   media?: ReactNode;
+  /** Previous / next buttons */
+  footer?: ReactNode;
 };
 
 const QuestionCard: FC<Props> = ({
-                                   index,
-                                   title,
-                                   options,
-                                   selectedKeys,
-                                   multiple = false,
-                                   isOpen = false,
-                                   textAnswer = '',
-                                   onToggle,
-                                   onTextChange,
-                                   media
-                                 }) => {
-  const {t} = useI18n();
+  index,
+  total,
+  title,
+  options,
+  selectedKeys,
+  multiple = false,
+  isOpen = false,
+  textAnswer = '',
+  onToggle,
+  onTextChange,
+  media,
+  footer,
+}) => {
+  const { t } = useI18n();
 
   return (
-    <section
-      className={`${CARD_STYLES} md:!py-10 pt-6 !border-[#00A2DE] !bg-[#00A2DE] !text-white`}>
-      <div className={'border-b space-y-4 md:pb-8 pb-6 md:mb-10 mb-6 border-[#E2E8F0] mx-auto w-full  md:w-[80%]'}>
-        <p className="text-base font-medium text-white/90 ">{t('question.number')} {index}</p>
-        <h2 className="text-lg md:text-xl font-medium text-white">{title}</h2>
+    <section className="panel" aria-labelledby="question-title">
+      <div className="px-5 pt-5 md:px-8 md:pt-7">
+        <div className="caps tabular-nums">{t('test.questionOf', { current: index, total })}</div>
+        <h2 id="question-title" className="mt-2 text-xl font-semibold leading-snug md:text-[22px]">{title}</h2>
+        {multiple && !isOpen && <p className="mt-2 text-sm text-ink-3">{t('question.multipleHint')}</p>}
       </div>
 
-      {isOpen ? (
-        // Open-ended question with text input
-        <div className="w-full max-w-[840px] mx-auto">
+      <div className={`px-5 py-5 md:px-8 md:py-7 ${media ? 'grid gap-6 lg:grid-cols-2 lg:items-start' : ''}`}>
+        {media}
+
+        {isOpen ? (
           <textarea
             value={textAnswer}
             onChange={(e) => onTextChange?.(e.target.value)}
             placeholder={t('question.typeAnswer')}
-            className="w-full min-h-[120px] rounded-lg border border-[#E2E8F0] p-3 text-base focus:border-[#00A2DE] resize-y"
+            aria-labelledby="question-title"
+            className="input"
           />
-        </div>
-      ) : (
-        // Multiple choice questions
-        <div
-          className={`w-full max-w-[840px] mx-auto ${media ? 'md:grid grid-cols-[1fr_70px_1fr] items-center' : ''}`}>
-          {media && media}
-          {media && <div className={'bg-[#E2E8F0] flex justify-center mx-auto w-[1px] h-full'}></div>}
-          <div className={'space-y-3 w-full'}>
-            {options.map((opt, idx) => {
+        ) : (
+          <div className="space-y-2.5" role={multiple ? 'group' : 'radiogroup'} aria-labelledby="question-title">
+            {options.map((opt) => {
               const checked = selectedKeys.includes(opt.key);
               return (
                 <label
                   key={opt.key}
-                  className="flex cursor-pointer relative items-center gap-2 pl-0 rounded-xl bg-white border border-[#F1F5F9] hover:ring-cyan-300 has-[:checked]:border-[#00A2DE] has-[:checked]:text-[#00A2DE] transition"
+                  className={`flex cursor-pointer items-stretch overflow-hidden rounded border transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${checked
+                    ? 'border-brand bg-brand-soft/60'
+                    : 'border-line-strong bg-surface hover:border-brand'}`}
                 >
-                  <span
-                    className={`text-[18px] p-3 w-20 border-r  border-[#F1F5F9] grid place-items-center  font-normal ${checked ? '' : 'text-[#475569]'}`}>{opt.key}</span>
-                  <input type={multiple ? 'checkbox' : 'radio'} name={`q-${index}`}
-                         className="accent-[#00A2DE] absolute top-1/2 -translate-y-1/2 right-5 focus:ring-1 focus:ring-[#00A2DE] focus:outline-none"
-                         checked={checked} onChange={() => onToggle(opt.key)}/>
-                  <span
-                    className={`flex-1 p-3 pr-12  has-[:checked]:text-[#00A2DE] ${!checked ? 'text-black' : 'accent-[#00A2DE]'}`}>{opt.label}</span>
+                  <span aria-hidden="true"
+                    className={`flex w-11 shrink-0 items-center justify-center border-r font-mono text-[15px] font-medium ${checked
+                      ? 'border-brand bg-brand text-brand-ink'
+                      : 'border-line-strong bg-sunken text-ink-2'}`}>
+                    {opt.key}
+                  </span>
+                  <span className="flex-1 px-4 py-3 text-[15px] leading-snug">{opt.label}</span>
+                  <span className="flex items-center pr-4">
+                    <input
+                      type={multiple ? 'checkbox' : 'radio'}
+                      name={`q-${index}`}
+                      className="h-[18px] w-[18px] focus:ring-0 focus:ring-offset-0"
+                      checked={checked}
+                      onChange={() => onToggle(opt.key)}
+                    />
+                  </span>
                 </label>
               );
             })}
           </div>
+        )}
+      </div>
+
+      {footer && (
+        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3.5 md:px-8">
+          {footer}
         </div>
       )}
     </section>
@@ -82,5 +99,3 @@ const QuestionCard: FC<Props> = ({
 
 export type { Option };
 export default QuestionCard
-
-

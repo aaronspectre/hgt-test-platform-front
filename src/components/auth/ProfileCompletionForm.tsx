@@ -6,6 +6,7 @@ import { useUpdateUserProfile } from "../../api/auth.ts";
 import { useUsersMeRetrieve } from "../../api/generated/respondentWebAPI";
 import { FormButton } from "./FormButton.tsx";
 import { useI18n } from "../../i18n";
+import { Notice } from "../ui";
 
 interface Props {
   className?: string;
@@ -18,13 +19,43 @@ type ProfileFormValues = {
   work_domain: 'natural_gas' | 'lpg_gas';
 };
 
-export const authInputStyle = 'block !border-1 w-full !text-[#64748B] focus:!text-black !text-base !h-11 !rounded-xl border-[#E2E8F0] focus:ring-[#00A2DE] focus:border-[#00A2DE] px-3 py-2';
+// Profile fields the generated User type leaves out (region) or describes more loosely
+type ProfileFields = Partial<Pick<ProfileFormValues, 'region' | 'employee_level' | 'work_domain'>>;
+
+// What the backend may send back when the profile is refused
+type ProfileErrorData = {
+  name?: string[];
+  region?: string[];
+  employee_level?: string[];
+  work_domain?: string[];
+};
+
+// Value sent to the backend and the name shown for it
+const REGIONS: ReadonlyArray<readonly [value: string, labelKey: string]> = [
+  ['toshkent', 'region.tashkent'],
+  ['toshkent_viloyati', 'region.tashkentRegion'],
+  ['andijon', 'region.andijan'],
+  ['buxoro', 'region.bukhara'],
+  ['fargona', 'region.fergana'],
+  ['jizzax', 'region.jizzakh'],
+  ['xorazm', 'region.khorezm'],
+  ['namangan', 'region.namangan'],
+  ['navoiy', 'region.navoi'],
+  ['qashqadaryo', 'region.kashkadarya'],
+  ['qoraqalpogiston', 'region.karakalpakstan'],
+  ['samarqand', 'region.samarkand'],
+  ['sirdaryo', 'region.sirdarya'],
+  ['surxondaryo', 'region.surkhandarya'],
+];
+
+export const authInputStyle = 'input';
 
 export const ProfileCompletionForm: FC<Props> = () => {
   const navigate = useNavigate();
   const updateProfile = useUpdateUserProfile();
   const { t, lang } = useI18n();
   const { data: user } = useUsersMeRetrieve();
+  const profile = user as ProfileFields | undefined;
 
   const {
     control,
@@ -37,9 +68,9 @@ export const ProfileCompletionForm: FC<Props> = () => {
   } = useForm<ProfileFormValues>({
     defaultValues: {
       name: user?.name || '',
-      region: (user as any)?.region || '',
-      employee_level: (user as any)?.employee_level || 'junior',
-      work_domain: (user as any)?.work_domain || 'natural_gas'
+      region: profile?.region || '',
+      employee_level: profile?.employee_level || 'junior',
+      work_domain: profile?.work_domain || 'natural_gas'
     },
     mode: 'onSubmit'
   });
@@ -49,12 +80,12 @@ export const ProfileCompletionForm: FC<Props> = () => {
     if (user) {
       reset({
         name: user.name || '',
-        region: (user as any)?.region || '',
-        employee_level: (user as any)?.employee_level || 'junior',
-        work_domain: (user as any)?.work_domain || 'natural_gas'
+        region: profile?.region || '',
+        employee_level: profile?.employee_level || 'junior',
+        work_domain: profile?.work_domain || 'natural_gas'
       });
     }
-  }, [user, reset]);
+  }, [user, profile, reset]);
 
   const prevLangRef = useRef(lang);
 
@@ -74,44 +105,47 @@ export const ProfileCompletionForm: FC<Props> = () => {
       // Clear any previous errors
       clearErrors();
 
-      await updateProfile.mutateAsync({
+      // `region` is not in the generated request type; it is sent as before
+      const payload = {
         name: values.name.trim(),
         region: values.region.trim(),
         employee_level: values.employee_level,
         work_domain: values.work_domain
-      });
+      };
+      await updateProfile.mutateAsync(payload);
 
       // Redirect to main page on success
       navigate('/', { replace: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle API errors
-      if (error?.response?.data?.name) {
+      const errorData = (error as { response?: { data?: ProfileErrorData } } | undefined)?.response?.data;
+      if (errorData?.name) {
         setError('name', {
           type: 'manual',
-          message: error.response.data.name[0] || t('profileCompletion.nameRequired')
+          message: errorData.name[0] || t('profileCompletion.nameRequired')
         });
       }
-      if (error?.response?.data?.region) {
+      if (errorData?.region) {
         setError('region', {
           type: 'manual',
-          message: error.response.data.region[0] || t('profileCompletion.regionRequired')
+          message: errorData.region[0] || t('profileCompletion.regionRequired')
         });
       }
-      if (error?.response?.data?.employee_level) {
+      if (errorData?.employee_level) {
         setError('employee_level', {
           type: 'manual',
-          message: error.response.data.employee_level[0] || t('profileCompletion.employeeLevelRequired')
+          message: errorData.employee_level[0] || t('profileCompletion.employeeLevelRequired')
         });
       }
-      if (error?.response?.data?.work_domain) {
+      if (errorData?.work_domain) {
         setError('work_domain', {
           type: 'manual',
-          message: error.response.data.work_domain[0] || t('profileCompletion.workDomainRequired')
+          message: errorData.work_domain[0] || t('profileCompletion.workDomainRequired')
         });
       }
 
       // General error if no specific field errors
-      if (!error?.response?.data?.name && !error?.response?.data?.region && !error?.response?.data?.employee_level && !error?.response?.data?.work_domain) {
+      if (!errorData?.name && !errorData?.region && !errorData?.employee_level && !errorData?.work_domain) {
         setError('root', {
           type: 'manual',
           message: t('profileCompletion.saveError')
@@ -121,12 +155,11 @@ export const ProfileCompletionForm: FC<Props> = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {/* Full Name Field */}
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
+
       <div>
-        <label className="block text-base text-black font-medium mb-1.5">
-          {t('profileCompletion.name')} *
-        </label>
+        <label htmlFor="profile-name" className="field-label">{t('profileCompletion.name')}</label>
         <Controller
           name="name"
           control={control}
@@ -140,23 +173,20 @@ export const ProfileCompletionForm: FC<Props> = () => {
           render={({ field }) => (
             <input
               {...field}
+              id="profile-name"
               type="text"
+              aria-required="true"
+              aria-invalid={!!errors.name}
               placeholder={t('profileCompletion.namePlaceholder')}
-              className={`${authInputStyle} ${errors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
+              className={authInputStyle}
             />
           )}
         />
-        {errors.name && (
-          <p className="text-red-600 text-base mt-1">{errors.name.message}</p>
-        )}
+        {errors.name && <p className="field-error">{errors.name.message}</p>}
       </div>
 
-
-      {/* Region Field */}
       <div>
-        <label className="block text-base text-black font-medium mb-1.5">
-          {t('profileCompletion.region')} *
-        </label>
+        <label htmlFor="profile-region" className="field-label">{t('profileCompletion.region')}</label>
         <Controller
           name="region"
           control={control}
@@ -164,95 +194,30 @@ export const ProfileCompletionForm: FC<Props> = () => {
           render={({ field }) => (
             <select
               {...field}
-              className={`${authInputStyle} ${errors.region ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
+              id="profile-region"
+              aria-required="true"
+              aria-invalid={!!errors.region}
+              className={authInputStyle}
             >
               <option value="">{t('profileCompletion.selectRegion')}</option>
-              <option value="toshkent">Toshkent</option>
-              <option value="toshkent_viloyati">Toshkent viloyati</option>
-              <option value="andijon">Andijon</option>
-              <option value="buxoro">Buxoro</option>
-              <option value="fargona">Farg'ona</option>
-              <option value="jizzax">Jizzax</option>
-              <option value="xorazm">Xorazm</option>
-              <option value="namangan">Namangan</option>
-              <option value="navoiy">Navoiy</option>
-              <option value="qashqadaryo">Qashqadaryo</option>
-              <option value="qoraqalpogiston">Qoraqalpog'iston</option>
-              <option value="samarqand">Samarqand</option>
-              <option value="sirdaryo">Sirdaryo</option>
-              <option value="surxondaryo">Surxondaryo</option>
+              {REGIONS.map(([value, labelKey]) => (
+                <option key={value} value={value}>{t(labelKey)}</option>
+              ))}
             </select>
           )}
         />
-        {errors.region && (
-          <p className="text-red-600 text-base mt-1">{errors.region.message}</p>
-        )}
+        {errors.region && <p className="field-error">{errors.region.message}</p>}
       </div>
 
-      {/* Employee Level Field */}
-      {/*<div>*/}
-      {/*  <label className="block text-base text-black font-medium mb-1.5">*/}
-      {/*    {t('settings.employeeLevel')} **/}
-      {/*  </label>*/}
-      {/*  <Controller*/}
-      {/*    name="employee_level"*/}
-      {/*    control={control}*/}
-      {/*    rules={{ required: t('profileCompletion.employeeLevelRequired') }}*/}
-      {/*    render={({ field }) => (*/}
-      {/*      <select*/}
-      {/*        {...field}*/}
-      {/*        className={`${authInputStyle} ${errors.employee_level ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}*/}
-      {/*      >*/}
-      {/*        <option value="junior">Junior</option>*/}
-      {/*        <option value="engineer">Engineer</option>*/}
-      {/*      </select>*/}
-      {/*    )}*/}
-      {/*  />*/}
-      {/*  {errors.employee_level && (*/}
-      {/*    <p className="text-red-600 text-base mt-1">{errors.employee_level.message}</p>*/}
-      {/*  )}*/}
-      {/*</div>*/}
+      {/*
+        employee_level and work_domain have no field on this screen: they are
+        sent with the values the profile already has (or the defaults above).
+      */}
 
-      {/*/!* Work Domain Field *!/*/}
-      {/*<div>*/}
-      {/*  <label className="block text-base text-black font-medium mb-1.5">*/}
-      {/*    {t('settings.workDomain')} **/}
-      {/*  </label>*/}
-      {/*  <Controller*/}
-      {/*    name="work_domain"*/}
-      {/*    control={control}*/}
-      {/*    rules={{ required: t('profileCompletion.workDomainRequired') }}*/}
-      {/*    render={({ field }) => (*/}
-      {/*      <select*/}
-      {/*        {...field}*/}
-      {/*        className={`${authInputStyle} ${errors.work_domain ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}*/}
-      {/*      >*/}
-      {/*        <option value="natural_gas">Natural Gas</option>*/}
-      {/*        <option value="lpg_gas">LPG Gas</option>*/}
-      {/*      </select>*/}
-      {/*    )}*/}
-      {/*  />*/}
-      {/*  {errors.work_domain && (*/}
-      {/*    <p className="text-red-600 text-base mt-1">{errors.work_domain.message}</p>*/}
-      {/*  )}*/}
-      {/*</div>*/}
-
-      {/* General Error */}
-      {errors.root && (
-        <div className="text-center">
-          <p className="text-base text-red-600 bg-red-50 border border-red-200 rounded-lg py-2 px-4">
-            {errors.root.message}
-          </p>
-        </div>
-      )}
-
-      <div className="mt-8">
-        <FormButton
-          isLoading={isSubmitting}
-          title={t('profileCompletion.save')}
-        />
-      </div>
+      <FormButton
+        isLoading={isSubmitting}
+        title={t('profileCompletion.save')}
+      />
     </form>
   );
 };
-

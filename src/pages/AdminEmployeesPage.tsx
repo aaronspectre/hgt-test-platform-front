@@ -1,26 +1,78 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowDownTrayIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
+import { DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import { useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
+import type { ModeratorUsersRetrieve200 } from '../api/generated/models';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
-import { CARD_STYLES } from "../components/test/test.data.ts";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { ProfileCardItem } from "../components/ProfileCardItem.tsx";
-import { BackgroundWrapper } from "../components/BackgroundWrapper.tsx";
 import { ConfirmationModal } from "../components/ConfirmationModal.tsx";
-import { PageTransition } from "../components/animations";
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { Avatar, EmptyBlock, ErrorBlock, LoadingBlock, Modal, Notice, Page, Spinner } from '../components/ui';
 import { useDebounce } from '../hooks/useDebounce';
+import { formatDate, formatDateTime } from '../utils/format';
+import { VERDICT_TAG, verdictOf } from '../utils/score';
 
+/** A row of the employees list, as far as this page reads it */
+type Employee = {
+  id: number;
+  name?: string;
+  branch?: string | null;
+  position?: string | null;
+  position_uz?: string | null;
+  position_uz_cyrl?: string | null;
+  position_ru?: string | null;
+  position_name_uz?: string | null;
+  position_name_uz_cyrl?: string | null;
+  position_name_ru?: string | null;
+  employee_data?: { position?: string; branch?: string } | null;
+  total_attempts?: number;
+  best_score?: number | string | null;
+  total_question_count?: number;
+  total_correct_answers?: number;
+  status?: string;
+  survey_history?: { answers?: unknown[] }[];
+};
+
+type EmployeesResponse = Employee[] | { results?: Employee[]; count?: number } | undefined;
+
+/** One attempt in the test history of an employee */
+type HistoryItem = {
+  id?: string;
+  survey?: { title?: string };
+  attempt_number?: number;
+  status?: string;
+  score?: number | null;
+  total_points?: number | null;
+  started_at?: string | null;
+};
+
+type EmployeeDetails = Omit<ModeratorUsersRetrieve200, 'survey_history' | 'total_statistics'> & {
+  status?: string;
+  employee_data?: { position?: string; branch?: string } | null;
+  survey_history?: HistoryItem[];
+  total_statistics?: Record<string, unknown>;
+};
+
+type SurveyOption = { id?: number; title?: string };
+
+/** 80 stays 80, 73.9575 becomes 73.96 */
+const formatScore = (value: unknown): string => {
+  const score = Number(value || 0);
+  return Number.isInteger(score) ? String(score) : score.toFixed(2);
+};
 
 const AdminEmployeesPage: FC = () => {
   const {t, lang} = useI18n();
+  const navigate = useNavigate();
   const [testStatus, setTestStatus] = useState<string>('');
   const [selectedSurvey, setSelectedSurvey] = useState<string>('');
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingOrganizations, setIsExportingOrganizations] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [search, setSearch] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [certificateModal, setCertificateModal] = useState<{
@@ -32,9 +84,6 @@ const AdminEmployeesPage: FC = () => {
     userId: null,
     userName: ''
   });
-
-  // Prevent body scrolling when drawer or modal is open
-  useBodyScrollLock(!!selectedUserId || certificateModal.isOpen);
 
   // Debounce search input to avoid too many API calls
   const debouncedSearch = useDebounce(search, 500);
@@ -51,33 +100,27 @@ const AdminEmployeesPage: FC = () => {
 
   // Fetch surveys list for filter dropdown
   const surveysQuery = useModeratorSurveys();
-  const usersData = usersQuery.data as any;
-  const users = usersData?.results || usersData || [];
+  const usersData = usersQuery.data as unknown as EmployeesResponse;
+  const users: Employee[] = (Array.isArray(usersData) ? usersData : usersData?.results) || [];
+  // The server sends one page of the list; `count` is how many employees match in all
+  const totalFound = !Array.isArray(usersData) && typeof usersData?.count === 'number' ? usersData.count : users.length;
+  const surveys = ((surveysQuery.data as unknown as SurveyOption[][] | undefined) || []).flat();
 
   // Check if there are any users to export
-  const hasUsers = Array.isArray(users) && users.length > 0;
+  const hasUsers = users.length > 0;
+  const canExport = hasUsers && !usersQuery.isLoading;
+  const hasFilters = !!(search || testStatus || selectedSurvey);
 
   // Fetch selected user details
   const userDetailsQuery = useModeratorUserDetails(selectedUserId ?? undefined);
 
-  const selectedUser = userDetailsQuery.data;
-
-  // Helper function to get localized name
-  const getLocalizedName = useMemo(() => (item: any) => {
-    switch (lang) {
-      case 'uz':
-        return item.name_uz || item.name_uz_cyrl || item.name_ru || 'N/A';
-      case 'uz-cyrl':
-        return item.name_uz_cyrl || item.name_uz || item.name_ru || 'N/A';
-      case 'ru':
-        return item.name_ru || item.name_uz || item.name_uz_cyrl || 'N/A';
-      default:
-        return item.name_uz || item.name_uz_cyrl || item.name_ru || 'N/A';
-    }
-  }, [lang]);
+  const selectedUser = userDetailsQuery.data as EmployeeDetails | undefined;
+  const selectedUserBranch = selectedUser?.employee_data?.branch || selectedUser?.branch;
+  const selectedUserPosition = selectedUser?.employee_data?.position || selectedUser?.position;
+  const selectedUserHistory = selectedUser?.survey_history || [];
 
   // Helper function to get localized position from employee_data
-  const getLocalizedPosition = useMemo(() => (user: any) => {
+  const getLocalizedPosition = (user: Employee) => {
     // Get position from employee_data if available
     if (user.employee_data?.position) {
       return user.employee_data.position;
@@ -93,12 +136,13 @@ const AdminEmployeesPage: FC = () => {
       default:
         return user.position_ru || user.position_name_ru || user.position || '';
     }
-  }, [lang]);
+  };
 
   // Handle Excel export
   const handleExportToExcel = async () => {
     try {
       setIsExporting(true);
+      setExportFailed(false);
 
       // Map lang to API format (uz, ru, uz-cyrl)
       const apiLang = lang === 'uz-cyrl' ? 'uz-cyrl' : lang === 'ru' ? 'ru' : 'uz';
@@ -138,7 +182,7 @@ const AdminEmployeesPage: FC = () => {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Failed to export to Excel:', error);
-      alert(t('admin.exportError'));
+      setExportFailed(true);
     } finally {
       setIsExporting(false);
     }
@@ -148,6 +192,7 @@ const AdminEmployeesPage: FC = () => {
   const handleExportOrganizations = async () => {
     try {
       setIsExportingOrganizations(true);
+      setExportFailed(false);
 
       // Map lang to API format (uz, ru, uz-cyrl)
       const apiLang = lang === 'uz-cyrl' ? 'uz-cyrl' : lang === 'ru' ? 'ru' : 'uz';
@@ -187,7 +232,7 @@ const AdminEmployeesPage: FC = () => {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Failed to export organizations report:', error);
-      alert(t('admin.exportError'));
+      setExportFailed(true);
     } finally {
       setIsExportingOrganizations(false);
     }
@@ -223,366 +268,393 @@ const AdminEmployeesPage: FC = () => {
     });
   };
 
+  const resetFilters = () => {
+    setSearch('');
+    setTestStatus('');
+    setSelectedSurvey('');
+  };
+
+  // Attempts of one employee: counted from the survey history when the row has it, else the server's total
+  const attemptsOf = (user: Employee): number => {
+    if (user.survey_history && user.survey_history.length > 0) {
+      const totalQuestions = user.survey_history.reduce((total, session) => {
+        return total + (session.answers?.length || 0);
+      }, 0);
+      return totalQuestions || 0;
+    }
+    // Fallback to total_attempts if no survey history
+    return user.total_attempts || 0;
+  };
+
+  // Headings of the number columns sit over their numbers and take two lines where the screen is narrow.
+  // The "!" is needed because `.data-table th` in index.css outweighs plain utilities.
+  const numberHead = '!text-right !whitespace-normal xl:!whitespace-nowrap [&>button]:text-right';
+  // The extra right padding puts each number under the end of its heading, left of the sort arrows
+  const numberCell = 'text-right font-mono tabular-nums !pr-[34px]';
+  // The three secondary numbers are left out on phones
+  const fromTablet = 'hidden md:table-cell';
+
   // Define table columns
-  const columns: Column[] = [
+  const columns: Column<Employee>[] = [
     {
       key: 'name',
       title: t('table.name'),
       sortable: true,
-      render: (value) => value || t('admin.na')
-    },
-    {
-      key: 'total_questions',
-      title: t('table.totalQuestions'),
-      sortable: true,
-      sortValue: (user: any) => {
-        // Calculate total questions from survey history or use total_attempts as proxy
-        if (user.survey_history && user.survey_history.length > 0) {
-          const totalQuestions = user.survey_history.reduce((total: number, session: any) => {
-            return total + (session.answers?.length || 0);
-          }, 0);
-          return totalQuestions || 0;
-        }
-        // Fallback to total_attempts if no survey history
-        return user.total_attempts || 0;
-      },
-      render: (_, user) => {
-        // Calculate total questions from survey history or use total_attempts as proxy
-        if (user.survey_history && user.survey_history.length > 0) {
-          const totalQuestions = user.survey_history.reduce((total: number, session: any) => {
-            return total + (session.answers?.length || 0);
-          }, 0);
-          return totalQuestions || 0;
-        }
-        // Fallback to total_attempts if no survey history
-        return user.total_attempts || 0;
+      render: (value, user) => {
+        const workplace = [getLocalizedPosition(user), user.branch].filter(Boolean).join(' · ');
+        return (
+          <div className="md:min-w-[12rem]">
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setSelectedUserId(user.id);
+              }}
+              aria-haspopup="dialog"
+              className="text-left font-medium hover:text-brand hover:underline"
+            >
+              {value || t('admin.na')}
+            </button>
+            {workplace && <div className="mt-0.5 text-[13px] text-ink-3">{workplace}</div>}
+          </div>
+        );
       }
     },
     {
-      key: 'total_question_count',
-      title: t('table.totalQuestions30'),
+      key: 'total_questions',
+      title: t('admin.totalAttempts'),
       sortable: true,
+      className: `${numberCell} ${fromTablet}`,
+      headerClassName: `${numberHead} ${fromTablet}`,
+      sortValue: attemptsOf,
+      render: (_, user) => attemptsOf(user)
+    },
+    {
+      key: 'total_question_count',
+      title: t('session.totalQuestions'),
+      sortable: true,
+      className: `${numberCell} ${fromTablet}`,
+      headerClassName: `${numberHead} ${fromTablet}`,
     },
     {
       key: 'total_correct_answers',
-      title: t('table.totalCorrectQuestions'),
+      title: t('session.correctAnswers'),
       sortable: true,
+      className: `${numberCell} ${fromTablet}`,
+      headerClassName: `${numberHead} ${fromTablet}`,
     },
     {
       key: 'final_score',
       title: t('table.finalScore'),
       sortable: true,
-      sortValue: (user: any) => {
+      className: numberCell,
+      headerClassName: `${numberHead} max-md:w-px`,
+      sortValue: (user) => {
         // Use best_score as final test score for sorting (as number)
         return user.best_score ? Number(user.best_score) : 0;
       },
-      render: (_, user) => {
+      render: (_, user) => (
         // Use best_score as final test score
-        return user.best_score ? Number(user.best_score).toFixed(2) : '0.00';
-      }
+        <span className="text-[15px] font-medium">{formatScore(user.best_score)}</span>
+      )
     },
     {
       key: 'actions',
       title: '',
+      className: 'w-px whitespace-nowrap !pl-0',
       render: (_, user) => {
         return (
-          <div className="flex gap-2">
-            <button
-              onClick={() => setSelectedUserId(user.id)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-gray-200 hover:bg-gray-50"
-              aria-label={t('admin.aboutEmployee')}
-            >
-              <img src="/icon/eye.svg" alt=""/>
-            </button>
-            {user?.total_correct_answers > 0 && <button
-              onClick={() => handleCertificateDownload(user.id, user.name)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-gray-200 hover:bg-gray-50"
-              aria-label={t('certificate.downloadTitle')}
-              title={t('certificate.downloadTitle')}
-            >
-              <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-              </svg>
-            </button>}
+          <div className="flex items-center justify-end gap-1 text-ink-3">
+            {(user.total_correct_answers ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleCertificateDownload(user.id, user.name ?? '');
+                }}
+                className="btn btn-ghost btn-icon btn-sm"
+                aria-label={t('certificate.downloadTitle')}
+                title={t('certificate.downloadTitle')}
+              >
+                <DocumentArrowDownIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
           </div>
-        )
+        );
       }
     }
   ];
 
+  const details: [string, ReactNode][] = selectedUser ? [
+    [t('auth.login'), <span className="font-mono">{selectedUser.phone_number || '—'}</span>],
+    ...(selectedUserBranch ? [[t('table.branch'), selectedUserBranch] as [string, ReactNode]] : []),
+    ...(selectedUserPosition ? [[t('table.position'), selectedUserPosition] as [string, ReactNode]] : []),
+    [t('table.dateJoined'), <span className="tabular-nums">{formatDate(selectedUser.date_joined)}</span>],
+    [t('table.lastLogin'), <span className="tabular-nums">{formatDateTime(selectedUser.last_login)}</span>],
+    // Shown only when the server sends it: the details response has no status field today
+    ...(selectedUser.status ? [[t('table.status'), <StatusBadge status={selectedUser.status} />] as [string, ReactNode]] : []),
+  ] : [];
 
-  // Error state
-  if (usersQuery.error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/>
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('error.connection')}</h2>
-          <p className="text-gray-600 mb-4">
-            {t('error.employeeData')}
-          </p>
-          <button
-            onClick={() => usersQuery.refetch()}
-            className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const statistics: [string, string][] = selectedUser?.total_statistics ? [
+    [t('admin.totalAttempts'), String(selectedUser.total_statistics.total_attempts || 0)],
+    [t('admin.completedTests'), String(selectedUser.total_statistics.passed_attempts || 0)],
+    [t('admin.bestScore'), formatScore(selectedUser.total_statistics.best_score)],
+    [t('admin.averageScore'), formatScore(selectedUser.total_statistics.average_score)],
+  ] : [];
 
   return (
-    <div>
+    <Page
+      photo="crew"
+      title={t('nav.employees')}
+      subtitle={t('mod.employees.subtitle')}
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={handleExportOrganizations}
+            disabled={!canExport || isExportingOrganizations || isExporting}
+            className="btn btn-outline"
+          >
+            {isExportingOrganizations
+              ? <Spinner className="h-4 w-4" />
+              : <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />}
+            {isExportingOrganizations ? t('admin.exporting') : t('admin.exportOrganizations')}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportToExcel}
+            disabled={!canExport || isExporting || isExportingOrganizations}
+            className="btn btn-primary"
+          >
+            {isExporting
+              ? <Spinner className="h-4 w-4" />
+              : <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />}
+            {isExporting ? t('admin.exporting') : t('admin.exportToExcel')}
+          </button>
+        </>
+      }
+    >
+      {exportFailed && (
+        <Notice tone="bad" className="mb-4" onDismiss={() => setExportFailed(false)}>
+          {t('admin.exportError')}
+        </Notice>
+      )}
 
-      {selectedUserId && (
-        <div
-          style={{display: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, width: '100%', height: '100%'}}
-          className="!fixed inset-0 h-screen w-full top-0 bottom-0 left-0 right-0 z-[9999]">
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/30" onClick={() => setSelectedUserId(null)}/>
+      {/* Filters: one row above the table, stacked on phones */}
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-auto sm:min-w-[14rem] sm:flex-[2] lg:max-w-xs">
+          <label htmlFor="employees-search" className="field-label">{t('mod.filter.search')}</label>
+          <input
+            id="employees-search"
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('mod.filter.searchPlaceholder')}
+            autoComplete="off"
+            className="input h-10"
+          />
+        </div>
+        <div className="min-w-[9.5rem] flex-1 lg:max-w-[12rem]">
+          <label htmlFor="employees-status" className="field-label">{t('table.status')}</label>
+          <select
+            id="employees-status"
+            value={testStatus}
+            onChange={(e) => setTestStatus(e.target.value)}
+            className="input h-10"
+          >
+            <option value="">{t('admin.allStatuses')}</option>
+            {(['refunded', 'passed', 'failed'] as const).map((s) => (
+              <option key={s} value={s}>{t(`status.${s}`)}</option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-[9.5rem] flex-1 sm:flex-[1.5] lg:max-w-[18rem]">
+          <label htmlFor="employees-test" className="field-label">{t('history.test')}</label>
+          <select
+            id="employees-test"
+            value={selectedSurvey}
+            onChange={(e) => setSelectedSurvey(e.target.value)}
+            className="input h-10"
+          >
+            <option value="">{t('admin.allSurveys')}</option>
+            {surveys.map((survey) => (
+              <option key={survey.id} value={survey.id}>{survey.title}</option>
+            ))}
+          </select>
+        </div>
+        {hasFilters && (
+          <button type="button" onClick={resetFilters} className="btn btn-ghost">
+            {t('mod.filter.reset')}
+          </button>
+        )}
+        {!usersQuery.isLoading && !usersQuery.error && (
+          <p className="ml-auto pb-2.5 text-[13px] tabular-nums text-ink-2" role="status">
+            {t('mod.found', { count: totalFound })}
+          </p>
+        )}
+      </div>
 
-          {/* Drawer */}
-          <div
-            className="absolute right-0 top-0 bottom-0 w-[min(760px,95vw)] overflow-hidden bg-white ring-1 ring-gray-200 shadow-xl">
-            <div className="flex flex-col h-full">
-              <div className="flex-1 overflow-auto p-6">
-                {userDetailsQuery.isLoading ? (
-                  <div className="flex items-center justify-center h-32">
-                    <div
-                      className="w-8 h-8 border-2 border-cyan-600 border-t-transparent rounded-full animate-spin"></div>
-                  </div>
-                ) : userDetailsQuery.error ? (
-                  <div className="text-center text-red-600">
-                    {t('admin.errorLoadingDetails')}
-                  </div>
-                ) : selectedUser ? (
-                  <>
-                    <div className="flex items-start justify-between">
-                      <div className={'flex items-center gap-4'}>
-                        <h4 className="text-lg font-semibold">{t('admin.aboutEmployee')}</h4>
-                        <StatusBadge status={(selectedUser as any).status || 'unknown'}/>
-                      </div>
-                      <button
-                        onClick={() => setSelectedUserId(null)}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded ring-1 ring-gray-200 hover:bg-gray-50"
-                        aria-label={t('close')}
-                      >
-                        <span aria-hidden="true">&times;</span>
-                      </button>
+      {usersQuery.error ? (
+        <ErrorBlock description={t('error.employeeData')} onRetry={() => usersQuery.refetch()} />
+      ) : usersQuery.isLoading ? (
+        <div className="panel space-y-3 p-5" role="status" aria-label={t('loading.employees')}>
+          {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="skeleton h-10" />)}
+        </div>
+      ) : !hasUsers ? (
+        <div className="panel">
+          <EmptyBlock
+            title={t('admin.noEmployees')}
+            description={hasFilters ? t('mod.empty.filtered') : undefined}
+            action={hasFilters
+              ? <button type="button" onClick={resetFilters} className="btn btn-outline">{t('mod.filter.reset')}</button>
+              : undefined}
+          />
+        </div>
+      ) : (
+        <>
+          {totalFound > users.length && (
+            <Notice tone="warn" className="mb-4">
+              {t('mod.truncated', { shown: users.length, total: totalFound })}
+            </Notice>
+          )}
+          <DataTable
+            // A new filter starts from the first page again
+            key={`${debouncedSearch}|${testStatus}|${selectedSurvey}`}
+            data={users}
+            columns={columns}
+            itemsPerPage={10}
+            showPagination={true}
+            emptyMessage={t('admin.noEmployees')}
+            onRowClick={(user: Employee) => setSelectedUserId(user.id)}
+          />
+        </>
+      )}
+
+      {/* One employee: personal data, totals and every attempt */}
+      <Modal
+        isOpen={!!selectedUserId}
+        onClose={() => setSelectedUserId(null)}
+        variant="drawer"
+        size="xl"
+        title={selectedUser ? (
+          <span className="flex items-center gap-3">
+            <Avatar name={selectedUser.name} className="h-10 w-10 text-sm" />
+            <span className="min-w-0">
+              <span className="block">{selectedUser.name || t('admin.na')}</span>
+              <span className="block text-[13px] font-normal text-ink-2">{t('admin.aboutEmployee')}</span>
+            </span>
+          </span>
+        ) : t('admin.aboutEmployee')}
+      >
+        {userDetailsQuery.isLoading ? (
+          <LoadingBlock />
+        ) : userDetailsQuery.error ? (
+          <ErrorBlock title={t('admin.errorLoadingDetails')} onRetry={() => userDetailsQuery.refetch()} />
+        ) : selectedUser ? (
+          <div className="space-y-6 pb-2">
+            <dl className="divide-y divide-line rounded border border-line text-sm">
+              {details.map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)]">
+                  <dt className="text-ink-2">{label}</dt>
+                  <dd className="min-w-0 break-words font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {statistics.length > 0 && (
+              <section aria-labelledby="employee-statistics-title">
+                <h3 id="employee-statistics-title" className="caps mb-2">{t('admin.totalStatistics')}</h3>
+                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded border border-line bg-line sm:grid-cols-4">
+                  {statistics.map(([label, value]) => (
+                    <div key={label} className="flex flex-col-reverse justify-end bg-surface px-4 py-3">
+                      <dt className="mt-1 text-[13px] leading-snug text-ink-2">{label}</dt>
+                      <dd className="font-mono text-2xl font-medium tabular-nums leading-none">{value}</dd>
                     </div>
+                  ))}
+                </dl>
+              </section>
+            )}
 
-                    <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.name')}</div>
-                        <div className="font-medium">{selectedUser.name || t('admin.na')}</div>
-                      </div>
-                      {selectedUser.employee_data?.branch && (
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.branch')}</div>
-                          <div className="font-medium">{selectedUser.employee_data.branch}</div>
-                      </div>
-                      )}
-                      {selectedUser.employee_data?.position && (
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.position')}</div>
-                          <div className="font-medium">{selectedUser.employee_data.position}</div>
-                      </div>
-                      )}
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.phone')}</div>
-                        <div className="font-medium">{selectedUser.phone_number || t('admin.na')}</div>
-                      </div>
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.dateJoined')}</div>
-                        <div className="font-medium">
-                          {selectedUser.date_joined ? new Date(selectedUser.date_joined).toLocaleDateString() : t('admin.na')}
-                        </div>
-                      </div>
-                      <div className="rounded-xl ring-1 ring-gray-200 p-3">
-                        <div className="text-xs text-gray-500">{t('table.lastLogin')}</div>
-                        <div className="font-medium">
-                          {selectedUser.last_login ? new Date(selectedUser.last_login).toLocaleDateString() : t('admin.na')}
-                        </div>
-                      </div>
-                    </div>
-
-                    {selectedUser.total_statistics && (
-                      <div className="mt-6">
-                        <h5 className="text-base font-semibold mb-3">{t('admin.totalStatistics')}</h5>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                          <div className="rounded-xl ring-1 ring-gray-200 p-3 text-center">
-                            <div className="text-xs text-gray-500">{t('admin.totalAttempts')}</div>
-                            <div className="text-2xl font-bold text-cyan-700">
-                              {String(selectedUser.total_statistics?.total_attempts || 0)}
-                            </div>
-                          </div>
-                          <div className="rounded-xl ring-1 ring-gray-200 p-3 text-center">
-                            <div className="text-xs text-gray-500">{t('admin.bestScore')}</div>
-                            <div className="text-2xl font-bold text-cyan-700">
-                              {Number(selectedUser.total_statistics?.best_score || 0).toFixed(2)}
-                            </div>
-                          </div>
-                          <div className="rounded-xl ring-1 ring-gray-200 p-3 text-center">
-                            <div className="text-xs text-gray-500">{t('admin.completedTests')}</div>
-                            <div className="text-2xl font-bold text-cyan-700">
-                              {String(selectedUser.total_statistics?.passed_attempts || 0)}
-                            </div>
-                          </div>
-                          <div className="rounded-xl ring-1 ring-gray-200 p-3 text-center">
-                            <div className="text-xs text-gray-500">{t('admin.averageScore')}</div>
-                            <div className="text-2xl font-bold text-cyan-700">
-                              {Number(selectedUser.total_statistics?.average_score || 0).toFixed(2)}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {selectedUser.survey_history && selectedUser.survey_history.length > 0 && (
-                      <div className="mt-6">
-                        <h5 className="text-base font-semibold mb-3">{t('admin.testHistory')}</h5>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {selectedUser.survey_history.map((survey: any, index: number) => (
-                            <ProfileCardItem
-                              key={survey.id || index}
-                              survey={survey}
-                              index={index}
-                              variant="history"
-                              noButton
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="text-center text-gray-600">
-                    {t('admin.noDetailsAvailable')}
-                  </div>
+            <section aria-labelledby="employee-history-title">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <h3 id="employee-history-title" className="caps">{t('admin.testHistory')}</h3>
+                {selectedUserHistory.length > 0 && (
+                  <span className="font-mono text-xs tabular-nums text-ink-3">{selectedUserHistory.length}</span>
                 )}
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-      <BackgroundWrapper>
-        <PageTransition>
-          <div className="md:p-6">
-            {/* <MyProfileBanner  /> */}
-            {/* <br /> */}
-
-            <section className={CARD_STYLES}>
-              <div className="">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl md:text-2xl font-semibold ">{t('admin.employees')}</h3>
-                  {hasUsers && !usersQuery.isLoading && (
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={handleExportOrganizations}
-                        disabled={isExportingOrganizations || isExporting}
-                        className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
-                      >
-                        {isExportingOrganizations ? (
-                          <>
-                            <div
-                              className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>
-                            {t('admin.exporting')}
-                          </>
-                        ) : (
-                          <>
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            {t('admin.exportOrganizations')}
-                          </>
-                        )}
-                      </button>
-                  <button
-                    onClick={handleExportToExcel}
-                        disabled={isExporting || isExportingOrganizations}
-                    className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
-                  >
-                    {isExporting ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        {t('admin.exporting')}
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        {t('admin.exportToExcel')}
-                      </>
-                    )}
-                  </button>
+              {selectedUserHistory.length === 0 ? (
+                <p className="rounded border border-line px-4 py-4 text-sm text-ink-2">{t('mod.history.empty')}</p>
+              ) : (
+                <div className="overflow-x-auto rounded border border-line">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('history.test')}</th>
+                        <th className="hidden sm:table-cell">{t('history.date')}</th>
+                        <th className="hidden !text-right sm:table-cell">{t('history.attempt')}</th>
+                        <th className="!text-right">{t('session.scorePoints')}</th>
+                        <th className="hidden sm:table-cell">{t('history.status')}</th>
+                        <th><span className="sr-only">{t('profile.details')}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedUserHistory.map((session, index) => {
+                        const isCompleted = session.status === 'completed' && session.score != null;
+                        const verdict = isCompleted ? verdictOf(session.score as number) : null;
+                        const status = verdict
+                          ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
+                          : <StatusBadge status={session.status || 'unknown'} />;
+                        const title = session.survey?.title || t('session.testNumber', { number: index + 1 });
+                        return (
+                          <tr
+                            key={session.id || index}
+                            className={session.id ? 'cursor-pointer' : ''}
+                            onClick={() => { if (session.id) navigate(`/session/${session.id}`); }}
+                          >
+                            <td>
+                              {session.id ? (
+                                <Link to={`/session/${session.id}`} onClick={(event) => event.stopPropagation()}
+                                  className="font-medium hover:text-brand hover:underline">
+                                  {title}
+                                </Link>
+                              ) : <span className="font-medium">{title}</span>}
+                              {/* On phones the date and the status move under the title */}
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 sm:hidden">
+                                {status}
+                                <span className="text-xs tabular-nums text-ink-3">{formatDate(session.started_at)}</span>
+                              </div>
+                            </td>
+                            <td className="hidden whitespace-nowrap tabular-nums text-ink-2 sm:table-cell">
+                              {formatDate(session.started_at)}
+                            </td>
+                            <td className="hidden text-right tabular-nums text-ink-2 sm:table-cell">{session.attempt_number}</td>
+                            <td className="whitespace-nowrap text-right font-mono tabular-nums">
+                              {isCompleted ? (
+                                <>
+                                  <span className="text-[15px] font-medium">{session.score}</span>
+                                  <span className="text-ink-3"> / {session.total_points ?? 100}</span>
+                                </>
+                              ) : <span className="text-ink-3">—</span>}
+                            </td>
+                            <td className="hidden sm:table-cell">{status}</td>
+                            <td className="w-px pl-0 text-ink-3">
+                              {session.id && <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t('admin.searchPlaceholder')}
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                  />
-                  <select
-                    value={testStatus}
-                    onChange={(e) => setTestStatus(e.target.value)}
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 cursor-pointer"
-                  >
-                    <option value="">{t('admin.allStatuses')}</option>
-                    {(['refunded', 'passed', 'failed'] as const).map((s) => (
-                      <option key={s} value={s}>{t(`status.${s}` as any)}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={selectedSurvey}
-                    onChange={(e) => setSelectedSurvey(e.target.value)}
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 cursor-pointer"
-                  >
-                    <option value="">{t('admin.allSurveys')}</option>
-                    {((surveysQuery.data as any) || []).flat().map((survey: any) => (
-                      <option key={survey.id} value={survey.id}>{survey.title}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="mt-4">
-                  {usersQuery.isLoading ? (
-                    <div className="bg-white rounded-2xl border border-[#E2E8F080] overflow-hidden">
-                      <div className="flex items-center justify-center h-32">
-                        <div className="flex flex-col items-center gap-3">
-                          <div
-                            className="w-8 h-8 border-2 border-cyan-600 border-t-transparent rounded-full animate-spin"></div>
-                          <p className="text-gray-600 text-base">{t('loading.employees')}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <DataTable
-                      data={users}
-                      columns={columns}
-                      itemsPerPage={10}
-                      showPagination={true}
-                      emptyMessage={t('admin.noEmployees')}
-                    />
-                  )}
-                </div>
-              </div>
+              )}
             </section>
           </div>
-        </PageTransition>
-      </BackgroundWrapper>
+        ) : (
+          <EmptyBlock title={t('admin.noDetailsAvailable')} />
+        )}
+      </Modal>
+
       <ConfirmationModal
         isOpen={certificateModal.isOpen}
         onClose={cancelCertificateDownload}
@@ -592,11 +664,8 @@ const AdminEmployeesPage: FC = () => {
         confirmText={t('certificate.download')}
         cancelText={t('certificate.cancel')}
       />
-    </div>
-
+    </Page>
   );
 };
 
 export default AdminEmployeesPage;
-
-

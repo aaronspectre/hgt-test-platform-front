@@ -1,13 +1,11 @@
 import type { FC } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { useSurveysList } from '../api/generated/respondentWebAPI';
 import { useProctorVerifyInitial, useStartSurvey } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
-import { BackgroundWrapper } from '../components/BackgroundWrapper';
-import { FadeIn, PageTransition, StaggeredFadeIn } from '../components/animations';
-import LoadingSvg from '../components/LoadingSvg';
+import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
 import { useAuthStore } from '../stores/authStore';
 import { FaceVerificationModal } from '../components/FaceVerificationModal';
 
@@ -22,6 +20,7 @@ type Survey = {
   total_questions?: number;
   user_attempts?: number;
   can_start?: boolean;
+  violation_rules?: { type: string; enabled: boolean; max_count: number; }[];
 };
 
 const SurveySelectionPage: FC = () => {
@@ -45,6 +44,14 @@ const SurveySelectionPage: FC = () => {
       retryDelay: 1000,
     },
   });
+
+  // With a single test on offer there is nothing to choose: select it straight away
+  const onlySurveyId = Array.isArray(surveysQuery.data) && surveysQuery.data.length === 1 && !Array.isArray(surveysQuery.data[0])
+    ? (surveysQuery.data[0] as Survey).id
+    : undefined;
+  useEffect(() => {
+    if (onlySurveyId) setSelectedSurvey((current) => current ?? onlySurveyId);
+  }, [onlySurveyId]);
 
   // Handle authentication errors
   if (surveysQuery.error && handleAuthError(surveysQuery.error)) {
@@ -142,7 +149,7 @@ const SurveySelectionPage: FC = () => {
         navigate(`/test?sessionId=${pendingSessionId}`);
       } catch (error) {
         console.log('Failed to send face verification:', error);
-        setFaceVerificationError('Failed to verify face. Please try again.');
+        setFaceVerificationError(t('surveySelection.faceVerifyError'));
       }
     } else if (pendingSessionId) {
       // Check if face verification was completed before navigating
@@ -150,7 +157,7 @@ const SurveySelectionPage: FC = () => {
       if (isFaceVerificationCompleted) {
         navigate(`/test?sessionId=${pendingSessionId}`);
       } else {
-        setFaceVerificationError('Face verification must be completed before starting the test.');
+        setFaceVerificationError(t('surveySelection.faceRequired'));
       }
     }
   };
@@ -165,192 +172,117 @@ const SurveySelectionPage: FC = () => {
     setFaceVerificationError(null);
   };
 
-  // Loading state
-  if (surveysQuery.isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-cyan-600 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('loading.surveys') || 'Loading surveys...'}</h2>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
-  if (surveysQuery.error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-6 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/>
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('error.connection')}</h2>
-          <p className="text-gray-600 mb-4">
-            {t('error.connectionDesc')}
-          </p>
-          <button
-            onClick={() => surveysQuery.refetch()}
-            className="bg-cyan-600 text-white px-4 py-2 rounded-lg hover:bg-cyan-700"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const selected = surveys.find((survey) => survey.id === selectedSurvey);
+  const activeRules = (selected?.violation_rules ?? []).filter((rule) => rule.enabled);
 
   return (
-    <BackgroundWrapper>
-      <PageTransition>
-        <div className="space-y-6 md:p-6">
-          <FadeIn delay={100}>
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl md:text-3xl font-semibold text-gray-900">
-                {t('surveySelection.title') || 'Select Surveys'}
-              </h1>
-              <button
-                onClick={() => navigate('/')}
-                className="text-gray-600 hover:text-gray-900"
-              >
-                {t('common.back') || 'Back'}
-              </button>
-            </div>
-          </FadeIn>
+    <Page
+      photo="ground"
+      title={t('surveySelection.title')}
+      subtitle={t('surveySelection.description')}
+      back={{ to: '/', label: t('nav.results') }}
+    >
+      {faceVerificationError && (
+        <Notice tone="bad" className="mb-6" onDismiss={() => setFaceVerificationError(null)}>
+          {faceVerificationError}
+        </Notice>
+      )}
 
-          {/* Face Verification Error Display */}
-          {faceVerificationError && (
-            <FadeIn delay={150}>
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                <div className="flex items-center gap-2">
-                  <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/>
-                  </svg>
-                  <p className="text-red-800 text-sm">{faceVerificationError}</p>
-                </div>
-                <button
-                  onClick={() => setFaceVerificationError(null)}
-                  className="mt-2 text-red-600 hover:text-red-800 text-sm underline"
-                >
-                  {t('dismiss')}
-                </button>
-              </div>
-            </FadeIn>
-          )}
-
-          <FadeIn delay={200}>
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <p className="text-gray-600 mb-4">
-                {t('surveySelection.description') || 'Select a survey to start.'}
-              </p>
-            </div>
-          </FadeIn>
-
-          {surveys.length === 0 ? (
-            <FadeIn delay={300}>
-              <div className="text-center py-12 bg-white rounded-lg shadow-sm border border-gray-200">
-                <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-                  <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                  </svg>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  {t('surveySelection.noSurveys') || 'No surveys available'}
-                </h3>
-              </div>
-            </FadeIn>
-          ) : (
-            <StaggeredFadeIn delay={300} staggerDelay={100} direction="top" className="space-y-4">
-              {surveys.map((survey) => {
-                if (!survey.id) return null;
-                const isSelected = selectedSurvey === survey.id;
-                return (
-                  <div
-                    key={survey.id}
-                    onClick={() => handleSurveySelection(survey.id!)}
-                    className={`bg-white rounded-lg shadow-sm border-2 p-6 cursor-pointer transition-all ${
-                      isSelected
-                        ? 'border-cyan-500 bg-cyan-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className={`flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center ${
-                        isSelected
-                          ? 'border-cyan-500 bg-cyan-500'
-                          : 'border-gray-300'
-                      }`}>
-                        {isSelected && (
-                          <div className="w-3 h-3 rounded-full bg-white"></div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                          {survey.title || `Survey #${survey.id}`}
-                        </h3>
-                        {survey.description && (
-                          <p className="text-gray-600 mb-3">{survey.description}</p>
-                        )}
-                        <div className="flex flex-wrap gap-4 text-sm text-gray-500">
-                          {survey.time_limit_minutes && (
-                            <span>
-                              {t('surveySelection.timeLimit') || 'Time limit'}: {survey.time_limit_minutes} {t('common.minutes') || 'min'}
-                            </span>
-                          )}
-                          {survey.questions_count && (
-                            <span>
-                              {t('surveySelection.questions') || 'Questions'}: {survey.questions_count}
-                            </span>
-                          )}
-                          {survey.total_questions && (
-                            <span>
-                              {t('surveySelection.totalQuestions') || 'Total'}: {survey.total_questions}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </StaggeredFadeIn>
-          )}
-
-          {surveys.length > 0 && (
-            <FadeIn delay={400}>
-              <div className="flex justify-end gap-4">
-                <button
-                  onClick={() => navigate('/')}
-                  className="px-6 py-3 rounded-lg border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition-colors"
-                >
-                  {t('common.cancel') || 'Cancel'}
-                </button>
-                <button
-                  onClick={handleStartTest}
-                  disabled={startSurvey.isPending || !selectedSurvey}
-                  className="px-6 py-3 rounded-lg bg-cyan-600 text-white hover:bg-cyan-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                  <span>
-                    {t('surveySelection.startTest') || 'Start Test'}
-                  </span>
-                  {startSurvey.isPending && <LoadingSvg/>}
-                </button>
-              </div>
-            </FadeIn>
-          )}
+      {surveysQuery.isLoading ? (
+        <LoadingBlock label={t('loading.surveys')} />
+      ) : surveysQuery.error ? (
+        <ErrorBlock onRetry={() => surveysQuery.refetch()} />
+      ) : surveys.length === 0 ? (
+        <div className="panel">
+          <EmptyBlock title={t('surveySelection.noSurveys')} />
         </div>
-      </PageTransition>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <fieldset className="panel min-w-0 overflow-hidden">
+            <legend className="sr-only">{t('surveySelection.title')}</legend>
+            {surveys.map((survey) => {
+              if (!survey.id) return null;
+              const isSelected = selectedSurvey === survey.id;
+              return (
+                <label
+                  key={survey.id}
+                  className={`flex cursor-pointer gap-4 border-b border-l-[3px] border-b-line px-5 py-4 transition-colors last:border-b-0 ${isSelected
+                    ? 'border-l-brand bg-brand-soft/60'
+                    : 'border-l-transparent hover:bg-sunken/60'}`}
+                >
+                  <input
+                    type="radio"
+                    name="survey"
+                    className="mt-1 h-[18px] w-[18px]"
+                    checked={isSelected}
+                    onChange={() => handleSurveySelection(survey.id!)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
+                    {survey.description && (
+                      <span className="mt-1 block text-sm text-ink-2">{survey.description}</span>
+                    )}
+                    <span className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
+                      {!!survey.time_limit_minutes && (
+                        <span>{t('surveySelection.timeLimit')}:{' '}
+                          <b className="font-semibold tabular-nums text-ink">{survey.time_limit_minutes} {t('common.minutes')}</b>
+                        </span>
+                      )}
+                      {!!survey.questions_count && (
+                        <span>{t('surveySelection.questions')}:{' '}
+                          <b className="font-semibold tabular-nums text-ink">{survey.questions_count}</b>
+                        </span>
+                      )}
+                      {!!survey.passing_score && (
+                        <span>{t('surveySelection.passingScore')}:{' '}
+                          <b className="font-semibold tabular-nums text-ink">{survey.passing_score}%</b>
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+
+          {/* What will happen once the test starts, and the button that starts it */}
+          <aside className="panel lg:sticky lg:top-6" aria-labelledby="prestart-title">
+            <div className="panel-head">
+              <h2 id="prestart-title" className="panel-title">{t('prestart.title')}</h2>
+            </div>
+            <div className="panel-body space-y-4 text-sm">
+              <p className="text-ink-2">{t('prestart.camera')}</p>
+
+              {selected && activeRules.length > 0 && (
+                <div>
+                  <h3 className="caps mb-2">{t('prestart.monitoring')}</h3>
+                  <ul className="divide-y divide-line border-y border-line">
+                    {activeRules.map((rule) => (
+                      <li key={rule.type} className="flex items-baseline justify-between gap-4 py-2">
+                        <span>{t(`prestart.rule.${rule.type}`)}</span>
+                        <span className={`shrink-0 text-right text-[13px] ${rule.max_count > 0 ? 'font-semibold text-bad' : 'text-ink-3'}`}>
+                          {rule.max_count > 0 ? t('prestart.limit', { count: rule.max_count }) : t('prestart.recorded')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleStartTest}
+                disabled={startSurvey.isPending || !selectedSurvey}
+                className="btn btn-primary btn-lg w-full"
+              >
+                {startSurvey.isPending && <Spinner className="h-4 w-4" />}
+                {t('surveySelection.startTest')}
+              </button>
+              {!selectedSurvey && <p className="text-[13px] text-ink-3">{t('prestart.chooseTest')}</p>}
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Face Verification Modal */}
       <FaceVerificationModal
@@ -361,9 +293,8 @@ const SurveySelectionPage: FC = () => {
         sessionId={pendingSessionId || undefined}
         userId={user?.id?.toString()}
       />
-    </BackgroundWrapper>
+    </Page>
   );
 };
 
 export default SurveySelectionPage;
-

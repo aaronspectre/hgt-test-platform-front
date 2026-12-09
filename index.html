@@ -1,19 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="uz">
 
 <head>
   <meta charset="UTF-8"/>
   <link href="/favicon-lpg-trade.png" rel="icon" type="image/png"/>
-  <link href="https://fonts.googleapis.com" rel="preconnect">
-  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
-  <link
-    href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap"
-    rel="stylesheet">
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>Unit Test | App</title>
+  <meta content="#01194A" name="theme-color"/>
+  <title>LPG-Trade · Test platformasi</title>
+  <script>
+    // Runs before the first paint so the page never flashes in the wrong theme.
+    // The printed certificate (/certificate/...) is always light and keeps its own font.
+    (function () {
+      var isCertificate = location.pathname.indexOf('/certificate') === 0;
+      var stored = null;
+      try { stored = localStorage.getItem('theme'); } catch (e) { /* storage blocked */ }
+      var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var dark = !isCertificate && (stored === 'dark' || (stored !== 'light' && systemDark));
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      if (isCertificate) {
+        document.documentElement.className = 'certificate-document';
+        document.write(
+          '<link href="https://fonts.googleapis.com" rel="preconnect">' +
+          '<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">' +
+          '<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap" rel="stylesheet">'
+        );
+      }
+    })();
+  </script>
 </head>
 
-<body class="min-h-screen text-gray-900">
+<body>
 <div id="root"></div>
 <script src="/src/main.tsx" type="module"></script>
 </body>

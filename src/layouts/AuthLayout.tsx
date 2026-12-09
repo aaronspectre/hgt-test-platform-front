@@ -1,35 +1,51 @@
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { LanguageSelect } from "../components/LanguageSelect.tsx";
+import { ThemeToggle } from "../components/ui";
 import { useI18n } from "../i18n";
+import { randomPhoto } from "../photos";
 
 export default function AuthLayout() {
-  const {t} = useI18n();
+  const { t } = useI18n();
+  const [photo] = useState(randomPhoto);
+  const facts = [t('auth.sideFactCamera'), t('auth.sideFactFace'), t('auth.sideFactResults')];
 
   return (
-    <div className="grid  grid-cols-1 gap-4 p-4 md:grid-cols-[1fr_1.3fr] ">
-      <div className="flex flex-col justify-center items-center rounded-xl mb-[130px]">
-        <div className={'mb-6'}>
-          <div className="flex items-center justify-center mb-8 md:mb-10 gap-2 text-xl font-bold text-orange-600">
-            <img src="/logo-lpg-trade.png" className="w-[300px] md:w-[340px]" alt="logo"/>
-          </div>
-          <Outlet/>
-          <div className="flex text-[#90A1B9] mt-3 text-sm px-6 justify-between">
-            <a href={'#'}>{t('auth.contactSpecialist')}</a>
-            <a href={''}>{t('auth.offer')}</a>
+    <div className="grid min-h-screen lg:grid-cols-[minmax(440px,540px)_1fr]">
+      <div className="flex min-h-screen flex-col bg-surface px-5 py-5 sm:px-10 sm:py-7">
+        <div className="flex items-center justify-between gap-3">
+          <span className="logo-plate px-2 py-1.5">
+            <img src="/logo-lpg-trade.png" className="h-9 w-auto sm:h-11" alt="LPG-Trade" />
+          </span>
+          <div className="flex items-center gap-1.5">
+            <LanguageSelect />
+            <ThemeToggle />
           </div>
         </div>
-        <LanguageSelect authlayout/>
+
+        <main className="flex flex-1 items-center py-10">
+          <div className="mx-auto w-full max-w-[400px]">
+            <Outlet />
+          </div>
+        </main>
       </div>
 
-      <div className="hidden md:flex justify-center h-auto rounded-xl mb-[130px]">
-        <img
-          src="/login_bg_image-lpg-trade.png"
-          alt="promo"
-          className="max-w-[100%] object-contain"
-        />
-      </div>
+      {/* Training-ground photo with what a newcomer should know before signing in */}
+      <aside className="relative isolate hidden border-l-[3px] border-flame bg-navy text-white lg:block">
+        <img src={photo.src} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-navy/30 via-navy/55 to-navy/95" />
+        <div className="absolute inset-x-0 bottom-0 max-w-[640px] p-10 xl:p-14">
+          <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.01em] xl:text-[32px]">{t('auth.sideTitle')}</h2>
+          <ul className="mt-5 space-y-2.5 text-[15px] text-white/85">
+            {facts.map((fact) => (
+              <li key={fact} className="flex items-start gap-3">
+                <span className="mt-[7px] h-2 w-2 shrink-0 bg-flame" aria-hidden="true" />
+                {fact}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
     </div>
   );
 }
-
-
