@@ -68,11 +68,12 @@ export const moderatorUserSessionRetrieve = async (sessionId: string) => {
   });
 };
 
-export function useModeratorUserSessionDetails(sessionId?: string) {
+/** `enabled: false` holds the request back, e.g. until the viewer is known to be a moderator */
+export function useModeratorUserSessionDetails(sessionId?: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['/api/moderator/users/session/', sessionId],
     queryFn: () => moderatorUserSessionRetrieve(sessionId!),
-    enabled: !!sessionId,
+    enabled: !!sessionId && (options.enabled ?? true),
     retry: 1,
     retryDelay: 1000
   });

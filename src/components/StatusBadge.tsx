@@ -24,6 +24,9 @@ const TONE: Record<string, string> = {
   expired: 'tag-bad',
   cancelled: 'tag-bad',
   incorrect: 'tag-bad',
+
+  // A question left without an answer: neither right nor wrong, so the plain tag
+  unanswered: '',
 };
 
 export const StatusBadge: FC<StatusBadgeProps> = ({ status, className = '' }) => {

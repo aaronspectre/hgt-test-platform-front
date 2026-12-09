@@ -13,6 +13,7 @@ import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { ErrorBlock, LoadingBlock, Notice, Page } from '../components/ui';
+import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDateTime } from '../utils/format';
 import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
@@ -82,11 +83,10 @@ const UserSessionDetailsPage: FC = () => {
   const questions = ((allAnswersQuery.data?.questions || []) as AnsweredQuestion[]);
   const userName = userQuery.data?.name;
 
-  // Calculate statistics
-  const totalQuestions = questions.length;
-  const correctAnswers = questions.filter((q) => q.answer && q.answer.is_correct).length;
-  const incorrectAnswers = totalQuestions - correctAnswers;
-  const sessionScore = session?.score || correctAnswers;
+  // Calculate statistics: a question without an answer is counted apart from a wrong answer
+  const counts = countOutcomes(questions);
+  const totalQuestions = counts.total;
+  const sessionScore = session?.score || counts.correct;
 
   // The same rule as on the results list: only a finished test with a score gets a verdict;
   // a cancelled or expired one is shown with its status instead
@@ -94,15 +94,6 @@ const UserSessionDetailsPage: FC = () => {
   const verdict = verdictOf(sessionScore);
   const terminatedFor = session?.terminated_for_violation;
   const terminatedKey = `session.violationType.${(terminatedFor || '').toLowerCase()}`;
-
-  const getAnswerStatus = (question: AnsweredQuestion) => {
-    if (!question.answer) return { status: 'incorrect', text: t('session.incorrect') };
-    const isCorrect = question.answer.is_correct;
-    return {
-      status: isCorrect ? 'correct' : 'incorrect',
-      text: isCorrect ? t('session.correct') : t('session.incorrect')
-    };
-  };
 
   const getLocalizedText = (entity: AnsweredQuestion['question']): string => {
     if (!entity) return '';
@@ -139,7 +130,7 @@ const UserSessionDetailsPage: FC = () => {
             <div className="max-w-[70ch] leading-snug">{text}</div>
             {/* On phones the status moves under the question */}
             <div className="mt-2 sm:hidden">
-              <StatusBadge status={getAnswerStatus(question).status} />
+              <StatusBadge status={answerOutcome(question)} />
             </div>
           </>
         );
@@ -150,10 +141,7 @@ const UserSessionDetailsPage: FC = () => {
       title: t('history.status'),
       className: 'hidden w-px whitespace-nowrap sm:table-cell',
       headerClassName: 'hidden sm:table-cell',
-      render: (_, question) => {
-        const answerStatus = getAnswerStatus(question);
-        return <StatusBadge status={answerStatus.status} />;
-      }
+      render: (_, question) => <StatusBadge status={answerOutcome(question)} />
     },
   ];
 
@@ -227,15 +215,20 @@ const UserSessionDetailsPage: FC = () => {
 
             {totalQuestions > 0 && (
               <>
-                {/* Share of right and wrong answers */}
+                {/* Share of right, wrong and unanswered questions */}
                 <div className="mt-5 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                  <div className="bg-ok" style={{ width: `${(correctAnswers / totalQuestions) * 100}%` }} />
-                  <div className="bg-bad" style={{ width: `${(incorrectAnswers / totalQuestions) * 100}%` }} />
+                  {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
+                    <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(counts[outcome] / totalQuestions) * 100}%` }} />
+                  ))}
                 </div>
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {([
-                    [t('session.correctAnswers'), correctAnswers, 'bg-ok'],
-                    [t('session.incorrectAnswers'), incorrectAnswers, 'bg-bad'],
+                    [t('session.correctAnswers'), counts.correct, OUTCOME_MARKER.correct],
+                    [t('session.incorrectAnswers'), counts.incorrect, OUTCOME_MARKER.incorrect],
+                    // "No answer" only appears when there is such a question
+                    ...(counts.unanswered > 0
+                      ? [[t('session.unansweredQuestions'), counts.unanswered, OUTCOME_MARKER.unanswered]]
+                      : []),
                     [t('session.totalQuestions'), totalQuestions, ''],
                   ] as [string, number, string][]).map(([label, value, marker]) => (
                     <div key={label} className="flex items-center justify-between gap-3">

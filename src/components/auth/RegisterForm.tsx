@@ -93,27 +93,35 @@ export const RegisterForm: FC<Props> = () => {
   // Generate secure password
   const generatePassword = () => {
     const length = 12;
-    const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-    let password = '';
-    
-    // Ensure at least one of each type
-    password += 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]; // lowercase
-    password += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)]; // uppercase
-    password += '0123456789'[Math.floor(Math.random() * 10)]; // number
-    password += '!@#$%^&*'[Math.floor(Math.random() * 8)]; // special
-    
-    // Fill the rest randomly
-    for (let i = password.length; i < length; i++) {
-      password += charset[Math.floor(Math.random() * charset.length)];
+    const lower = 'abcdefghijklmnopqrstuvwxyz';
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const digits = '0123456789';
+    const special = '!@#$%^&*';
+    const charset = lower + upper + digits + special;
+    // From the browser's cryptographic generator, not Math.random (the slight
+    // bias of the modulo does not matter for these small alphabets)
+    const randomIndex = (size: number) => crypto.getRandomValues(new Uint32Array(1))[0] % size;
+    const pick = (chars: string) => chars[randomIndex(chars.length)];
+
+    // At least one of each kind, the rest from all of them
+    const chars = [pick(lower), pick(upper), pick(digits), pick(special)];
+    while (chars.length < length) chars.push(pick(charset));
+
+    // Shuffle (Fisher–Yates), so the four fixed kinds are not always in front
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = randomIndex(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
     }
-    
-    // Shuffle the password
-    password = password.split('').sort(() => Math.random() - 0.5).join('');
-    
+    const password = chars.join('');
+
     // Set both password fields
     setValue('password', password, { shouldDirty: true, shouldValidate: false });
     setValue('confirmPassword', password, { shouldDirty: true, shouldValidate: false });
-    
+
+    // Show what was generated: nobody should register with a password they have not seen
+    setShowPassword(true);
+    setShowConfirmPassword(true);
+
     // Clear any existing errors first
     clearErrors(['password', 'confirmPassword']);
     

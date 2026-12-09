@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { type CertificateData, downloadCertificate, fetchCertificateData } from '../api/certificate';
 import { type LanguageCode, useI18n } from '../i18n';
+import { formatLongDate } from '../utils/format';
 
 type AxiosErrorLike = {
   response?: {
@@ -79,6 +80,8 @@ const DecorativeLabel: FC<{ children: ReactNode; position: 'left' | 'right'; val
   </div>
 );
 
+const CITY: Record<LanguageCode, string> = { uz: 'Toshkent', 'uz-cyrl': 'Тошкент', ru: 'Ташкент' };
+
 const CertificatePage: FC = () => {
   const {id} = useParams<{ id: string; }>();
   const [searchParams] = useSearchParams();
@@ -151,21 +154,11 @@ const CertificatePage: FC = () => {
 
   const completedAt = certificateData?.completed_at ?? null;
 
-  const formattedCompletionDate = useMemo(() => {
-    if (!completedAt) {
-      return lang === 'ru' ? 'Ташкент 2025' : 'Toshkent 2025';
-    }
-    try {
-      const locale = lang === 'ru' ? 'ru-RU' : lang === 'uz-cyrl' ? 'uz-Cyrl-UZ' : 'uz-Latn-UZ';
-      return new Intl.DateTimeFormat(locale, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      }).format(new Date(completedAt));
-    } catch {
-      return completedAt;
-    }
-  }, [completedAt, lang]);
+  // Without a completion time only the city is printed (this used to print the city twice)
+  const formattedCompletionDate = useMemo(
+    () => (completedAt ? formatLongDate(completedAt, lang) : ''),
+    [completedAt, lang]
+  );
 
 
   const isButtonHidden = searchParams.has('hiddenButton');
@@ -282,7 +275,7 @@ const CertificatePage: FC = () => {
           </div>
 
           <div className="absolute bottom-16 left-16 text-[#4d607f] font-bold tracking-[0.4em] uppercase">
-            {lang === 'ru' ? 'Ташкент' : 'Toshkent'} {formattedCompletionDate}
+            {CITY[lang]} {formattedCompletionDate}
           </div>
           <div className="absolute bottom-16 right-16 text-[#4d607f] font-bold tracking-[0.4em] uppercase">
             № {certificateNumber}

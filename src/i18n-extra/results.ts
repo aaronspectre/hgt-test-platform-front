@@ -13,7 +13,7 @@ const strings: Record<string, Entry> = {
   'results.noAnswer': { uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Нет ответа' },
   'results.filterLabel': { uz: "Javoblarni ko'rsatish", 'uz-cyrl': 'Жавобларни кўрсатиш', ru: 'Показать ответы' },
   'results.filterAll': { uz: 'Barchasi', 'uz-cyrl': 'Барчаси', ru: 'Все' },
-  'results.filterWrong': { uz: "Faqat noto'g'ri", 'uz-cyrl': 'Фақат нотўғри', ru: 'Только неправильные' },
+  'results.filterWrong': { uz: "Noto'g'ri va javobsiz", 'uz-cyrl': 'Нотўғри ва жавобсиз', ru: 'Неверные и без ответа' },
   'results.noWrong': { uz: "Noto'g'ri javoblar yo'q.", 'uz-cyrl': 'Нотўғри жавоблар йўқ.', ru: 'Неправильных ответов нет.' },
 
   'results.violationsError': {

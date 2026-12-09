@@ -9,6 +9,7 @@ import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/genera
 import { positionOf } from '../utils/user';
 import { EmptyBlock, ErrorBlock, Notice, Page } from '../components/ui';
 import { useAuthStore } from "../stores/authStore";
+import { countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDate } from '../utils/format';
 import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
@@ -97,11 +98,11 @@ const ProfilePage: FC = () => {
   );
 
   // Calculate statistics for last completed session
-  const lastSessionQuestions = (lastSessionAnswersQuery.data as any)?.questions || [];
-  const lastTotalQuestions = lastSessionQuestions.length;
-  const lastCorrectAnswers = lastSessionQuestions.filter((q: any) => q.answer && q.answer.is_correct).length;
-  const lastIncorrectAnswers = lastTotalQuestions - lastCorrectAnswers;
-  const lastSessionScore = lastCompletedSession?.score || lastCorrectAnswers;
+  const lastSessionQuestions = (lastSessionAnswersQuery.data as { questions?: Parameters<typeof countOutcomes>[0] } | undefined)?.questions ?? [];
+  // A question without an answer is counted apart from a wrong answer
+  const lastCounts = countOutcomes(lastSessionQuestions);
+  const lastTotalQuestions = lastCounts.total;
+  const lastSessionScore = lastCompletedSession?.score || lastCounts.correct;
   const lastVerdict = verdictOf(lastSessionScore);
 
   const name = me?.name || user?.name || '';
@@ -225,18 +226,23 @@ const ProfilePage: FC = () => {
 
                 {lastTotalQuestions > 0 && (
                   <>
-                    {/* Share of right and wrong answers */}
+                    {/* Share of right, wrong and unanswered questions */}
                     <div className="mt-5 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                      <div className="bg-ok" style={{ width: `${(lastCorrectAnswers / lastTotalQuestions) * 100}%` }} />
-                      <div className="bg-bad" style={{ width: `${(lastIncorrectAnswers / lastTotalQuestions) * 100}%` }} />
+                      {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
+                        <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(lastCounts[outcome] / lastTotalQuestions) * 100}%` }} />
+                      ))}
                     </div>
                     <dl className="mt-3 space-y-1.5 text-sm">
-                      {[
-                        [t('session.correctAnswers'), lastCorrectAnswers, 'bg-ok'],
-                        [t('session.incorrectAnswers'), lastIncorrectAnswers, 'bg-bad'],
+                      {([
+                        [t('session.correctAnswers'), lastCounts.correct, OUTCOME_MARKER.correct],
+                        [t('session.incorrectAnswers'), lastCounts.incorrect, OUTCOME_MARKER.incorrect],
+                        // "No answer" only appears when there is such a question
+                        ...(lastCounts.unanswered > 0
+                          ? [[t('session.unansweredQuestions'), lastCounts.unanswered, OUTCOME_MARKER.unanswered]]
+                          : []),
                         [t('session.totalQuestions'), lastTotalQuestions, ''],
-                      ].map(([label, value, marker]) => (
-                        <div key={label as string} className="flex items-center justify-between gap-3">
+                      ] as [string, number, string][]).map(([label, value, marker]) => (
+                        <div key={label} className="flex items-center justify-between gap-3">
                           <dt className="flex items-center gap-2 text-ink-2">
                             <span className={`h-2 w-2 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
                             {label}

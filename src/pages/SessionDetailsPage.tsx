@@ -12,6 +12,7 @@ import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
+import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
 import { formatDateTime } from '../utils/format';
 import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 import UserSessionDetailsPage from './UserSessionDetailsPage';
@@ -54,7 +55,8 @@ interface SessionDetails {
   questions?: SessionQuestion[];
 }
 
-type AnswerRow = SessionQuestion & { order: number; yourAnswer: string };
+// `answerParts`: the open answer, or one entry per chosen option; empty when there is no answer
+type AnswerRow = SessionQuestion & { order: number; answerParts: string[] };
 
 interface ViolationData {
   id: number;
@@ -261,10 +263,12 @@ const SessionDetailsPage: FC = () => {
   const userQuery = useUsersMeRetrieve();
   const [answerFilter, setAnswerFilter] = useState<AnswerFilter>('all');
 
-  const sessionQuery = useModeratorUserSessionDetails(id);
-
-  // Violations and the recording are shown on the page itself, so they load with it: for a moderator only
+  // Everything on this page comes from the moderator API, so nothing is asked of it until the
+  // viewer is known to be a moderator: an employee gets UserSessionDetailsPage instead, and
+  // asking first only produced failed (403) requests before their own page appeared
   const isModerator = !!userQuery.data?.is_moderator;
+
+  const sessionQuery = useModeratorUserSessionDetails(id, { enabled: isModerator });
 
   // Fetch violations data
   const violationsQuery = useModeratorUsersSessionViolationsRetrieve(id || '', {
@@ -287,10 +291,13 @@ const SessionDetailsPage: FC = () => {
   });
 
   useEffect(() => {
+    if (userQuery.error && handleAuthError(userQuery.error)) {
+      return; // Already redirected to login
+    }
     if (sessionQuery.error && handleAuthError(sessionQuery.error)) {
       return; // Already redirected to login
     }
-  }, [sessionQuery.error]);
+  }, [userQuery.error, sessionQuery.error]);
 
   // If user is not a moderator (based on users/me), redirect to user session details page
   if (userQuery.data && !userQuery.data.is_moderator) {
@@ -300,8 +307,8 @@ const SessionDetailsPage: FC = () => {
   // Moderators open a session from the employees list, so that is where "back" leads
   const backLink = { to: '/admin/employees', label: t('nav.employees') };
 
-  // Loading state
-  if (sessionQuery.isLoading) {
+  // Loading state: first who is looking, then the session itself
+  if (userQuery.isLoading || sessionQuery.isLoading) {
     return (
       <Page photo="crew" title={t('session.testResults')} back={backLink}>
         <LoadingBlock />
@@ -310,10 +317,15 @@ const SessionDetailsPage: FC = () => {
   }
 
   // Error state
-  if (sessionQuery.error) {
+  if (userQuery.error || sessionQuery.error) {
     return (
       <Page photo="crew" title={t('session.testResults')} back={backLink}>
-        <ErrorBlock onRetry={() => { sessionQuery.refetch(); }} />
+        <ErrorBlock
+          onRetry={() => {
+            if (userQuery.error) userQuery.refetch();
+            else sessionQuery.refetch();
+          }}
+        />
       </Page>
     );
   }
@@ -322,24 +334,16 @@ const SessionDetailsPage: FC = () => {
   const session = sessionData?.session;
   const questions = sessionData?.questions || [];
 
-  // Calculate statistics
-  const totalQuestions = questions.length;
-  const correctAnswers = questions.filter((q) => q.answer && q.answer.is_correct).length;
-  const incorrectAnswers = totalQuestions - correctAnswers;
+  // Calculate statistics: a question without an answer is counted apart from a wrong answer
+  const counts = countOutcomes(questions);
+  const totalQuestions = counts.total;
+  const correctAnswers = counts.correct;
+  const notCorrect = counts.incorrect + counts.unanswered;
   const sessionScore = session?.score || correctAnswers;
 
   // The same rule as on the results list: only a finished test with a score gets a verdict
   const isCompleted = session?.status === 'completed' && session?.score != null;
   const verdict = isCompleted ? verdictOf(sessionScore) : null;
-
-  const getAnswerStatus = (question: SessionQuestion) => {
-    if (!question.answer) return { status: 'incorrect', text: t('session.incorrect') };
-    const isCorrect = question.answer.is_correct;
-    return {
-      status: isCorrect ? 'correct' : 'incorrect',
-      text: isCorrect ? t('session.correct') : t('session.incorrect')
-    };
-  };
 
   const getLocalizedText = (entity?: LocalizedText | null): string => {
     if (!entity) return '';
@@ -356,43 +360,28 @@ const SessionDetailsPage: FC = () => {
     );
   };
 
-  const getAnswerLetter = (answer: SessionAnswer | null, question: SessionQuestion) => {
-    if (!answer) return '-';
+  /** The whole open answer, or every chosen option in the order the question lists them */
+  const getAnswerParts = (answer: SessionAnswer | null, question: SessionQuestion): string[] => {
+    if (!answer) return [];
 
-    // For open text questions - check text_answer first
     if (answer.text_answer && answer.text_answer.trim() !== '') {
-      return answer.text_answer.substring(0, 20) + (answer.text_answer.length > 20 ? '...' : '');
+      return [answer.text_answer.trim()];
     }
 
-    // For single choice questions - use selected_choices[0]?.text if available
-    if (answer.selected_choices && answer.selected_choices.length > 0) {
-      const selectedChoice = answer.selected_choices[0];
-
-      // If selected choice has text, use localized version
-      const localized = getLocalizedText(selectedChoice);
-      if (localized && localized.trim() !== '') {
-        return localized;
-      }
-
-      // Fallback to letter index
-      const choiceIndex = question.question.choices?.findIndex((c) => c.id === selectedChoice.id);
-      return String.fromCharCode(65 + (choiceIndex as number)); // A, B, C, D
-    }
-
-    // For multiple choice questions
-    // (not reached today: the branch above returns for any non-empty selection, so only the first choice is shown)
-    if (answer.selected_choices && answer.selected_choices.length > 1) {
-      const selectedTexts = answer.selected_choices.map((choice) => {
-        // Use localized text if available, otherwise use letter index
+    const options = question.question.choices ?? [];
+    const position = (choice: Choice) => {
+      const index = options.findIndex((c) => c.id === choice.id);
+      return index === -1 ? options.length : index;
+    };
+    return [...(answer.selected_choices ?? [])]
+      .sort((a, b) => position(a) - position(b))
+      .map((choice) => {
         const localized = getLocalizedText(choice);
-        if (localized && localized.trim() !== '') return localized;
-        const choiceIndex = (question.question.choices as Choice[]).findIndex((c) => c.id === choice.id);
-        return String.fromCharCode(65 + choiceIndex);
+        if (localized.trim() !== '') return localized;
+        // An option without text in any language: its letter instead (A, B, C…)
+        const index = options.findIndex((c) => c.id === choice.id);
+        return index === -1 ? '?' : String.fromCharCode(65 + index);
       });
-      return selectedTexts.join(', ');
-    }
-
-    return '-';
   };
 
   const getViolationTypeLabel = (type: string) => {
@@ -401,9 +390,16 @@ const SessionDetailsPage: FC = () => {
     return t(translationKey);
   };
 
-  const renderAnswer = (row: AnswerRow) => (
-    row.yourAnswer === '-' ? <span className="text-ink-3">{t('results.noAnswer')}</span> : row.yourAnswer
-  );
+  const renderAnswer = (row: AnswerRow) => {
+    const parts = row.answerParts;
+    if (parts.length === 0) return <span className="text-ink-3">{t('results.noAnswer')}</span>;
+    if (parts.length === 1) return <span className="whitespace-pre-line break-words">{parts[0]}</span>;
+    return (
+      <ul className="list-disc space-y-0.5 pl-4">
+        {parts.map((part, index) => <li key={index} className="break-words">{part}</li>)}
+      </ul>
+    );
+  };
 
   // Define table columns
   const columns: Column<AnswerRow>[] = [
@@ -426,29 +422,27 @@ const SessionDetailsPage: FC = () => {
             <div className="max-w-[70ch]">{text}</div>
             {/* On phones the answer and its mark move under the question */}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:hidden">
-              <StatusBadge status={getAnswerStatus(row).status} />
-              <span className="text-[13px] text-ink-2">{renderAnswer(row)}</span>
+              <StatusBadge status={answerOutcome(row)} />
+              <div className="min-w-0 text-[13px] text-ink-2">{renderAnswer(row)}</div>
             </div>
           </>
         );
       }
     },
     {
-      key: 'yourAnswer',
+      key: 'answerParts',
       title: t('results.colAnswer'),
       className: 'hidden md:table-cell',
       headerClassName: 'hidden md:table-cell',
-      render: (_, row) => renderAnswer(row)
+      // Long open answers wrap instead of widening the table
+      render: (_, row) => <div className="max-w-[50ch]">{renderAnswer(row)}</div>
     },
     {
       key: 'answerStatus',
       title: t('results.colResult'),
       className: 'hidden w-px whitespace-nowrap md:table-cell',
       headerClassName: 'hidden md:table-cell',
-      render: (_, row) => {
-        const answerStatus = getAnswerStatus(row);
-        return <StatusBadge status={answerStatus.status} />;
-      }
+      render: (_, row) => <StatusBadge status={answerOutcome(row)} />
     },
   ];
 
@@ -456,15 +450,26 @@ const SessionDetailsPage: FC = () => {
   const tableData: AnswerRow[] = questions.map((question, index) => ({
     ...question,
     order: index + 1,
-    yourAnswer: getAnswerLetter(question.answer, question)
+    answerParts: getAnswerParts(question.answer, question)
   }));
+  // "Not right": the wrong answers and the questions left without one
   const visibleRows = answerFilter === 'wrong'
-    ? tableData.filter((row) => !(row.answer && row.answer.is_correct))
+    ? tableData.filter((row) => answerOutcome(row) !== 'correct')
     : tableData;
 
   const filters: { value: AnswerFilter; label: string; count: number }[] = [
     { value: 'all', label: t('results.filterAll'), count: totalQuestions },
-    { value: 'wrong', label: t('results.filterWrong'), count: incorrectAnswers },
+    { value: 'wrong', label: t('results.filterWrong'), count: notCorrect },
+  ];
+
+  // The legend under the share bar; "no answer" only appears when there is such a question
+  const tally: [label: string, value: number, marker: string][] = [
+    [t('session.correctAnswers'), counts.correct, OUTCOME_MARKER.correct],
+    [t('session.incorrectAnswers'), counts.incorrect, OUTCOME_MARKER.incorrect],
+    ...(counts.unanswered > 0
+      ? [[t('session.unansweredQuestions'), counts.unanswered, OUTCOME_MARKER.unanswered] as [string, number, string]]
+      : []),
+    [t('session.totalQuestions'), totalQuestions, ''],
   ];
 
   // Masthead: who took the test above the title, when and which attempt below it
@@ -519,18 +524,15 @@ const SessionDetailsPage: FC = () => {
 
             {totalQuestions > 0 && (
               <div className="min-w-0 flex-1 p-5">
-                {/* Share of right and wrong answers */}
+                {/* Share of right, wrong and unanswered questions */}
                 <div className="flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                  <div className="bg-ok" style={{ width: `${(correctAnswers / totalQuestions) * 100}%` }} />
-                  <div className="bg-bad" style={{ width: `${(incorrectAnswers / totalQuestions) * 100}%` }} />
+                  {(['correct', 'incorrect', 'unanswered'] as const).map((outcome) => (
+                    <div key={outcome} className={OUTCOME_MARKER[outcome]} style={{ width: `${(counts[outcome] / totalQuestions) * 100}%` }} />
+                  ))}
                 </div>
-                <dl className="mt-4 grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-3">
-                  {[
-                    [t('session.correctAnswers'), correctAnswers, 'bg-ok'],
-                    [t('session.incorrectAnswers'), incorrectAnswers, 'bg-bad'],
-                    [t('session.totalQuestions'), totalQuestions, ''],
-                  ].map(([label, value, marker]) => (
-                    <div key={label as string} className="flex items-center justify-between gap-3 sm:block">
+                <dl className={`mt-4 grid gap-x-8 gap-y-1.5 text-sm ${tally.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                  {tally.map(([label, value, marker]) => (
+                    <div key={label} className="flex items-center justify-between gap-3 sm:block">
                       <dt className="flex items-center gap-2 text-ink-2">
                         <span className={`h-2 w-2 shrink-0 rounded-[1px] ${marker || 'border border-line-strong'}`} aria-hidden="true" />
                         {label}
