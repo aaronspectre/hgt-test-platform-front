@@ -28,27 +28,6 @@ const strings: Record<string, Entry> = {
   },
   'auth.generatePasswordLabel': {uz: 'Parol yaratish', 'uz-cyrl': 'Парол яратиш', ru: 'Сгенерировать пароль'},
   'auth.registerSubmit': {uz: "Ro'yxatdan o'tish", 'uz-cyrl': 'Рўйхатдан ўтиш', ru: 'Зарегистрироваться'},
-
-  // ---- Code confirmation ----
-  'otp.lead': {
-    uz: 'SMS orqali kelgan 6 xonali kodni kiriting.',
-    'uz-cyrl': 'SMS орқали келган 6 хонали кодни киритинг.',
-    ru: 'Введите 6-значный код из SMS.',
-  },
-  'otp.leadPhone': {
-    uz: '{phone} raqamiga SMS orqali yuborilgan 6 xonali kodni kiriting.',
-    'uz-cyrl': '{phone} рақамига SMS орқали юборилган 6 хонали кодни киритинг.',
-    ru: 'Введите 6-значный код из SMS, отправленного на номер {phone}.',
-  },
-  'otp.codeLabel': {uz: 'Tasdiqlash kodi', 'uz-cyrl': 'Тасдиқлаш коди', ru: 'Код подтверждения'},
-  'otp.digit': {uz: '{n}-raqam', 'uz-cyrl': '{n}-рақам', ru: 'Цифра {n}'},
-
-  // ---- Profile completion ----
-  'profileCompletion.lead': {
-    uz: "Davom etish uchun to'liq ismingiz va viloyatingizni kiriting.",
-    'uz-cyrl': 'Давом этиш учун тўлиқ исмингиз ва вилоятингизни киритинг.',
-    ru: 'Укажите полное имя и область, чтобы продолжить.',
-  },
 };
 
 export default strings;

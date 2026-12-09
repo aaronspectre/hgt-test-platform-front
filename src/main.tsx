@@ -8,11 +8,9 @@ import ProfilePage from './pages/ProfilePage.tsx';
 import { I18nProvider } from './i18n.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 import RegisterPage from './pages/RegisterPage.tsx';
-import OtpPage from './pages/OtpPage.tsx';
 import ProtectedRoute from './components/ProtectedRoute.tsx';
 import AuthLayout from './layouts/AuthLayout.tsx';
 import CertificateLayout from './layouts/CertificateLayout.tsx';
-import ProfileCompletionPage from "./pages/ProfileCompletionPage.tsx";
 import { RouteError } from './components/RouteError.tsx';
 
 // Pages that pull in heavy libraries (face recognition, video player, QR code) are loaded
@@ -115,8 +113,6 @@ const router = createBrowserRouter([
     children: [
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
-      { path: 'otp', element: <OtpPage /> },
-      { path: 'profile-completion', element: <ProfileCompletionPage /> },
     ],
   },
 ]);

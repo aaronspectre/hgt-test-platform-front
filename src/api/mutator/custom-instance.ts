@@ -53,9 +53,6 @@ function getInstance(): AxiosInstance {
       const authEndpoints = [
         '/api/auth/password-login/',
         '/api/auth/register/',
-        '/api/auth/send-otp/',
-        '/api/auth/verify-otp/',
-        '/api/auth/login/',
         '/api/auth/token/refresh/',
       ];
 

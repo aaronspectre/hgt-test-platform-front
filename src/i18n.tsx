@@ -304,35 +304,6 @@ const dictionary: Dictionary = {
     ru: 'Начать тест'
   },
 
-  // OTP Form
-  'otp.confirm': {uz: 'Tasdiqlash', 'uz-cyrl': 'Тасдиқлаш', ru: 'Подтвердить'},
-  'otp.codeNotReceived': {uz: 'Kod kelmadi?', 'uz-cyrl': 'Код келмади?', ru: 'Код не пришел?'},
-  'otp.resend': {uz: 'Qayta yuborish', 'uz-cyrl': 'Қайта юбориш', ru: 'Отправить заново'},
-  'otp.back': {uz: 'Orqaga', 'uz-cyrl': 'Орқага', ru: 'Назад'},
-  'otp.enterAllDigits': {
-    uz: 'Barcha 6 raqamni kiriting',
-    'uz-cyrl': 'Барча 6 рақамни киритинг',
-    ru: 'Введите все 6 цифр кода'
-  },
-  'otp.onlyDigits': {
-    uz: 'Kod faqat raqamlardan iborat bo\'lishi kerak',
-    'uz-cyrl': 'Код фақат рақамлардан иборат бўлиши керак',
-    ru: 'Код должен содержать только цифры'
-  },
-  'otp.codeRequired': {uz: 'Kod majburiy', 'uz-cyrl': 'Код мажбурий', ru: 'Код обязателен'},
-  'otp.onlyNumbers': {uz: 'Faqat raqamlar', 'uz-cyrl': 'Фақат рақамлар', ru: 'Только цифры'},
-  'otp.invalidCode': {
-    uz: 'Noto\'g\'ri tasdiqlash kodi',
-    'uz-cyrl': 'Нотўғри тасдиқлаш коди',
-    ru: 'Неверный код подтверждения'
-  },
-  'otp.codeError': {uz: 'Kod bilan xatolik', 'uz-cyrl': 'Код билан хато', ru: 'Ошибка с кодом'},
-  'otp.loginError': {
-    uz: 'Kirishda xatolik yuz berdi',
-    'uz-cyrl': 'Киришда хато юз берди',
-    ru: 'Произошла ошибка при входе'
-  },
-
   // Test Page
   'test.loadingQuestion': {uz: 'Savol yuklanmoqda...', 'uz-cyrl': 'Савол юкланмоқда...', ru: 'Загрузка вопроса...'},
   'test.questionOf': {
@@ -767,93 +738,6 @@ const dictionary: Dictionary = {
     ru: 'Мы не блокируем ваше устройство во время практики. В день теста вам будет запрещено использовать другие программы или приложения.'
   },
 
-  // User Profile Completion
-  'profileCompletion.title': {
-    uz: "Profilni to'ldiring",
-    'uz-cyrl': 'Профилни тўлдиринг',
-    ru: 'Заполните профиль',
-  },
-  'profileCompletion.subtitle': {
-    uz: 'Iltimos, o\'z ma\'lumotlaringizni kiriting',
-    'uz-cyrl': 'Илтимос, ўз маълумотларингизни киритинг',
-    ru: 'Пожалуйста, введите свои данные'
-  },
-  'profileCompletion.name': {uz: 'To\'liq ism', 'uz-cyrl': 'Тўлиқ исм', ru: 'Полное имя'},
-  'profileCompletion.namePlaceholder': {
-    uz: 'Ismingizni kiriting',
-    'uz-cyrl': 'Исмингизни киритинг',
-    ru: 'Введите ваше имя'
-  },
-  'profileCompletion.branch': {uz: 'GTF', 'uz-cyrl': 'ГТФ', ru: 'ГТФ'},
-  'profileCompletion.branchPlaceholder': {
-    uz: 'GTF nomini kiriting',
-    'uz-cyrl': 'ГТФ номини киритинг',
-    ru: 'Введите название ГТФ'
-  },
-  'profileCompletion.selectBranch': {
-    uz: 'GTFni tanlang',
-    'uz-cyrl': 'ГТФни танланг',
-    ru: 'Выберите ГТФ'
-  },
-  'profileCompletion.position': {uz: 'Lavozim', 'uz-cyrl': 'Лавозим', ru: 'Должность'},
-  'profileCompletion.positionPlaceholder': {
-    uz: 'Lavozimingizni kiriting',
-    'uz-cyrl': 'Лавозимингизни киритинг',
-    ru: 'Введите вашу должность'
-  },
-  'profileCompletion.selectPosition': {
-    uz: 'Lavozimni tanlang',
-    'uz-cyrl': 'Лавозимни танланг',
-    ru: 'Выберите должность'
-  },
-  'profileCompletion.save': {uz: 'Saqlash', 'uz-cyrl': 'Сақлаш', ru: 'Сохранить'},
-  'profileCompletion.nameRequired': {
-    uz: 'Ism kiritilishi shart',
-    'uz-cyrl': 'Исм киритилиши шарт',
-    ru: 'Имя обязательно'
-  },
-  'profileCompletion.branchRequired': {
-    uz: 'GTF kiritilishi shart',
-    'uz-cyrl': 'ГТФ киритилиши шарт',
-    ru: 'ГТФ обязателен'
-  },
-  'profileCompletion.positionRequired': {
-    uz: 'Lavozim kiritilishi shart',
-    'uz-cyrl': 'Лавозим киритилиши шарт',
-    ru: 'Должность обязательна'
-  },
-  'profileCompletion.region': {uz: 'Viloyat', 'uz-cyrl': 'Вилоят', ru: 'Область'},
-  'profileCompletion.selectRegion': {
-    uz: 'Viloyatni tanlang',
-    'uz-cyrl': 'Вилоятни танланг',
-    ru: 'Выберите область'
-  },
-  'profileCompletion.regionRequired': {
-    uz: 'Viloyat tanlanishi shart',
-    'uz-cyrl': 'Вилоят танланиши шарт',
-    ru: 'Область обязательна'
-  },
-  'profileCompletion.saveSuccess': {
-    uz: 'Profil muvaffaqiyatli saqlandi',
-    'uz-cyrl': 'Профил муваффақиятли сақланди',
-    ru: 'Профиль успешно сохранен'
-  },
-  'profileCompletion.saveError': {
-    uz: 'Profilni saqlashda xatolik',
-    'uz-cyrl': 'Профилни сақлашда хато',
-    ru: 'Ошибка при сохранении профиля'
-  },
-  'profileCompletion.employeeLevelRequired': {
-    uz: 'Ishchi darajasi tanlanishi shart',
-    'uz-cyrl': 'Ишчи даражаси танланиши шарт',
-    ru: 'Уровень сотрудника обязателен'
-  },
-  'profileCompletion.workDomainRequired': {
-    uz: 'Gaz turi tanlanishi shart',
-    'uz-cyrl': 'Газ тури танланиши шарт',
-    ru: 'Тип газа обязателен'
-  },
-
   // Logout
   'logout': {uz: 'Chiqish', 'uz-cyrl': 'Чиқиш', ru: 'Выйти'},
 
@@ -872,7 +756,6 @@ const dictionary: Dictionary = {
   'auth.fieldRequired': {uz: 'Maydon majburiy', 'uz-cyrl': 'Майдон мажбурий', ru: 'Поле обязательно'},
   'auth.invalidPhone': {uz: 'Noto\'g\'ri raqam', 'uz-cyrl': 'Нотўғри рақам', ru: 'Неверный номер'},
   'auth.phonePlaceholder': {uz: '+998', 'uz-cyrl': '+998', ru: '+998'},
-  'auth.confirmLogin': {uz: 'Kirishni tasdiqlash', 'uz-cyrl': 'Киришни тасдиқлаш', ru: 'Подтверждение входа'},
 
   // New password-based auth
   'auth.loginPlaceholder': {uz: 'Loginni kiriting', 'uz-cyrl': 'Логинни киритинг', ru: 'Введите логин'},
