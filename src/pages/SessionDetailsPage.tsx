@@ -91,7 +91,7 @@ const formatMoment = (iso: string): string => {
   return `${formatDateTime(iso)}:${String(date.getSeconds()).padStart(2, '0')}`;
 };
 
-const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded-control bg-navy-deep';
+const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded-control bg-charcoal-deep';
 
 const SkeletonRows: FC = () => {
   const { t } = useI18n();

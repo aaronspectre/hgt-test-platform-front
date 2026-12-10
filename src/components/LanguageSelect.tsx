@@ -9,22 +9,22 @@ const LANGUAGES: { id: LanguageCode; short: string; name: string }[] = [
 ];
 
 interface Props {
-  /** 'navy' for the sidebar, which stays dark in both themes */
-  tone?: 'default' | 'navy';
+  /** 'dark' for the charcoal sidebar, which stays dark in both themes */
+  tone?: 'default' | 'dark';
   className?: string;
 }
 
 export const LanguageSelect: FC<Props> = ({ tone = 'default', className = '' }) => {
   const { lang, setLang, t } = useI18n();
-  const onNavy = tone === 'navy';
+  const onDark = tone === 'dark';
 
   return (
     <div role="group" aria-label={t('language.label')}
-      className={`inline-flex rounded-control p-0.5 ${onNavy ? 'bg-white/10' : 'bg-sunken'} ${className}`}>
+      className={`inline-flex rounded-control p-0.5 ${onDark ? 'bg-white/10' : 'bg-sunken'} ${className}`}>
       {LANGUAGES.map((language) => {
         const active = language.id === lang;
-        const look = onNavy
-          ? active ? 'bg-white text-navy shadow-sm' : 'text-white/70 hover:text-white'
+        const look = onDark
+          ? active ? 'bg-white text-charcoal shadow-sm' : 'text-white/70 hover:text-white'
           : active ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink';
         return (
           <button

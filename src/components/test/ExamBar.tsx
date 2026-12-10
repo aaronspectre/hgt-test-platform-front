@@ -101,7 +101,7 @@ export const ExamBar: FC<Props> = ({
 
       {/* Share of the allotted time that has passed */}
       <div className="h-1 bg-sunken" aria-hidden="true">
-        <div className={`h-full transition-[width] duration-500 ease-linear motion-reduce:transition-none ${clockTone === 'text-bad' ? 'bg-bad-fill' : 'fill-orange-flame'}`}
+        <div className={`h-full transition-[width] duration-500 ease-linear motion-reduce:transition-none ${clockTone === 'text-bad' ? 'bg-bad-fill' : 'fill-time'}`}
           style={{ width: `${elapsedShare * 100}%` }} />
       </div>
     </div>

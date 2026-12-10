@@ -721,7 +721,7 @@ const TestPage: FC = () => {
                   {cameraStream ? t('exam.cameraOn') : t('exam.cameraWaiting')}
                 </span>
               </div>
-              <div className="aspect-[4/3] bg-navy-deep">
+              <div className="aspect-[4/3] bg-charcoal-deep">
                 <video ref={selfViewRef} autoPlay muted playsInline
                   className="h-full w-full -scale-x-100 object-cover" />
               </div>

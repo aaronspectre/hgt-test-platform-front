@@ -2,7 +2,7 @@ import type { FC } from 'react';
 
 /**
  * The full LPG-Trade logo, flame and lettering. The original has navy lettering, which disappears on the
- * dark theme's navy, so the dark theme shows a copy with light lettering (logo-lpg-trade-dark.png, same
+ * dark theme's dark background, so the dark theme shows a copy with light lettering (logo-lpg-trade-dark.png, same
  * size; the flame is unchanged). The theme attribute switches them in CSS, so the right one is there
  * from the first paint. The certificate keeps the original: it is always printed on light paper.
  */

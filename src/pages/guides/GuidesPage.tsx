@@ -89,7 +89,7 @@ const MediaPreviewModal: FC<{
           src={resource.file!}
           controls
           autoPlay
-          className="block max-h-[75dvh] w-full rounded-control bg-navy-deep"
+          className="block max-h-[75dvh] w-full rounded-control bg-charcoal-deep"
         >
           {t('results.video.tagUnsupported')}
         </video>

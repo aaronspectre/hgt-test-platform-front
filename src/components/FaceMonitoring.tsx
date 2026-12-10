@@ -205,7 +205,7 @@ const ViolationAlert: FC<ViolationAlertProps> = ({
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="alertdialog" aria-modal="true"
       aria-labelledby="violation-alert-title">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-navy-deep/75" />
+      <div className="absolute inset-0 bg-charcoal-deep/75" />
 
       {/* Alert */}
       <div className="relative z-10 w-full max-w-md overflow-hidden rounded-overlay border border-line bg-surface text-ink shadow-pop">

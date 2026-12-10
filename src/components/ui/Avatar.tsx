@@ -6,10 +6,10 @@ const initialsOf = (name?: string | null) => {
   return (words[0][0] + (words[1]?.[0] ?? '')).toUpperCase();
 };
 
-/** Initials on a round tile in the blue of the logo flame. People have no photos in this system, so none is pretended. */
+/** Initials on a round orange tile. People have no photos in this system, so none is pretended. */
 export const Avatar: FC<{ name?: string | null; className?: string }> = ({ name, className = 'h-9 w-9 text-[13px]' }) => (
   <span aria-hidden="true"
-    className={`fill-brand-flame inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`}>
+    className={`inline-flex shrink-0 items-center justify-center rounded-full bg-brand font-semibold text-brand-ink ${className}`}>
     {initialsOf(name)}
   </span>
 );

@@ -27,7 +27,7 @@ type NavItem = {
   isActive: (path: string) => boolean;
 };
 
-/** The flame of the logo with the company name set in white: the logo itself has navy lettering. */
+/** The flame of the logo with the company name set in white: the full logo has navy lettering. */
 const Brand: FC<{ appName: string }> = ({ appName }) => (
   <span className="flex items-center gap-2.5">
     <img src="/favicon-lpg-trade.png" alt="" className="h-9 w-9" />
@@ -38,7 +38,7 @@ const Brand: FC<{ appName: string }> = ({ appName }) => (
   </span>
 );
 
-/** Everything in the navy column: brand, the two link groups, then language, theme and the person. */
+/** Everything in the charcoal column: brand, the two link groups, then language, theme and the person. */
 const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({ onNavigate, onOpenProfile }) => {
   const { t, lang } = useI18n();
   const { pathname } = useLocation();
@@ -66,10 +66,10 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
           onClick={onNavigate}
           aria-current={active ? 'page' : undefined}
           className={`group flex h-10 items-center gap-3 rounded-control px-3 text-[15px] font-medium transition-colors ${active
-            ? 'bg-white text-navy'
+            ? 'bg-white text-charcoal'
             : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
         >
-          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#0050D8]' : 'text-white/55 group-hover:text-white/80'}`} aria-hidden="true" />
+          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#EA580C]' : 'text-white/55 group-hover:text-white/80'}`} aria-hidden="true" />
           {item.label}
         </Link>
       </li>
@@ -77,7 +77,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
   };
 
   return (
-    <div className="flex h-full flex-col bg-navy text-white">
+    <div className="flex h-full flex-col bg-charcoal text-white">
       <div className="px-5 pb-6 pt-6">
         <Link to="/" onClick={onNavigate} className="inline-block rounded-control">
           <Brand appName={t('shell.appName')} />
@@ -96,7 +96,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
 
       <div className="space-y-3 px-3 pb-4 pt-4">
         <div className="flex items-center gap-2 px-1">
-          <LanguageSelect tone="navy" className="flex-1" />
+          <LanguageSelect tone="dark" className="flex-1" />
           <ThemeToggle className="inline-flex h-8 w-8 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white" />
         </div>
 
@@ -120,7 +120,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
 };
 
 /**
- * App navigation. On wide screens a fixed navy column on the left; below that a white bar with the
+ * App navigation. On wide screens a fixed charcoal column on the left; below that a white bar with the
  * logo and a button that slides the same column in. While a test is being taken there is nowhere else
  * to go until it ends, so there is no navigation at all.
  */
@@ -157,7 +157,7 @@ export default function Header() {
 
       <Dialog open={isMenuOpen} onClose={setIsMenuOpen} className="relative z-50 lg:hidden">
         <DialogBackdrop transition
-          className="fixed inset-0 bg-navy-deep/60 transition-opacity duration-200 data-[closed]:opacity-0" />
+          className="fixed inset-0 bg-charcoal-deep/60 transition-opacity duration-200 data-[closed]:opacity-0" />
         <DialogPanel transition
           className="fixed inset-y-0 left-0 w-[min(88vw,320px)] shadow-pop transition-transform duration-200 ease-out data-[closed]:-translate-x-full motion-reduce:transition-none">
           <button type="button" onClick={() => setIsMenuOpen(false)} aria-label={t('shell.closeMenu')}

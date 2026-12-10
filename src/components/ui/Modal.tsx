@@ -25,7 +25,7 @@ export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, footer
 
   return (
     <Dialog open={isOpen} onClose={onClose ?? (() => undefined)} className="relative z-[70]">
-      <DialogBackdrop className="fixed inset-0 bg-navy-deep/60" />
+      <DialogBackdrop className="fixed inset-0 bg-charcoal-deep/60" />
       <div className={`fixed inset-0 flex ${isDrawer ? 'justify-end' : 'items-center justify-center overflow-y-auto p-4'}`}>
         <DialogPanel
           className={`flex w-full flex-col bg-surface text-ink shadow-pop ${WIDTH[size]} ${isDrawer

@@ -5,7 +5,7 @@ import { Logo, ThemeToggle } from "../components/ui";
 import { useI18n } from "../i18n";
 
 /**
- * Sign-in and registration. The form sits on the left; the navy column on the right says in three lines
+ * Sign-in and registration. The form sits on the left; the charcoal column on the right says in three lines
  * what a newcomer should know before the first test, under the flame of the logo.
  */
 export default function AuthLayout() {
@@ -34,7 +34,7 @@ export default function AuthLayout() {
         </main>
       </div>
 
-      <aside className="relative isolate hidden overflow-hidden bg-navy text-white lg:flex lg:flex-col lg:justify-end">
+      <aside className="relative isolate hidden overflow-hidden bg-charcoal text-white lg:flex lg:flex-col lg:justify-end">
         {/* The logo's flame, large and cropped by the edge of the column */}
         <img src="/favicon-lpg-trade.png" alt=""
           className="pointer-events-none absolute -right-28 -top-16 -z-10 h-[560px] w-[560px] opacity-[0.12]" />
@@ -46,7 +46,7 @@ export default function AuthLayout() {
             {facts.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3.5 text-[15px] text-white/85">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-white/10">
-                  <Icon className="h-5 w-5 text-[#00B0F8]" aria-hidden="true" />
+                  <Icon className="h-5 w-5 text-[#FB923C]" aria-hidden="true" />
                 </span>
                 {text}
               </li>

@@ -5,81 +5,81 @@
 @tailwind utilities;
 
 /*
- * Colours come from the LPG-Trade logo: navy lettering (#01194A), the blue flame
- * (#0050D8 to #00B0F8) and the orange flame (#F88A00 to #FFC21A). Blue is for
- * everything that can be clicked; orange appears only where it means something
- * (the pass mark on a score, time running out). Each value is an "R G B" triplet
- * so Tailwind can add opacity (bg-brand/20); tailwind.config.js maps them to class
- * names, and index.html sets data-theme before the first paint.
+ * Neutral warm greys with one accent colour, orange. Orange is for what can be clicked,
+ * the current place and progress; everything else is grey. Status colours stay apart from
+ * it: green (passed), amber-yellow (warning), red (failed, errors). In the light theme
+ * the accent is a deep orange, so white text on it and orange text on white stay readable
+ * (4.5:1 or more); the dark theme uses the bright orange with near-black text on it.
+ * Each value is an "R G B" triplet so Tailwind can add opacity (bg-brand/20);
+ * tailwind.config.js maps them to class names, and index.html sets data-theme before the
+ * first paint. The logo keeps its own colours.
  */
 :root {
   color-scheme: light;
 
-  --c-bg: 243 246 250;
+  --c-bg: 245 244 242;
   --c-surface: 255 255 255;
-  --c-sunken: 236 241 247;
-  --c-line: 222 228 238;
-  --c-line-strong: 186 197 215;
+  --c-sunken: 239 237 234;
+  --c-line: 228 225 221;
+  --c-line-strong: 160 154 147;
 
-  --c-ink: 1 25 74;
-  --c-ink-2: 66 82 120;
-  --c-ink-3: 99 114 154;
+  --c-ink: 28 25 23;
+  --c-ink-2: 87 83 78;
+  --c-ink-3: 111 105 99;
 
-  --c-brand: 0 80 216;
-  --c-brand-strong: 0 64 178;
-  --c-brand-soft: 231 240 255;
+  --c-brand: 194 65 12;
+  --c-brand-strong: 154 52 18;
+  --c-brand-soft: 255 241 231;
   --c-on-brand: 255 255 255;
-  --c-sky: 0 176 248;
 
-  --c-flame: 248 138 0;
-  --c-flame-strong: 214 112 0;
-  --c-flame-soft: 255 241 222;
-  --c-on-flame: 1 25 74;
-  --c-amber: 255 194 26;
+  --c-flame: 249 115 22;
+  --c-flame-strong: 234 88 12;
+  --c-flame-soft: 255 237 213;
+  --c-on-flame: 28 25 23;
+  --c-amber: 251 191 36;
 
-  --c-ok: 13 125 84;
-  --c-ok-soft: 225 244 236;
-  --c-warn: 166 90 0;
-  --c-warn-soft: 255 241 220;
-  --c-bad: 200 51 31;
-  --c-bad-soft: 253 234 230;
-  --c-bad-fill: 200 51 31;
+  --c-ok: 20 120 56;
+  --c-ok-soft: 231 246 236;
+  --c-warn: 161 98 7;
+  --c-warn-soft: 254 245 214;
+  --c-bad: 200 30 30;
+  --c-bad-soft: 253 236 236;
+  --c-bad-fill: 200 30 30;
 
-  --c-shadow: 1 25 74;
+  --c-shadow: 28 25 23;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --c-bg: 6 13 34;
-  --c-surface: 12 23 51;
-  --c-sunken: 9 18 43;
-  --c-line: 30 44 82;
-  --c-line-strong: 54 72 120;
+  --c-bg: 15 14 13;
+  --c-surface: 26 25 23;
+  --c-sunken: 20 19 18;
+  --c-line: 43 41 38;
+  --c-line-strong: 92 87 82;
 
-  --c-ink: 236 242 252;
-  --c-ink-2: 180 193 222;
-  --c-ink-3: 135 151 189;
+  --c-ink: 243 241 238;
+  --c-ink-2: 201 196 190;
+  --c-ink-3: 156 150 143;
 
-  --c-brand: 92 165 255;
-  --c-brand-strong: 140 193 255;
-  --c-brand-soft: 18 42 92;
-  --c-on-brand: 1 25 74;
-  --c-sky: 64 200 255;
+  --c-brand: 249 115 22;
+  --c-brand-strong: 251 146 60;
+  --c-brand-soft: 58 34 20;
+  --c-on-brand: 28 25 23;
 
-  --c-flame: 255 160 48;
-  --c-flame-strong: 255 184 96;
-  --c-flame-soft: 62 40 10;
-  --c-on-flame: 1 25 74;
-  --c-amber: 255 204 74;
+  --c-flame: 251 146 60;
+  --c-flame-strong: 253 186 116;
+  --c-flame-soft: 58 34 20;
+  --c-on-flame: 28 25 23;
+  --c-amber: 252 211 77;
 
-  --c-ok: 82 210 154;
-  --c-ok-soft: 12 52 42;
-  --c-warn: 255 186 92;
-  --c-warn-soft: 60 42 12;
-  --c-bad: 255 132 116;
-  --c-bad-soft: 70 22 24;
-  --c-bad-fill: 210 56 42;
+  --c-ok: 74 222 128;
+  --c-ok-soft: 20 48 31;
+  --c-warn: 250 204 21;
+  --c-warn-soft: 58 48 12;
+  --c-bad: 248 113 113;
+  --c-bad-soft: 63 26 26;
+  --c-bad-fill: 220 38 38;
 
   --c-shadow: 0 0 0;
 }
@@ -118,7 +118,7 @@
   }
 
   ::selection {
-    background: rgb(var(--c-sky) / 0.3);
+    background: rgb(var(--c-brand) / 0.22);
   }
 
   /* Bare form controls (pages that do not use .input yet) follow the theme too */
@@ -151,7 +151,7 @@
 }
 
 @layer components {
-  /* ---- Buttons: blue fill for the main action, outline for the rest ---- */
+  /* ---- Buttons: orange fill for the main action, outline for the rest ---- */
   .btn {
     @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent px-4 text-sm font-semibold transition-colors;
   }
@@ -232,8 +232,9 @@
   .tag-info { @apply bg-brand-soft text-brand; }
 
   /* ---- Inline messages ---- */
+  /* Plain notices are grey: orange would read as something to click or a warning */
   .notice {
-    @apply flex items-start gap-3 rounded-control border border-brand/25 bg-brand-soft px-4 py-3 text-sm text-ink;
+    @apply flex items-start gap-3 rounded-control border border-line bg-sunken px-4 py-3 text-sm text-ink;
   }
   .notice-bad { @apply border-bad/30 bg-bad-soft; }
   .notice-warn { @apply border-warn/30 bg-warn-soft; }
@@ -243,9 +244,9 @@
 
   .skeleton { @apply animate-pulse rounded-control bg-sunken; }
 
-  /* The two flames of the logo as fills: blue for progress and scores, orange for heat */
-  .fill-brand-flame { background-image: linear-gradient(90deg, rgb(var(--c-brand)), rgb(var(--c-sky))); }
-  .fill-orange-flame { background-image: linear-gradient(90deg, rgb(var(--c-flame)), rgb(var(--c-amber))); }
+  /* Bar fills: a score (deep to bright orange) and the time used in a test (orange to amber) */
+  .fill-progress { background-image: linear-gradient(90deg, rgb(var(--c-brand)), rgb(var(--c-flame))); }
+  .fill-time { background-image: linear-gradient(90deg, rgb(var(--c-flame)), rgb(var(--c-amber))); }
 }
 
 @media (prefers-reduced-motion: reduce) {

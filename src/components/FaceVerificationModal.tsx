@@ -467,7 +467,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true"
       aria-labelledby="face-verification-title">
       {/* Backdrop - do not close modal on click */}
-      <div className="absolute inset-0 bg-navy-deep/75" />
+      <div className="absolute inset-0 bg-charcoal-deep/75" />
 
       <div className="relative z-10 w-full max-w-3xl rounded-overlay border border-line bg-surface text-ink shadow-pop">
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
@@ -494,7 +494,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
         ) : (
           <div className="grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_240px]">
             {/* Camera View */}
-            <div className="relative overflow-hidden rounded-control border border-line bg-navy-deep">
+            <div className="relative overflow-hidden rounded-control border border-line bg-charcoal-deep">
               <video
                 ref={videoRef}
                 className="h-auto w-full"

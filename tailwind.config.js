@@ -18,18 +18,17 @@ export default {
         sunken: token('sunken'),
         line: { DEFAULT: token('line'), strong: token('line-strong') },
         ink: { DEFAULT: token('ink'), 2: token('ink-2'), 3: token('ink-3') },
-        // The logo's blue flame: everything that can be clicked, focus, selection
+        // The accent, orange: everything that can be clicked, the current place, progress, focus
         brand: { DEFAULT: token('brand'), strong: token('brand-strong'), soft: token('brand-soft'), ink: token('on-brand') },
-        // The light end of the blue flame: second stop of the brand gradient, info
-        sky: token('sky'),
-        // The logo's orange flame: only where it carries meaning (pass mark, time running out)
+        // Bright orange and amber: the far ends of the bar fills (score, time used)
         flame: { DEFAULT: token('flame'), strong: token('flame-strong'), soft: token('flame-soft'), ink: token('on-flame') },
         amber: token('amber'),
         ok: { DEFAULT: token('ok'), soft: token('ok-soft') },
         warn: { DEFAULT: token('warn'), soft: token('warn-soft') },
         bad: { DEFAULT: token('bad'), soft: token('bad-soft'), fill: token('bad-fill') },
-        // Fixed logo colours, the same in both themes
-        navy: { DEFAULT: '#01194A', deep: '#000F33' },
+        // Fixed, the same in both themes: the sidebar and the sign-in column (charcoal), dimmed
+        // backdrops and video frames (charcoal-deep)
+        charcoal: { DEFAULT: '#1C1917', deep: '#0C0A09' },
       },
       fontFamily: {
         sans: ['"Onest Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
