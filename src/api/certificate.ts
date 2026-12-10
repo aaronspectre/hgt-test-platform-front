@@ -4,8 +4,9 @@ import { customInstance } from './mutator/custom-instance';
 import type { LanguageCode } from '../i18n';
 
 /**
- * A passed test's certificate. The server draws it (picture and PDF) and it is public:
- * its address is the test session's id, which the QR code on it and the link sent to 1C carry.
+ * A passed test's certificate. It is public: its address is the test session's id, which
+ * the QR code on it and the link sent to 1C carry. The server's certificates worker draws
+ * a picture and a PDF per language; until they are there, `ready` is false.
  */
 export interface CertificateData {
   id: string;
@@ -17,15 +18,23 @@ export interface CertificateData {
   completed_at: string;
   /** This page's public address */
   url: string;
+  /** The files are drawn. False: they are being drawn, ask again in a moment */
+  ready: boolean;
+  /** The picture (JPEG, 1754 x 1240) in the asked language; null until ready */
+  image: string | null;
+  /** The PDF (A4) in the asked language; null until ready */
+  pdf: string | null;
 }
 
 const certificatePath = (sessionId: string) => `/api/certificate/${encodeURIComponent(sessionId)}/`;
 
-export const certificateImageUrl = (sessionId: string, lang: LanguageCode) =>
-  `${BASE_URL}${certificatePath(sessionId)}image/?lang=${lang}`;
+/** The server gives the files' addresses from its root (/media/...) */
+export const certificateFileUrl = (path: string) => (path.startsWith('http') ? path : `${BASE_URL}${path}`);
 
-export const certificateDownloadUrl = (sessionId: string, lang: LanguageCode) =>
-  `${BASE_URL}${certificatePath(sessionId)}download/?lang=${lang}`;
+/** While a certificate is being drawn it is asked for again: every 2 s, after 30 times every 10 s */
+const pollDelay = (polls: number) => (polls < 30 ? 2000 : 10000);
+/** Drawing that takes longer than this is unusual: the page says so (and goes on asking) */
+export const SLOW_AFTER_MS = 60 * 1000;
 
 /** The certificate page of a session (only a passed test has one: check has_certificate). */
 export const certificatePagePath = (sessionId: string) => `/certificate/${sessionId}`;
@@ -44,5 +53,7 @@ export function useCertificate(sessionId: string | undefined, lang: LanguageCode
     retry: (count, error) =>
       (error as { response?: { status?: number } })?.response?.status !== 404 && count < 2,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: (query) =>
+      query.state.data && !query.state.data.ready ? pollDelay(query.state.dataUpdateCount) : false,
   });
 }

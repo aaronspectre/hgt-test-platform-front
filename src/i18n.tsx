@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type FC, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import authStrings from './i18n-extra/auth';
 import moderatorStrings from './i18n-extra/moderator';
@@ -1231,10 +1231,11 @@ export const I18nProvider: FC<{ children: ReactNode; }> = ({children}) => {
     document.documentElement.lang = lang === 'ru' ? 'ru' : lang === 'uz-cyrl' ? 'uz-Cyrl' : 'uz';
   }, [lang]);
 
-  const setLang = (l: LanguageCode) => {
+  // The same function on every render: effects that depend on it run only when they should
+  const setLang = useCallback((l: LanguageCode) => {
     setLangState(l);
     localStorage.setItem('lang', l);
-  };
+  }, []);
 
   const value = useMemo<I18nContextValue>(() => ({
     lang,
@@ -1249,7 +1250,7 @@ export const I18nProvider: FC<{ children: ReactNode; }> = ({children}) => {
       }
       return text;
     },
-  }), [lang]);
+  }), [lang, setLang]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };
