@@ -27,6 +27,7 @@
  * * `natural_gas` - Natural Gas
 * `lpg_gas` - LPG Gas
 * `both` - Both
+* `candidate` - Candidate
  */
 export type UserWorkDomain = typeof UserWorkDomain[keyof typeof UserWorkDomain];
 
@@ -36,5 +37,6 @@ export const UserWorkDomain = {
   natural_gas: 'natural_gas',
   lpg_gas: 'lpg_gas',
   both: 'both',
+  candidate: 'candidate',
   '': '',
 } as const;

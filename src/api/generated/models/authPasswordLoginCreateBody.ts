@@ -24,6 +24,6 @@
  */
 
 export type AuthPasswordLoginCreateBody = {
-  phone_number: string;
+  login: string;
   password: string;
 };

@@ -7,6 +7,7 @@ import { FormButton } from "./FormButton.tsx";
 import { useI18n } from "../../i18n";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
 import { Notice } from "../ui";
+import { clearSignOutReason, readSignOutReason } from "../../api/signOutReason";
 
 interface Props {
   className?: string;
@@ -26,6 +27,10 @@ export const LoginForm: FC<Props> = () => {
   const { control, handleSubmit, formState: { errors, isSubmitting }, clearErrors, trigger, setError } = useForm<LoginFormValues>({
     defaultValues: { login: '', password: '' },
   });
+
+  // Shown once: why the person was signed out (a candidate whose access time is over)
+  const [signedOutReason] = useState(readSignOutReason);
+  useEffect(() => clearSignOutReason(), []);
 
   const prevLangRef = useRef(lang);
   const [showPassword, setShowPassword] = useState(false);
@@ -62,10 +67,7 @@ export const LoginForm: FC<Props> = () => {
     clearErrors();
     
     try {
-      await passwordLogin.mutateAsync({
-        phone: login,
-        password
-      });
+      await passwordLogin.mutateAsync({ login, password });
       navigate('/', { replace: true });
     } catch (error: any) {
       // Handle login errors from backend
@@ -91,10 +93,10 @@ export const LoginForm: FC<Props> = () => {
           });
         } else {
           // Handle field-specific errors
-          if (errorData.phone_number && Array.isArray(errorData.phone_number)) {
+          if (errorData.login && Array.isArray(errorData.login)) {
             setError('login', {
               type: 'server',
-              message: errorData.phone_number[0]
+              message: errorData.login[0]
             });
           }
           if (errorData.password && Array.isArray(errorData.password)) {
@@ -116,7 +118,9 @@ export const LoginForm: FC<Props> = () => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
+      {errors.root
+        ? <Notice tone="bad">{errors.root.message}</Notice>
+        : signedOutReason === 'candidate_expired' && <Notice tone="warn">{t('auth.candidateAccessEnded')}</Notice>}
 
       <div>
         <label htmlFor="login-name" className="field-label">{t('auth.login')}</label>

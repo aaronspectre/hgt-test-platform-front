@@ -30,11 +30,10 @@ import type { UserEmployeeLevel } from './userEmployeeLevel';
  */
 export interface User {
   readonly id: number;
-  /**
-   * @maxLength 32
-   * @nullable
-   */
-  phone_number?: string | null;
+  /** @maxLength 32 */
+  login: string;
+  /** @maxLength 32 */
+  phone?: string;
   /** @maxLength 255 */
   name?: string;
   /** @nullable */
@@ -45,11 +44,12 @@ export interface User {
 * `lpg_gas` - LPG Gas
 * `both` - Both */
   work_domain?: UserWorkDomain;
+  /** End of a candidate's access (ISO); null for others */
+  readonly candidate_expires_at?: string | null;
   /** * `junior` - Junior
 * `engineer` - Engineer */
   employee_level?: UserEmployeeLevel;
   is_moderator?: boolean;
-  readonly is_phone_verified: boolean;
   readonly branch_name: string;
   readonly position_name: string;
   readonly gtf_name: string;

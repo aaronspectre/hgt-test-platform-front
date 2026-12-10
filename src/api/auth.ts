@@ -105,9 +105,9 @@ export function usePasswordLogin() {
   const qc = useQueryClient()
   const setUser = useAuthStore((s) => s.setUser)
   return useMutation({
-    mutationFn: (args: { phone: string; password: string }) => m.mutateAsync({
+    mutationFn: (args: { login: string; password: string }) => m.mutateAsync({
       data: {
-        phone_number: args.phone,
+        login: args.login,
         password: args.password
       }
     }),
@@ -190,14 +190,16 @@ export function useRegister() {
   const setUser = useAuthStore((s) => s.setUser)
   return useMutation({
     mutationFn: (args: {
-      phone: string;
+      login: string;
       password: string;
       name: string;
+      phone?: string;
     }) => m.mutateAsync({
       data: {
-        phone_number: args.phone,
+        login: args.login,
         password: args.password,
-        name: args.name
+        name: args.name,
+        ...(args.phone ? { phone: args.phone } : {})
       }
     }),
     onSuccess: async (data) => {

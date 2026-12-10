@@ -75,6 +75,10 @@ const AdminEmployeesPage: FC = () => {
   const [exportFailed, setExportFailed] = useState(false);
   const [search, setSearch] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  // "End access now" for a candidate: asked inline in the drawer, for this user id
+  const [confirmEndFor, setConfirmEndFor] = useState<number | null>(null);
+  const [endingAccess, setEndingAccess] = useState(false);
+  const [endAccessFailed, setEndAccessFailed] = useState(false);
   const [certificateModal, setCertificateModal] = useState<{
     isOpen: boolean;
     userId: number | null;
@@ -118,6 +122,24 @@ const AdminEmployeesPage: FC = () => {
   const selectedUserBranch = selectedUser?.employee_data?.branch || selectedUser?.branch;
   const selectedUserPosition = selectedUser?.employee_data?.position || selectedUser?.position;
   const selectedUserHistory = selectedUser?.survey_history || [];
+  const isCandidate = selectedUser?.work_domain === 'candidate';
+  const candidateEnd = isCandidate ? selectedUser?.candidate_expires_at : null;
+  const candidateEnded = !!candidateEnd && new Date(candidateEnd).getTime() <= Date.now();
+
+  const endCandidateAccess = async () => {
+    if (!selectedUserId) return;
+    setEndingAccess(true);
+    setEndAccessFailed(false);
+    try {
+      await customInstance({ method: 'POST', url: `/api/moderator/users/${selectedUserId}/end-candidate-access/` });
+      await userDetailsQuery.refetch();
+      setConfirmEndFor(null);
+    } catch {
+      setEndAccessFailed(true);
+    } finally {
+      setEndingAccess(false);
+    }
+  };
 
   // Helper function to get localized position from employee_data
   const getLocalizedPosition = (user: Employee) => {
@@ -387,11 +409,18 @@ const AdminEmployeesPage: FC = () => {
   ];
 
   const details: [string, ReactNode][] = selectedUser ? [
-    [t('auth.login'), <span className="tabular-nums">{selectedUser.phone_number || '—'}</span>],
+    [t('auth.login'), <span className="tabular-nums">{selectedUser.login || '—'}</span>],
+    ...(selectedUser.phone ? [[t('auth.phone'), <span className="tabular-nums">{selectedUser.phone}</span>] as [string, ReactNode]] : []),
     ...(selectedUserBranch ? [[t('table.branch'), selectedUserBranch] as [string, ReactNode]] : []),
     ...(selectedUserPosition ? [[t('table.position'), selectedUserPosition] as [string, ReactNode]] : []),
     [t('table.dateJoined'), <span className="tabular-nums">{formatDate(selectedUser.date_joined)}</span>],
     [t('table.lastLogin'), <span className="tabular-nums">{formatDateTime(selectedUser.last_login)}</span>],
+    ...(candidateEnd ? [[t('mod.candidate.accessUntil'), (
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="tabular-nums">{formatDateTime(candidateEnd)}</span>
+        {candidateEnded && <span className="tag tag-bad">{t('mod.candidate.accessEnded')}</span>}
+      </span>
+    )] as [string, ReactNode]] : []),
     // Shown only when the server sends it: the details response has no status field today
     ...(selectedUser.status ? [[t('table.status'), <StatusBadge status={selectedUser.status} />] as [string, ReactNode]] : []),
   ] : [];
@@ -560,6 +589,31 @@ const AdminEmployeesPage: FC = () => {
                 </div>
               ))}
             </dl>
+
+            {/* A candidate's access can be ended before its time */}
+            {isCandidate && !candidateEnded && (
+              confirmEndFor === selectedUserId ? (
+                <div className="rounded-control border border-line bg-sunken p-4 text-sm" role="group" aria-labelledby="end-access-title">
+                  <p id="end-access-title" className="font-semibold">{t('mod.candidate.endAccessTitle')}</p>
+                  <p className="mt-1 text-ink-2">{t('mod.candidate.endAccessMessage', { name: selectedUser.name || '' })}</p>
+                  {endAccessFailed && <p className="field-error" role="alert">{t('mod.candidate.endAccessFailed')}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-danger-solid" disabled={endingAccess} onClick={endCandidateAccess}>
+                      {endingAccess && <Spinner className="h-4 w-4" />}
+                      {t('mod.candidate.endAccess')}
+                    </button>
+                    <button type="button" className="btn btn-outline" disabled={endingAccess}
+                      onClick={() => { setConfirmEndFor(null); setEndAccessFailed(false); }}>
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" className="btn btn-danger" onClick={() => setConfirmEndFor(selectedUserId)}>
+                  {t('mod.candidate.endAccess')}
+                </button>
+              )
+            )}
 
             {statistics.length > 0 && (
               <section aria-labelledby="employee-statistics-title">

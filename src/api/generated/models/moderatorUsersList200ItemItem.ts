@@ -25,7 +25,8 @@
 
 export type ModeratorUsersList200ItemItem = {
   id?: number;
-  phone_number?: string;
+  login?: string;
+  phone?: string;
   name?: string;
   branch?: string;
   position?: string;
@@ -35,6 +36,5 @@ export type ModeratorUsersList200ItemItem = {
   /** @nullable */
   best_score?: number | null;
   status?: string;
-  is_phone_verified?: boolean;
   date_joined?: string;
 };

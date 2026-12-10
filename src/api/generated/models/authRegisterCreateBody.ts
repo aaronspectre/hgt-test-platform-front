@@ -24,9 +24,10 @@
  */
 
 export type AuthRegisterCreateBody = {
-  phone_number: string;
+  login: string;
   password: string;
   name?: string;
+  phone?: string;
   position_id?: number;
   gtf_id?: number;
 };

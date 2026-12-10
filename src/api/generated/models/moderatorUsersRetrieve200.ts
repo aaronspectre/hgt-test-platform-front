@@ -27,14 +27,17 @@ import type { ModeratorUsersRetrieve200TotalStatistics } from './moderatorUsersR
 
 export type ModeratorUsersRetrieve200 = {
   id?: number;
-  phone_number?: string;
+  login?: string;
+  phone?: string;
   name?: string;
   branch?: string;
   position?: string;
-  is_phone_verified?: boolean;
   date_joined?: string;
   /** @nullable */
   last_login?: string | null;
+  work_domain?: string;
+  /** End of a candidate's access (ISO); null for others */
+  candidate_expires_at?: string | null;
   survey_history?: ModeratorUsersRetrieve200SurveyHistoryItem[];
   total_statistics?: ModeratorUsersRetrieve200TotalStatistics;
 };

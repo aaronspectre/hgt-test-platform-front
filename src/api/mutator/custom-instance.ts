@@ -5,6 +5,7 @@ import axios, {
   type AxiosRequestHeaders,
 } from 'axios';
 import { BASE_URL } from '../config';
+import { rememberSignOutReason } from '../signOutReason';
 
 let instance: AxiosInstance | null = null;
 let isRefreshing = false;
@@ -140,6 +141,11 @@ function getInstance(): AxiosInstance {
           localStorage.removeItem('refreshToken');
           processQueue(refreshErr, null);
           isRefreshing = false;
+
+          // A candidate whose access time is over: the sign-in page says so
+          if ((refreshErr as { response?: { data?: { code?: string } } })?.response?.data?.code === 'candidate_expired') {
+            rememberSignOutReason('candidate_expired');
+          }
 
           // If refresh fails, redirect to login
           if (typeof window !== 'undefined') {

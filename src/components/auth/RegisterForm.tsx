@@ -8,6 +8,7 @@ import { FormButton } from "./FormButton.tsx";
 import { useI18n } from "../../i18n";
 import { customInstance } from "../../api/mutator/custom-instance";
 import { Notice, Spinner } from "../ui";
+import { isPhoneNumber } from "../../utils/user";
 
 interface Props {
   className?: string;
@@ -16,6 +17,7 @@ interface Props {
 type RegisterFormValues = {
   pinfl: string;
   login: string;
+  phone: string;
   password: string;
   confirmPassword: string;
   name: string;
@@ -24,6 +26,7 @@ type RegisterFormValues = {
 const defaultFormValues: RegisterFormValues = {
   pinfl: '',
   login: '',
+  phone: '',
   password: '',
   confirmPassword: '',
   name: '',
@@ -35,7 +38,8 @@ type RegisterErrorData = {
   non_field_errors?: string[];
   error?: string;
   detail?: string;
-  phone_number?: string[];
+  login?: string[];
+  phone?: string[];
   password?: string[];
   name?: string[];
 };
@@ -213,20 +217,13 @@ export const RegisterForm: FC<Props> = () => {
         return;
       }
 
+      // The login is the PINFL: 1C knows people only by it, and the backend asks 1C with the login
       const resolvedPinfl = ((employeeData.pinfl ?? pinfl) || '').toString().trim();
-      if (resolvedPinfl) {
-        setValue('pinfl', resolvedPinfl, { shouldDirty: true });
-        // Set login to PINFL
-        setValue('login', resolvedPinfl, { shouldDirty: true });
-      } else {
-        // Fallback to phone or TIN if PINFL is not available
-      const loginValue = (employeeData.phone && employeeData.phone.trim()) ||
-        (employeeData.tin && employeeData.tin.toString().trim()) ||
-        '';
-      if (loginValue) {
-        setValue('login', loginValue, { shouldDirty: true });
-        }
-      }
+      setValue('pinfl', resolvedPinfl, { shouldDirty: true });
+      setValue('login', resolvedPinfl, { shouldDirty: true });
+
+      // The HR record's phone number, if any, as a starting point the person can change
+      setValue('phone', (employeeData.phone || '').trim(), { shouldDirty: true });
 
       const fullName = (employeeData.full_name || '').trim();
       if (fullName) {
@@ -255,9 +252,10 @@ export const RegisterForm: FC<Props> = () => {
     
     try {
       await register.mutateAsync({
-        phone: values.login,
+        login: values.login,
         password: values.password,
-        name: values.name
+        name: values.name,
+        phone: values.phone.trim()
       });
       
       // Wait a bit to ensure tokens and user data are stored
@@ -289,10 +287,16 @@ export const RegisterForm: FC<Props> = () => {
           });
         } else {
           // Handle field-specific errors
-          if (errorData.phone_number && Array.isArray(errorData.phone_number)) {
+          if (errorData.login && Array.isArray(errorData.login)) {
             setError('login', {
               type: 'server',
-              message: errorData.phone_number[0]
+              message: errorData.login[0]
+            });
+          }
+          if (errorData.phone && Array.isArray(errorData.phone)) {
+            setError('phone', {
+              type: 'server',
+              message: errorData.phone[0]
             });
           }
           if (errorData.password && Array.isArray(errorData.password)) {
@@ -398,6 +402,33 @@ export const RegisterForm: FC<Props> = () => {
           />
         </div>
         {errors.name && <p className="field-error">{t('auth.fullName')}: {errors.name.message}</p>}
+      </div>
+
+      {/* A contact number: optional, filled from the HR record when it has one */}
+      <div>
+        <label htmlFor="register-phone" className="field-label">{t('auth.phone')}</label>
+        <Controller
+          name="phone"
+          control={control}
+          rules={{
+            validate: (value: string) => !value.trim() || isPhoneNumber(value) || t('auth.phoneInvalid'),
+          }}
+          render={({ field }) => (
+            <input
+              {...field}
+              id="register-phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder={t('auth.phonePlaceholder')}
+              aria-invalid={!!errors.phone}
+              aria-describedby="register-phone-note"
+              className={authInputStyle + ' tabular-nums'}
+            />
+          )}
+        />
+        {errors.phone
+          ? <p id="register-phone-note" className="field-error">{errors.phone.message}</p>
+          : <p id="register-phone-note" className="field-hint">{t('auth.phoneHint')}</p>}
       </div>
 
       {/* Step two: the sign-in name (filled by the lookup) and a password */}

@@ -7,9 +7,14 @@ import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
 import { Notice, Page, Spinner } from '../components/ui';
+import { formatDateTime } from '../utils/format';
+
+type AccessUnit = 'hours' | 'days';
 
 type CreateCandidateFormValues = {
-  phone_number: string;
+  pinfl: string;
+  accessAmount: string;
+  accessUnit: AccessUnit;
   name: string;
   password: string;
   confirmPassword: string;
@@ -18,9 +23,20 @@ type CreateCandidateFormValues = {
 type ServerErrors = {
   error?: string;
   detail?: string;
-  phone_number?: string[];
+  pinfl?: string[];
+  access_hours?: string[];
   name?: string[];
   password?: string[];
+};
+
+// The backend's limits for a candidate's access: an hour to a month (30 days)
+const ACCESS_HOURS_MAX = 24 * 30;
+
+/** The access time in whole hours, or null when it is not a whole number in the allowed range. */
+const accessHours = (amount: string, unit: AccessUnit): number | null => {
+  if (!/^\d+$/.test(amount.trim())) return null;
+  const hours = Number(amount) * (unit === 'days' ? 24 : 1);
+  return hours >= 1 && hours <= ACCESS_HOURS_MAX ? hours : null;
 };
 
 const CreateCandidatePage: FC = () => {
@@ -38,10 +54,13 @@ const CreateCandidatePage: FC = () => {
     setValue,
     getValues,
     clearErrors,
-    trigger
+    trigger,
+    watch
   } = useForm<CreateCandidateFormValues>({
     defaultValues: {
-      phone_number: '',
+      pinfl: '',
+      accessAmount: '1',
+      accessUnit: 'days',
       name: '',
       password: '',
       confirmPassword: '',
@@ -95,30 +114,37 @@ const CreateCandidatePage: FC = () => {
     }
   };
 
+  // When the access would end if the candidate were created now
+  const hours = accessHours(watch('accessAmount'), watch('accessUnit'));
+  const accessEnd = hours ? formatDateTime(new Date(Date.now() + hours * 3600_000).toISOString()) : null;
+
   const onSubmit = async (values: CreateCandidateFormValues) => {
     try {
       setIsSubmitting(true);
 
-      await customInstance({
+      // A PINFL that already belongs to a candidate reopens that account (reactivated: true)
+      const result = await customInstance<{ reactivated?: boolean }>({
         method: 'POST',
         url: '/api/moderator/users/create-candidate/',
         data: {
-          phone_number: values.phone_number,
+          pinfl: values.pinfl.trim(),
+          access_hours: accessHours(values.accessAmount, values.accessUnit),
           name: values.name,
           password: values.password,
         },
       });
 
       // Show success message and navigate back
-      alert(t('admin.candidateCreatedSuccess'));
+      alert(t(result?.reactivated ? 'mod.candidate.reactivated' : 'admin.candidateCreatedSuccess'));
       navigate('/admin/employees');
     } catch (error) {
       const errorData = (error as { response?: { data?: ServerErrors } })?.response?.data;
       if (errorData) {
         if (errorData.error) {
           setError('root', {type: 'server', message: errorData.error});
-        } else if (errorData.phone_number) {
-          setError('phone_number', {type: 'server', message: errorData.phone_number[0]});
+        } else if (errorData.pinfl || errorData.access_hours) {
+          if (errorData.pinfl) setError('pinfl', {type: 'server', message: errorData.pinfl[0]});
+          if (errorData.access_hours) setError('accessAmount', {type: 'server', message: errorData.access_hours[0]});
         } else if (errorData.name) {
           setError('name', {type: 'server', message: errorData.name[0]});
         } else if (errorData.password) {
@@ -145,27 +171,28 @@ const CreateCandidatePage: FC = () => {
           {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
 
           <div>
-            <label htmlFor="candidate-phone" className="field-label">{t('auth.phone')}</label>
+            <label htmlFor="candidate-pinfl" className="field-label">{t('auth.pinfl')}</label>
             <Controller
-              name="phone_number"
+              name="pinfl"
               control={control}
-              rules={{required: t('auth.phoneRequired')}}
+              rules={{validate: (value: string) => /^\d{14}$/.test(value.trim()) || t('mod.candidate.pinflInvalid')}}
               render={({field}) => (
                 <input
                   {...field}
-                  id="candidate-phone"
+                  id="candidate-pinfl"
                   type="text"
-                  placeholder={t('auth.phonePlaceholder')}
-                  className="input"
-                  autoComplete="username"
-                  aria-invalid={!!errors.phone_number}
-                  aria-describedby="candidate-phone-note"
+                  inputMode="numeric"
+                  maxLength={14}
+                  className="input tabular-nums"
+                  autoComplete="off"
+                  aria-invalid={!!errors.pinfl}
+                  aria-describedby="candidate-pinfl-note"
                 />
               )}
             />
-            {errors.phone_number
-              ? <p id="candidate-phone-note" className="field-error">{errors.phone_number.message}</p>
-              : <p id="candidate-phone-note" className="field-hint">{t('mod.candidate.loginHint')}</p>}
+            {errors.pinfl
+              ? <p id="candidate-pinfl-note" className="field-error">{errors.pinfl.message}</p>
+              : <p id="candidate-pinfl-note" className="field-hint">{t('mod.candidate.pinflHint')}</p>}
           </div>
 
           <div>
@@ -187,6 +214,49 @@ const CreateCandidatePage: FC = () => {
               )}
             />
             {errors.name && <p id="candidate-name-note" className="field-error">{errors.name.message}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="candidate-access" className="field-label">{t('mod.candidate.access')}</label>
+            <div className="flex gap-2">
+              <Controller
+                name="accessAmount"
+                control={control}
+                rules={{validate: (value: string) => accessHours(value, getValues('accessUnit')) !== null || t('mod.candidate.accessInvalid')}}
+                render={({field}) => (
+                  <input
+                    {...field}
+                    id="candidate-access"
+                    type="text"
+                    inputMode="numeric"
+                    className="input w-28 tabular-nums"
+                    autoComplete="off"
+                    aria-invalid={!!errors.accessAmount}
+                    aria-describedby="candidate-access-note"
+                  />
+                )}
+              />
+              <Controller
+                name="accessUnit"
+                control={control}
+                render={({field}) => (
+                  <select
+                    {...field}
+                    onChange={(e) => { field.onChange(e); if (errors.accessAmount) trigger('accessAmount'); }}
+                    aria-label={t('mod.candidate.access')}
+                    className="input w-auto"
+                  >
+                    <option value="hours">{t('mod.candidate.unitHours')}</option>
+                    <option value="days">{t('mod.candidate.unitDays')}</option>
+                  </select>
+                )}
+              />
+            </div>
+            {errors.accessAmount
+              ? <p id="candidate-access-note" className="field-error">{errors.accessAmount.message}</p>
+              : <p id="candidate-access-note" className="field-hint">
+                  {accessEnd ? t('mod.candidate.accessHint', {date: accessEnd}) : t('mod.candidate.accessInvalid')}
+                </p>}
           </div>
 
           <div>

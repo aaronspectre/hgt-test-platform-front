@@ -348,9 +348,9 @@ const dictionary: Dictionary = {
     ru: 'Ошибка при создании кандидата'
   },
   'admin.candidateExpirationWarning': {
-    uz: 'Eslatma: Yaratilgan kandidat 1 soatdan keyin avtomatik ravishda deaktivatsiya qilinadi va tizimga kirish imkoniyati yo\'qoladi.',
-    'uz-cyrl': 'Эслатма: Яратилган кандидат 1 соатдан кейин автомат равишда деактиватсия қилинади ва тизимга кириш имконияти йўқолади.',
-    ru: 'Примечание: Созданный кандидат будет автоматически деактивирован через 1 час и потеряет возможность входа в систему.'
+    uz: "Muddat tugagach kandidat tizimdan chiqariladi. Shu paytda davom etayotgan testini tugatishi mumkin. Muddatni \"Xodimlar\" sahifasida oldinroq ham yopish mumkin.",
+    'uz-cyrl': 'Муддат тугагач кандидат тизимдан чиқарилади. Шу пайтда давом этаётган тестини тугатиши мумкин. Муддатни "Ходимлар" саҳифасида олдинроқ ҳам ёпиш мумкин.',
+    ru: 'Когда срок закончится, кандидата выведет из системы. Тест, который в это время идёт, он может закончить. Закрыть доступ раньше можно на странице «Сотрудники».'
   },
   'admin.searchPlaceholder': {
     uz: 'Login, PINFL yoki ism bo\'yicha qidirish...',
@@ -712,11 +712,6 @@ const dictionary: Dictionary = {
   'auth.login': {uz: 'Login', 'uz-cyrl': 'Логин', ru: 'Логин'},
   'auth.phone': {uz: 'Telefon raqami', 'uz-cyrl': 'Телефон рақами', ru: 'Номер телефона'},
   'auth.phoneNumber': {uz: 'Telefon raqami', 'uz-cyrl': 'Телефон рақами', ru: 'Номер телефона'},
-  'auth.phoneRequired': {
-    uz: 'Telefon raqami kiritilishi shart',
-    'uz-cyrl': 'Телефон рақами киритилиши шарт',
-    ru: 'Номер телефона обязателен'
-  },
   'auth.name': {uz: 'Ism', 'uz-cyrl': 'Исм', ru: 'Имя'},
   'auth.nameRequired': {uz: 'Ism kiritilishi shart', 'uz-cyrl': 'Исм киритилиши шарт', ru: 'Имя обязательно'},
   'auth.getCode': {uz: 'Kod olish', 'uz-cyrl': 'Код олиш', ru: 'Получить код'},

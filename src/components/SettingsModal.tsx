@@ -21,7 +21,8 @@ export const SettingsModal: FC<Props> = ({ isOpen, onClose }) => {
     { org_name?: string | null; branch?: string | null; department?: string | null } | undefined;
 
   const rows: [string, string | null | undefined][] = [
-    [t('auth.login'), user?.phone_number],
+    [t('auth.login'), user?.login],
+    [t('auth.phone'), user?.phone],
     [t('settings.position'), positionOf(user, lang)],
     [t('settings.organization'), employee?.org_name],
     [t('settings.branch'), employee?.branch],

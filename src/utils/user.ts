@@ -16,3 +16,6 @@ export const positionOf = (user: User | undefined, lang: string): string => {
 
   return (user as any).position ? String((user as any).position) : '';
 };
+
+/** What the backend accepts as a phone number (User.phone): digits, spaces, brackets and dashes. */
+export const isPhoneNumber = (value: string): boolean => /^\+?[0-9(][0-9 ()-]{5,30}$/.test(value.trim());

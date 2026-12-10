@@ -41,10 +41,51 @@ const strings: Record<string, Entry> = {
     'uz-cyrl': 'Ходимлар рўйхатида ҳали йўқ шахс учун вақтинчалик ҳисоб.',
     ru: 'Временная учётная запись для человека, которого ещё нет в списке сотрудников.',
   },
-  'mod.candidate.loginHint': {
-    uz: 'Kandidat tizimga shu raqam orqali kiradi.',
-    'uz-cyrl': 'Кандидат тизимга шу рақам орқали киради.',
-    ru: 'С этим номером кандидат входит в систему.',
+  'mod.candidate.pinflHint': {
+    uz: "14 ta raqam. Kandidat tizimga shu PINFL bilan kiradi. Bu PINFL bilan kandidat avval bo'lgan bo'lsa, uning hisobi qayta ochiladi.",
+    'uz-cyrl': '14 та рақам. Кандидат тизимга шу ПИНФЛ билан киради. Бу ПИНФЛ билан кандидат аввал бўлган бўлса, унинг ҳисоби қайта очилади.',
+    ru: '14 цифр. С этим ПИНФЛ кандидат входит в систему. Если кандидат с этим ПИНФЛ уже был, его учётная запись откроется снова.',
+  },
+  'mod.candidate.reactivated': {
+    uz: 'Kandidatning hisobi qayta ochildi: yangi parol va kirish muddati saqlandi',
+    'uz-cyrl': 'Кандидатнинг ҳисоби қайта очилди: янги парол ва кириш муддати сақланди',
+    ru: 'Учётная запись кандидата открыта снова: новый пароль и срок доступа сохранены',
+  },
+  'mod.candidate.pinflInvalid': {
+    uz: 'PINFL 14 ta raqamdan iborat',
+    'uz-cyrl': 'ПИНФЛ 14 та рақамдан иборат',
+    ru: 'ПИНФЛ состоит из 14 цифр',
+  },
+  'mod.candidate.access': { uz: 'Kirish muddati', 'uz-cyrl': 'Кириш муддати', ru: 'Срок доступа' },
+  'mod.candidate.unitHours': { uz: 'soat', 'uz-cyrl': 'соат', ru: 'часов' },
+  'mod.candidate.unitDays': { uz: 'kun', 'uz-cyrl': 'кун', ru: 'дней' },
+  'mod.candidate.accessHint': {
+    uz: '1 soatdan 30 kungacha. Kirish {date} da yopiladi.',
+    'uz-cyrl': '1 соатдан 30 кунгача. Кириш {date} да ёпилади.',
+    ru: 'От 1 часа до 30 дней. Доступ закроется {date}.',
+  },
+  'mod.candidate.accessInvalid': {
+    uz: "1 soatdan 30 kungacha bo'lishi kerak",
+    'uz-cyrl': '1 соатдан 30 кунгача бўлиши керак',
+    ru: 'Должно быть от 1 часа до 30 дней',
+  },
+  'mod.candidate.accessUntil': { uz: 'Kirish muddati', 'uz-cyrl': 'Кириш муддати', ru: 'Доступ до' },
+  'mod.candidate.accessEnded': { uz: 'yopilgan', 'uz-cyrl': 'ёпилган', ru: 'закрыт' },
+  'mod.candidate.endAccess': { uz: 'Kirishni hozir yopish', 'uz-cyrl': 'Киришни ҳозир ёпиш', ru: 'Закрыть доступ сейчас' },
+  'mod.candidate.endAccessTitle': {
+    uz: 'Kandidatning kirishini yopasizmi?',
+    'uz-cyrl': 'Кандидатнинг киришини ёпасизми?',
+    ru: 'Закрыть доступ кандидату?',
+  },
+  'mod.candidate.endAccessMessage': {
+    uz: "{name} endi tizimga kira olmaydi. Hozir davom etayotgan testini tugatishi mumkin, so'ng tizimdan chiqariladi.",
+    'uz-cyrl': '{name} энди тизимга кира олмайди. Ҳозир давом этаётган тестини тугатиши мумкин, сўнг тизимдан чиқарилади.',
+    ru: '{name} больше не сможет войти. Тест, который идёт сейчас, можно закончить, после этого кандидата выведет из системы.',
+  },
+  'mod.candidate.endAccessFailed': {
+    uz: "Kirishni yopib bo'lmadi. Qayta urinib ko'ring.",
+    'uz-cyrl': 'Киришни ёпиб бўлмади. Қайта уриниб кўринг.',
+    ru: 'Не удалось закрыть доступ. Попробуйте ещё раз.',
   },
   'mod.candidate.passwordHint': {
     uz: "Kamida 8 ta belgi. Parolni yozib oling: yaratilgandan keyin uni ko'rib bo'lmaydi.",

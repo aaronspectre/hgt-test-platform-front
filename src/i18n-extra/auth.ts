@@ -21,6 +21,21 @@ const strings: Record<string, Entry> = {
     'uz-cyrl': 'Маълумотлар кадрлар базасидан олинди. Бу ерда уларни ўзгартириб бўлмайди.',
     ru: 'Данные из кадровой базы. Здесь их изменить нельзя.',
   },
+  'auth.candidateAccessEnded': {
+    uz: 'Kandidat sifatida kirish muddati tugadi.',
+    'uz-cyrl': 'Кандидат сифатида кириш муддати тугади.',
+    ru: 'Срок доступа кандидата закончился.',
+  },
+  'auth.phoneHint': {
+    uz: 'Ixtiyoriy. Tizimga kirish uchun ishlatilmaydi.',
+    'uz-cyrl': 'Ихтиёрий. Тизимга кириш учун ишлатилмайди.',
+    ru: 'Необязательно. Для входа не используется.',
+  },
+  'auth.phoneInvalid': {
+    uz: 'Telefon raqamini kiriting, masalan +998 90 123 45 67',
+    'uz-cyrl': 'Телефон рақамини киритинг, масалан +998 90 123 45 67',
+    ru: 'Введите номер телефона, например +998 90 123 45 67',
+  },
   'auth.loginHint': {
     uz: "Avtomatik to'ldiriladi. Tizimga shu login bilan kirasiz.",
     'uz-cyrl': 'Автоматик тўлдирилади. Тизимга шу логин билан кирасиз.',

@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware'
 
 export type AuthUser = {
   id: number
-  phone_number: string
+  login: string
+  phone?: string
   name: string
   position: number | string
   branch_name?: string
@@ -13,7 +14,7 @@ export type AuthUser = {
   work_domain?: string
   employee_level?: string
   is_moderator: boolean
-  is_phone_verified: boolean
+  candidate_expires_at?: string | null
 }
 
 type AuthState = {
