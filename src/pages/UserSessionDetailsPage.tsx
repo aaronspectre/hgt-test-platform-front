@@ -1,8 +1,10 @@
 import type { FC } from 'react';
 import { useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { DocumentCheckIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
 import { handleAuthError } from '../api/auth';
+import { certificatePagePath } from '../api/certificate';
 import {
   useSessionsAllAnswersRetrieve,
   useSessionsRetrieve,
@@ -27,7 +29,11 @@ type AnsweredQuestion = {
 
 type AnswerRow = AnsweredQuestion & { order: number; questionText: string };
 
-type SessionData = SurveySession & { terminated_for_violation?: string | null };
+type SessionData = SurveySession & {
+  terminated_for_violation?: string | null;
+  /** A passed test: its certificate is at /certificate/<id> */
+  has_certificate?: boolean;
+};
 
 const UserSessionDetailsPage: FC = () => {
   const { t, lang } = useI18n();
@@ -159,6 +165,12 @@ const UserSessionDetailsPage: FC = () => {
         ]} />
         : t('session.testDesc')}
       back={back}
+      actions={session?.has_certificate && id ? (
+        <Link to={certificatePagePath(id)} className="btn btn-primary">
+          <DocumentCheckIcon className="h-4 w-4" aria-hidden="true" />
+          {t('certificate.open')}
+        </Link>
+      ) : undefined}
     >
       {terminatedFor && (
         <Notice tone="bad" className="mb-6">

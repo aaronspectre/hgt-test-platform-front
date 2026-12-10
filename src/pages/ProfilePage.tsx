@@ -1,10 +1,11 @@
 import type { FC } from 'react';
 import { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRightIcon } from '@heroicons/react/20/solid';
+import { ChevronRightIcon, DocumentCheckIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
 import { useCurrentSession, useMyHistory } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
+import { certificatePagePath } from '../api/certificate';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { positionOf } from '../utils/user';
 import { EmptyBlock, ErrorBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
@@ -38,6 +39,8 @@ interface Session {
   total_points: number | null;
   percentage: string | null;
   is_passed: boolean | null;
+  /** A passed test: its certificate is at /certificate/<id> */
+  has_certificate?: boolean;
 }
 
 const STATUS_TAG: Record<string, string> = {
@@ -194,8 +197,17 @@ const ProfilePage: FC = () => {
                             ) : <span className="text-ink-3">—</span>}
                           </td>
                           <td className="hidden sm:table-cell">{status}</td>
-                          <td className="w-px pl-0 text-ink-3">
-                            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                          <td className="w-px whitespace-nowrap pl-0 text-ink-3">
+                            <div className="flex items-center justify-end gap-1">
+                              {session.has_certificate && (
+                                <Link to={certificatePagePath(session.id)} onClick={(event) => event.stopPropagation()}
+                                  className="btn btn-ghost btn-icon btn-sm hover:text-brand"
+                                  aria-label={t('certificate.open')} title={t('certificate.open')}>
+                                  <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
+                                </Link>
+                              )}
+                              <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                            </div>
                           </td>
                         </tr>
                       );

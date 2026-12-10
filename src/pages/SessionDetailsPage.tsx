@@ -1,10 +1,12 @@
 import type { FC } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { DocumentCheckIcon } from '@heroicons/react/20/solid';
 import { useQuery } from '@tanstack/react-query';
 import Hls from 'hls.js';
 import { useI18n } from '../i18n';
 import { handleAuthError } from '../api/auth';
+import { certificatePagePath } from '../api/certificate';
 import { useModeratorUserSessionDetails } from '../api/moderator';
 import { useModeratorUsersSessionViolationsRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { customInstance } from '../api/mutator/custom-instance';
@@ -51,6 +53,8 @@ interface SessionDetails {
     total_points?: number | null;
     started_at?: string;
     terminated_for_violation?: string;
+    /** A passed test: its certificate is at /certificate/<id> */
+    has_certificate?: boolean;
   };
   questions?: SessionQuestion[];
 }
@@ -533,6 +537,12 @@ const SessionDetailsPage: FC = () => {
       eyebrow={<Meta parts={employee} />}
       title={session?.survey?.title || t('session.testResults')}
       subtitle={<Meta parts={when} />}
+      actions={session?.has_certificate && id ? (
+        <Link to={certificatePagePath(id)} className="btn btn-outline">
+          <DocumentCheckIcon className="h-4 w-4" aria-hidden="true" />
+          {t('certificate.open')}
+        </Link>
+      ) : undefined}
     >
       <div className="space-y-6">
         {/* The session was ended automatically: a violation limit of the survey was reached */}

@@ -2,7 +2,6 @@ import type { FC, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowDownTrayIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
-import { DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import { useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
 import type { ModeratorUsersRetrieve200 } from '../api/generated/models';
 import { useI18n } from '../i18n';
@@ -10,7 +9,6 @@ import { customInstance } from '../api/mutator/custom-instance';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { ConfirmationModal } from "../components/ConfirmationModal.tsx";
 import { Avatar, EmptyBlock, ErrorBlock, LoadingBlock, Modal, Notice, Page, Spinner } from '../components/ui';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatDate, formatDateTime } from '../utils/format';
@@ -79,15 +77,6 @@ const AdminEmployeesPage: FC = () => {
   const [confirmEndFor, setConfirmEndFor] = useState<number | null>(null);
   const [endingAccess, setEndingAccess] = useState(false);
   const [endAccessFailed, setEndAccessFailed] = useState(false);
-  const [certificateModal, setCertificateModal] = useState<{
-    isOpen: boolean;
-    userId: number | null;
-    userName: string;
-  }>({
-    isOpen: false,
-    userId: null,
-    userName: ''
-  });
 
   // Debounce search input to avoid too many API calls
   const debouncedSearch = useDebounce(search, 500);
@@ -260,36 +249,6 @@ const AdminEmployeesPage: FC = () => {
     }
   };
 
-  // Handle certificate download
-  const handleCertificateDownload = (userId: number, userName: string) => {
-    setCertificateModal({
-      isOpen: true,
-      userId,
-      userName
-    });
-  };
-
-  const confirmCertificateDownload = () => {
-    if (certificateModal.userId) {
-      // Open certificate page with user ID and only 'uz-cyrl' language parameter
-      const langParam = lang === 'uz-cyrl' ? 'uz-cyrl' : lang;
-      window.open(`/certificate/${certificateModal.userId}?lang=${langParam}`, '_blank');
-    }
-    setCertificateModal({
-      isOpen: false,
-      userId: null,
-      userName: ''
-    });
-  };
-
-  const cancelCertificateDownload = () => {
-    setCertificateModal({
-      isOpen: false,
-      userId: null,
-      userName: ''
-    });
-  };
-
   const resetFilters = () => {
     setSearch('');
     setTestStatus('');
@@ -384,27 +343,11 @@ const AdminEmployeesPage: FC = () => {
       key: 'actions',
       title: '',
       className: 'w-px whitespace-nowrap !pl-0',
-      render: (_, user) => {
-        return (
-          <div className="flex items-center justify-end gap-1 text-ink-3">
-            {(user.total_correct_answers ?? 0) > 0 && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleCertificateDownload(user.id, user.name ?? '');
-                }}
-                className="btn btn-ghost btn-icon btn-sm"
-                aria-label={t('certificate.downloadTitle')}
-                title={t('certificate.downloadTitle')}
-              >
-                <DocumentArrowDownIcon className="h-5 w-5" aria-hidden="true" />
-              </button>
-            )}
-            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-          </div>
-        );
-      }
+      render: () => (
+        <div className="flex items-center justify-end gap-1 text-ink-3">
+          <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+        </div>
+      )
     }
   ];
 
@@ -707,16 +650,6 @@ const AdminEmployeesPage: FC = () => {
           <EmptyBlock title={t('admin.noDetailsAvailable')} />
         )}
       </Modal>
-
-      <ConfirmationModal
-        isOpen={certificateModal.isOpen}
-        onClose={cancelCertificateDownload}
-        onConfirm={confirmCertificateDownload}
-        title={t('certificate.downloadTitle')}
-        message={t('certificate.downloadMessage', {userName: certificateModal.userName})}
-        confirmText={t('certificate.download')}
-        cancelText={t('certificate.cancel')}
-      />
     </Page>
   );
 };

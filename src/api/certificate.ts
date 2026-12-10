@@ -1,55 +1,48 @@
+import { useQuery } from '@tanstack/react-query';
+import { BASE_URL } from './config';
 import { customInstance } from './mutator/custom-instance';
+import type { LanguageCode } from '../i18n';
 
-// Certificate data response type based on new API structure
+/**
+ * A passed test's certificate. The server draws it (picture and PDF) and it is public:
+ * its address is the test session's id, which the QR code on it and the link sent to 1C carry.
+ */
 export interface CertificateData {
   id: string;
-  certificate_order: number;
-  attempt_number: number;
+  /** "0042" */
+  number: string;
   user_name: string;
-  user_branch: string;
-  user_branch_uz?: string;
-  user_branch_uz_cyrl?: string;
-  user_branch_ru?: string;
-  user_position: string;
-  user_work_domain: string;
-  user_employee_level: string;
+  position: string;
   survey_title: string;
-  survey_description: string;
-  score: number;
-  total_points: number;
-  percentage: string;
-  is_passed: boolean;
-  started_at: string;
   completed_at: string;
-  duration_minutes: number;
-  language: string;
+  /** This page's public address */
+  url: string;
 }
 
-// Fetch certificate data by user ID
-export const fetchCertificateData = async (
-  userId: string
-): Promise<CertificateData> => {
-  const response = await customInstance<CertificateData>({
-    method: 'GET',
-    url: `/api/certificate/user/${userId}/certificate/data/`,
-  });
-  return response;
-};
+const certificatePath = (sessionId: string) => `/api/certificate/${encodeURIComponent(sessionId)}/`;
 
-// Download certificate by user ID
-export const downloadCertificate = async (userId: string): Promise<Blob> => {
-  const response = await customInstance<Blob>({
-    method: 'GET',
-    url: `/api/certificate/user/${userId}/certificate/download/`,
-    responseType: 'blob',
-  });
-  return response;
-};
+export const certificateImageUrl = (sessionId: string, lang: LanguageCode) =>
+  `${BASE_URL}${certificatePath(sessionId)}image/?lang=${lang}`;
 
-// Hook for fetching certificate data
-export const useCertificateData = (userId: string) => {
-  return {
-    fetchData: () => fetchCertificateData(userId),
-    download: () => downloadCertificate(userId),
-  };
-};
+export const certificateDownloadUrl = (sessionId: string, lang: LanguageCode) =>
+  `${BASE_URL}${certificatePath(sessionId)}download/?lang=${lang}`;
+
+/** The certificate page of a session (only a passed test has one: check has_certificate). */
+export const certificatePagePath = (sessionId: string) => `/certificate/${sessionId}`;
+
+export function useCertificate(sessionId: string | undefined, lang: LanguageCode) {
+  return useQuery({
+    queryKey: ['certificate', sessionId, lang],
+    queryFn: () =>
+      customInstance<CertificateData>({
+        method: 'GET',
+        url: certificatePath(sessionId ?? ''),
+        params: { lang },
+      }),
+    enabled: Boolean(sessionId),
+    // 404 means there is no such certificate: asking again will not change that
+    retry: (count, error) =>
+      (error as { response?: { status?: number } })?.response?.status !== 404 && count < 2,
+    staleTime: 5 * 60 * 1000,
+  });
+}

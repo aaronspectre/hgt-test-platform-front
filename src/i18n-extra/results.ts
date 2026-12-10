@@ -3,6 +3,18 @@
 type Entry = { uz: string; 'uz-cyrl': string; ru: string };
 
 const strings: Record<string, Entry> = {
+  // ---- Certificates (one per passed test; the server draws them) ----
+  'certificate.title': { uz: "Sertifikat", 'uz-cyrl': "Сертификат", ru: "Сертификат" },
+  'certificate.numbered': { uz: "Sertifikat № {number}", 'uz-cyrl': "Сертификат № {number}", ru: "Сертификат № {number}" },
+  'certificate.passedTest': { uz: "«{test}» testi muvaffaqiyatli topshirilgan", 'uz-cyrl': "«{test}» тести муваффақиятли топширилган", ru: "Тест «{test}» пройден успешно" },
+  'certificate.issuedOn': { uz: "{date} kuni berilgan", 'uz-cyrl': "{date} куни берилган", ru: "Выдан {date}" },
+  'certificate.download': { uz: "PDF yuklab olish", 'uz-cyrl': "PDF юклаб олиш", ru: "Скачать PDF" },
+  'certificate.open': { uz: "Sertifikatni ochish", 'uz-cyrl': "Сертификатни очиш", ru: "Открыть сертификат" },
+  'certificate.imageAlt': { uz: "Sertifikat № {number}. {name}, «{test}» testi.", 'uz-cyrl': "Сертификат № {number}. {name}, «{test}» тести.", ru: "Сертификат № {number}. {name}, тест «{test}»." },
+  'certificate.imageError': { uz: "Sertifikat rasmini yuklab bo'lmadi.", 'uz-cyrl': "Сертификат расмини юклаб бўлмади.", ru: "Не удалось загрузить изображение сертификата." },
+  'certificate.publicNote': { uz: "Sertifikatdagi QR-kod shu sahifaga olib keladi: uni hisobga kirmasdan tekshirish mumkin.", 'uz-cyrl': "Сертификатдаги QR-код шу саҳифага олиб келади: уни ҳисобга кирмасдан текшириш мумкин.", ru: "QR-код на сертификате ведёт на эту страницу: проверить его можно без входа в систему." },
+  'certificate.notFound': { uz: "Sertifikat topilmadi", 'uz-cyrl': "Сертификат топилмади", ru: "Сертификат не найден" },
+  'certificate.notFoundMessage': { uz: "Havola noto'g'ri yoki bu test topshirilmagan: sertifikat faqat topshirilgan test uchun beriladi.", 'uz-cyrl': "Ҳавола нотўғри ёки бу тест топширилмаган: сертификат фақат топширилган тест учун берилади.", ru: "Ссылка неверна или тест не пройден: сертификат выдаётся только за пройденный тест." },
   // ---- Recording, before and during the test ----
   'prestart.recordingOn': { uz: "Test videoga yoziladi. Mikrofoningiz bo'lsa, brauzer unga ruxsat so'raydi: ruxsat bersangiz, ovoz ham yoziladi, bermasangiz, faqat tasvir.", 'uz-cyrl': "Тест видеога ёзилади. Микрофонингиз бўлса, браузер унга рухсат сўрайди: рухсат берсангиз, овоз ҳам ёзилади, бермасангиз, фақат тасвир.", ru: "Тест записывается на видео. Если есть микрофон, браузер попросит к нему доступ: если разрешите, запишется и звук, если нет, только изображение." },
   'prestart.recordingOff': { uz: "Bu test videoga yozilmaydi: kamera faqat qoidabuzarliklarni kuzatadi.", 'uz-cyrl': "Бу тест видеога ёзилмайди: камера фақат қоидабузарликларни кузатади.", ru: "Этот тест не записывается на видео: камера только следит за нарушениями." },

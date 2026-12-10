@@ -96,13 +96,6 @@
     min-height: 100vh;
   }
 
-  /* The printed certificate keeps the look it was designed with (see CertificateLayout) */
-  html.certificate-document, html.certificate-document body {
-    font-family: "Nunito Sans", sans-serif;
-    background: #fff;
-    color: #111827;
-  }
-
   h1, h2, h3 {
     text-wrap: balance;
   }
