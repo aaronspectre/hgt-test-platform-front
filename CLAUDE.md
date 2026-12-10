@@ -80,8 +80,9 @@ React + TypeScript + Vite application for an employee testing/certification plat
 
 ### Design system
 
-Redesigned in 2026-12 around the LPG-Trade logo: navy lettering (#01194A), the blue flame (#0050D8 to #00B0F8) and the orange flame (#F88A00 to #FFC21A). Light and dark themes are both supported. The aim is a plain, practical tool: no photos, no uppercase labels, no monospace figures.
+Redesigned in 2026-12 around the LPG-Trade logo: navy lettering (#01194A), the blue flame (#0050D8 to #00B0F8) and the orange flame (#F88A00 to #FFC21A). Light and dark themes are both supported. The aim is a plain, practical tool: no uppercase labels, no monospace figures.
 
+- **Background**: as in the first version of the site, a photo of the training ground (`src/photos.ts`, `src/assets/backgrounds/`) fills the page area behind the content, faded under the page colour (`PageBackdrop`; one random photo per visit). The sign-in screen has none: its right side is navy with the logo's flame.
 - **Layout**: `MainLayout` + `components/Header.tsx`. On wide screens (`lg`) a fixed navy sidebar (`w-sidebar`, 264px) holds the flame, the links (a "Boshqaruv" group for moderators), language, theme and the person (opens the `SettingsModal` drawer; the icon next to it logs out). Below `lg` a white top bar with the logo and a menu button slides the same column in. On `/test` there is no navigation at all: `ExamBar` (flame, title, answered count, time left, finish) is the only bar.
 - **Colour roles**: blue (`brand`) is everything that can be clicked, the current place and progress. Orange (`flame`) appears only where it means something: the verdict thresholds on `ScoreMeter` and the elapsed-time bar of a test. Navy is the sidebar and the text colour (`ink`).
 - **Tokens** live in `src/index.css` as CSS variables (a light set in `:root`, a dark set in `:root[data-theme='dark']`) and are mapped to Tailwind names in `tailwind.config.js`: `bg`, `surface`, `sunken`, `line`, `ink` / `ink-2` / `ink-3`, `brand` (+ `strong`, `soft`, `ink` = text on brand), `sky`, `flame` (+ `strong`, `soft`), `amber`, `ok` / `warn` / `bad` (+ `-soft`), fixed `navy`. Radii: `rounded-control` (8px: buttons, inputs, small boxes), `rounded-panel` (14px), `rounded-overlay` (18px: dialogs). **Never use hex values or Tailwind palette colours (`gray-*`, `red-*`, `white`…) in page content**: they do not follow the theme. The navy sidebar is the exception, because it is navy in both themes.
@@ -91,7 +92,7 @@ Redesigned in 2026-12 around the LPG-Trade logo: navy lettering (#01194A), the b
 - **Font**: Onest, one variable family for everything, self-hosted through `@fontsource-variable/onest`; `src/styles/fonts.css` lists the Latin and Cyrillic subsets (Uzbek Cyrillic needs `cyrillic-ext`). Figures in tables and timers use `tabular-nums`.
 - **The certificate page (`/certificate/:id`) is a printed document** rendered to PDF by the server. It is deliberately left out of the redesign: always light, its own typeface (Nunito Sans, loaded only on that route). Do not restyle it with the app's tokens.
 - **Test page**: the server ends a test by itself when the last unanswered question gets an answer, so `TestPage` saves an answer when the person leaves a question, and asks for confirmation before the final answer or before finishing early.
-- Helpers: `src/utils/format.ts` (dates as dd.mm.yyyy), `src/utils/score.ts` (three-level verdict used on results).
+- Helpers: `src/utils/format.ts` (dates as dd.mm.yyyy), `src/utils/score.ts` (three-level verdict used on results), `src/photos.ts` (background photos).
 
 ### Environment Variables
 

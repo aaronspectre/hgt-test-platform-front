@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from '../components/Header';
+import { PageBackdrop } from '../components/PageBackdrop';
 import { LoadingBlock } from '../components/ui';
 
 export default function MainLayout() {
@@ -9,6 +10,7 @@ export default function MainLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <PageBackdrop besideSidebar={!isTakingTest} />
       <Header />
       <main className={`flex-1 ${isTakingTest ? '' : 'lg:pl-sidebar'}`}>
         <Suspense fallback={<LoadingBlock />}>
