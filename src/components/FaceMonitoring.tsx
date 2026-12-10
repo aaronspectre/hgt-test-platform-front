@@ -27,6 +27,11 @@ interface FaceMonitoringProps {
   violationRules?: ViolationRule[] | null;
   /** The camera stream once it is open, and null when it is released: lets the page show a self-view. */
   onStream?: (stream: MediaStream | null) => void;
+  /**
+   * The survey records the test (`survey.video_recording_enabled`). False: the camera is only
+   * watched for violations, nothing is recorded or sent. Undefined: not known yet, recording waits.
+   */
+  recordVideo?: boolean;
 }
 
 interface ViolationAlertProps {
@@ -87,6 +92,35 @@ const TAB_SWITCH = {
 
 /** Shortest time between two reports of the same violation. */
 const REPORT_COOLDOWN_MS = 1500;
+
+// Waits before trying a failed recording upload again: about two minutes in all
+const UPLOAD_RETRY_DELAYS_MS = [2000, 5000, 15000, 30000, 60000];
+/** How long recording waits for the person to allow the microphone before it starts without sound */
+const MICROPHONE_WAIT_MS = 3000;
+
+/** A name for one run of the recorder (letters, digits and dashes, as the server wants) */
+const newRecordingPart = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * The microphone, for the recording's sound. Asked only when the device has one; null when there
+ * is none, the person does not allow it, or it cannot be opened: the test is then recorded without
+ * sound, and nothing else changes.
+ */
+const openMicrophone = async (): Promise<MediaStream | null> => {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    if (!devices.some((device) => device.kind === 'audioinput')) return null;
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+  } catch (error) {
+    console.log('🎙️ Face Monitoring: Recording without sound', error);
+    return null;
+  }
+};
 
 const ACTIVE_SESSION_STATUSES = ['started', 'in_progress'];
 
@@ -260,14 +294,17 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
   checkInterval = 3000,
   referenceDescriptor,
   violationRules,
-  onStream
+  onStream,
+  recordVideo
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // Kept apart from the camera stream, so the page's self-view never plays the person's voice
+  const microphoneRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunkNumberRef = useRef<number>(0);
-  const currentChunkStartTimeRef = useRef<number>(0);
+  const recorderHasSoundRef = useRef<boolean>(false);
+  const recordingCameraRef = useRef<MediaStream | null>(null); // the camera stream being recorded
   const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
   const referenceDescriptorRef = useRef<Float32Array | null>(null);
 
@@ -290,11 +327,13 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
   const onViolationRef = useRef(onViolation);
   const onTestTerminatedRef = useRef(onTestTerminated);
   const onStreamRef = useRef(onStream);
+  const recordVideoRef = useRef(recordVideo);
   useEffect(() => {
     rulesRef.current = violationRules;
     onViolationRef.current = onViolation;
     onTestTerminatedRef.current = onTestTerminated;
     onStreamRef.current = onStream;
+    recordVideoRef.current = recordVideo;
   });
 
   // Apply reference descriptor from verification (if available)
@@ -361,62 +400,58 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
     }
   }, []);
 
-  // Upload video chunk to server
-  const uploadVideoChunk = useCallback((videoBlob: Blob, chunkStartTime: number, chunkEndTime: number, mimeType?: string) => {
+  // Send one piece of the recording. Pieces go one after another; a failed upload is tried
+  // again for about two minutes (the server takes pieces until 2 minutes after the test ends).
+  const uploadVideoChunk = useCallback((videoBlob: Blob, part: string, pieceNumber: number, chunkStartTime: number, chunkEndTime: number, hasSound: boolean) => {
     if (!sessionId || videoBlob.size === 0) return;
 
-    const chunkNumber = chunkNumberRef.current;
-    // Reserve the next chunk number immediately to prevent duplicate numbers
-    // if the recorder emits data faster than the upload completes.
-    chunkNumberRef.current += 1;
     const chunkDuration = (chunkEndTime - chunkStartTime) / 1000; // Convert to seconds
     const video = videoRef.current;
-
-    // Get video metadata
-    const resolution = video ? `${video.videoWidth}x${video.videoHeight}` : '640x480';
-    const hasAudio = (streamRef.current?.getAudioTracks().length ?? 0) > 0;
+    const resolution = video ? `${video.videoWidth}x${video.videoHeight}` : '';
+    const frameRate = streamRef.current?.getVideoTracks()[0]?.getSettings().frameRate;
+    const chunkFile = new File([videoBlob], `chunk-${pieceNumber}.webm`, { type: 'video/webm' });
 
     uploadQueueRef.current = uploadQueueRef.current.then(async () => {
-      const normalizedMimeType = (mimeType || videoBlob.type || 'video/webm').includes('webm')
-        ? 'video/webm'
-        : mimeType || videoBlob.type || 'video/webm';
-      const chunkFile = new File([videoBlob], `chunk-${chunkNumber}.webm`, { type: normalizedMimeType });
-
-      try {
-        await uploadProctorChunk({
-          session_id: sessionId,
-          chunk_number: chunkNumber,
-          video_chunk: chunkFile,
-          duration_seconds: chunkDuration,
-          start_time: chunkStartTime,
-          end_time: chunkEndTime,
-          has_audio: hasAudio,
-          resolution: resolution,
-          fps: 15 // Standard FPS for webcam
-        });
-
-        console.log('✅ Face Monitoring: Chunk uploaded successfully', {
-          chunkNumber,
-          size: videoBlob.size,
-          duration: `${chunkDuration.toFixed(2)}s`,
-          resolution,
-          startTime: new Date(chunkStartTime).toISOString(),
-          endTime: new Date(chunkEndTime).toISOString(),
-          mimeType: normalizedMimeType
-        });
-      } catch (error) {
-        console.log('❌ Face Monitoring: Failed to upload chunk:', error);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await uploadProctorChunk({
+            session_id: sessionId,
+            part,
+            chunk_number: pieceNumber,
+            video_chunk: chunkFile,
+            duration_seconds: chunkDuration,
+            start_time: chunkStartTime,
+            end_time: chunkEndTime,
+            has_audio: hasSound,
+            resolution,
+            fps: frameRate ? Math.round(frameRate) : undefined,
+          });
+          return;
+        } catch (error) {
+          const status = (error as { response?: { status?: number } })?.response?.status;
+          // No answer, or a server/proxy failure: worth another try. A refusal (the test is
+          // over, the piece is malformed) is not.
+          const retryable = status === undefined || status >= 500 || status === 408 || status === 429;
+          if (!retryable || attempt >= UPLOAD_RETRY_DELAYS_MS.length) {
+            console.log('❌ Face Monitoring: Failed to upload chunk:', { part, pieceNumber, status });
+            return;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, UPLOAD_RETRY_DELAYS_MS[attempt]));
+        }
       }
     });
   }, [sessionId]);
 
   // Start video recording
   const startVideoRecording = useCallback(() => {
-    const stream = streamRef.current;
-    if (!stream) {
+    const camera = streamRef.current;
+    if (!camera) {
       console.log('⚠️ Face Monitoring: Stream not available for recording');
       return;
     }
+    const sound = (microphoneRef.current?.getAudioTracks() ?? []).filter((track) => track.readyState === 'live');
+    const stream = new MediaStream([...camera.getVideoTracks(), ...sound]);
+    const hasSound = sound.length > 0;
 
     if (!window.MediaRecorder) {
       console.log('⚠️ Face Monitoring: MediaRecorder not supported');
@@ -429,15 +464,18 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
     }
 
     try {
-      // Only reset chunk number on first start (not on restarts)
-      if (chunkNumberRef.current === 0) {
-        console.log('✅ Face Monitoring: Starting new recording session, chunk number: 0');
-      }
-      currentChunkStartTimeRef.current = Date.now();
+      // Every start of the recorder is a new part with its own header and numbering, so a
+      // test resumed in a new page never overwrites what was recorded before
+      const part = newRecordingPart();
+      let pieceNumber = 0;
+      // Per recorder: a stopped one hands over its last piece after the next has started
+      let pieceStartTime = Date.now();
 
-      // Try different WebM codecs in order of preference.
+      // Try different WebM codecs in order of preference (with sound: Opus).
       // We avoid MP4 containers because the backend expects WebM chunks and FFmpeg will fail otherwise.
-      const codecs = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const codecs = hasSound
+        ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
       let selectedMimeType = '';
 
       for (const codec of codecs) {
@@ -452,25 +490,33 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
         return;
       }
 
-      const mediaRecorder = new MediaRecorder(stream, {
+      // A 320×240 picture needs about 400 kbit/s, speech about 32. A key frame every few
+      // seconds lets the rest of a part play on if one of its pieces never arrives
+      // (browsers that do not know the option ignore it).
+      const recorderOptions: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = {
         mimeType: selectedMimeType,
-        videoBitsPerSecond: 2500000
-      });
+        videoBitsPerSecond: 400_000,
+        videoKeyFrameIntervalDuration: 5000,
+        ...(hasSound ? { audioBitsPerSecond: 32_000 } : {}),
+      };
+      const mediaRecorder = new MediaRecorder(stream, recorderOptions);
 
       mediaRecorderRef.current = mediaRecorder;
+      recorderHasSoundRef.current = hasSound;
 
       // Handle data available event (fired every 10 seconds)
       mediaRecorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
-          const chunkStartTime = currentChunkStartTimeRef.current;
+          const chunkStartTime = pieceStartTime;
           const chunkEndTime = Date.now();
 
           console.log('📹 Face Monitoring: Video chunk ready, size:', event.data.size);
 
-          uploadVideoChunk(event.data, chunkStartTime, chunkEndTime, selectedMimeType);
+          uploadVideoChunk(event.data, part, pieceNumber, chunkStartTime, chunkEndTime, hasSound);
+          pieceNumber += 1;
 
           // Update start time for next chunk
-          currentChunkStartTimeRef.current = chunkEndTime;
+          pieceStartTime = chunkEndTime;
         }
       };
 
@@ -480,7 +526,7 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
 
       // Start recording with 10-second timeslice
       mediaRecorder.start(10000);
-      console.log(`✅ Face Monitoring: Video recording started with ${selectedMimeType}`);
+      console.log(`✅ Face Monitoring: Video recording started with ${selectedMimeType}${hasSound ? ' and sound' : ''}`);
     } catch (error) {
       console.log('❌ Face Monitoring: Failed to start video recording:', error);
     }
@@ -490,20 +536,74 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
   const stopVideoRecording = useCallback(() => {
     const mediaRecorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
-    // Don't reset chunk number - it should continue throughout the session
-    // chunkNumberRef.current will be reset only when component unmounts
     if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
 
     try {
       // Stopping hands over the last recorded data through ondataavailable
       mediaRecorder.stop();
-      console.log('✅ Face Monitoring: Video recording stopped, total chunks:', chunkNumberRef.current);
+      console.log('✅ Face Monitoring: Video recording stopped');
     } catch (error) {
       console.log('❌ Face Monitoring: Failed to stop video recording:', error);
     }
   }, []);
 
+  // A browser that already has the microphone permission answers at once, and the recording has
+  // sound from its start. A person who still has to answer the browser is not waited for long:
+  // recording starts without sound, and starts again with sound (a new part, joined to the
+  // first without a break) once the microphone is allowed.
+  const beginRecording = useCallback(async () => {
+    const camera = streamRef.current;
+    // Once per camera: the survey's setting and the camera can both start it
+    if (!camera || stoppedRef.current || recordingCameraRef.current === camera) return;
+    recordingCameraRef.current = camera;
+
+    const stillOn = () => !stoppedRef.current && streamRef.current === camera;
+    const keep = (microphone: MediaStream | null): boolean => {
+      if (!microphone) return false;
+      if (!stillOn()) {
+        microphone.getTracks().forEach(track => track.stop());
+        return false;
+      }
+      microphoneRef.current = microphone;
+      return true;
+    };
+
+    const microphoneRequest = openMicrophone();
+    const answer = await Promise.race([
+      microphoneRequest,
+      new Promise<'later'>((resolve) => window.setTimeout(() => resolve('later'), MICROPHONE_WAIT_MS)),
+    ]);
+    if (answer !== 'later') {
+      keep(answer);
+      if (stillOn()) startVideoRecording();
+      return;
+    }
+    if (!stillOn()) {
+      void microphoneRequest.then(keep);
+      return;
+    }
+
+    startVideoRecording();
+    if (!keep(await microphoneRequest)) return;
+    // Started above, before the wait (TypeScript still thinks the ref is empty)
+    const recorder = mediaRecorderRef.current as MediaRecorder | null;
+    if (recorder && recorder.state !== 'inactive' && !recorderHasSoundRef.current) {
+      stopVideoRecording();
+      startVideoRecording();
+    }
+  }, [startVideoRecording, stopVideoRecording]);
+
+  // The survey's setting can arrive after the camera is open
+  useEffect(() => {
+    const video = videoRef.current;
+    if (recordVideo && video && video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      void beginRecording();
+    }
+  }, [recordVideo, beginRecording]);
+
   const releaseCamera = useCallback(() => {
+    microphoneRef.current?.getTracks().forEach(track => track.stop());
+    microphoneRef.current = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -819,7 +919,7 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
         onStreamRef.current?.(stream);
         video.onloadedmetadata = () => {
           video.play().catch(() => { /* autoplay of a muted video does not fail in practice */ });
-          startVideoRecording();
+          if (recordVideoRef.current) void beginRecording();
         };
 
         // Monitor video element errors
@@ -853,7 +953,7 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       stopVideoRecording();
       releaseCamera();
     };
-  }, [isActive, isModelsLoaded, checkInterval, runCheck, startVideoRecording, stopVideoRecording, releaseCamera]);
+  }, [isActive, isModelsLoaded, checkInterval, runCheck, beginRecording, stopVideoRecording, releaseCamera]);
 
   // Leaving the test page: tab switch, another window, minimized browser
   useEffect(() => {
@@ -886,14 +986,6 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
       endAway();
     };
   }, [isActive, beginAway, endAway]);
-
-  // Reset chunk counter on unmount (session ended)
-  useEffect(() => {
-    return () => {
-      chunkNumberRef.current = 0;
-      currentChunkStartTimeRef.current = 0;
-    };
-  }, []);
 
   const handleViolationAlertClose = useCallback(() => {
     setShowViolationAlert(false);

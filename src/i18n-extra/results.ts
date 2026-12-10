@@ -3,6 +3,23 @@
 type Entry = { uz: string; 'uz-cyrl': string; ru: string };
 
 const strings: Record<string, Entry> = {
+  // ---- Recording, before and during the test ----
+  'prestart.recordingOn': { uz: "Test videoga yoziladi. Mikrofoningiz bo'lsa, brauzer unga ruxsat so'raydi: ruxsat bersangiz, ovoz ham yoziladi, bermasangiz, faqat tasvir.", 'uz-cyrl': "Тест видеога ёзилади. Микрофонингиз бўлса, браузер унга рухсат сўрайди: рухсат берсангиз, овоз ҳам ёзилади, бермасангиз, фақат тасвир.", ru: "Тест записывается на видео. Если есть микрофон, браузер попросит к нему доступ: если разрешите, запишется и звук, если нет, только изображение." },
+  'prestart.recordingOff': { uz: "Bu test videoga yozilmaydi: kamera faqat qoidabuzarliklarni kuzatadi.", 'uz-cyrl': "Бу тест видеога ёзилмайди: камера фақат қоидабузарликларни кузатади.", ru: "Этот тест не записывается на видео: камера только следит за нарушениями." },
+  'exam.cameraNotRecorded': { uz: "Yozilmaydi", 'uz-cyrl': "Ёзилмайди", ru: "Без записи" },
+  // ---- Session recording: states and gaps ----
+  'session.recordingInProgress': { uz: "Test hali davom etmoqda yoki hozirgina tugadi. Video yozuv test tugaganidan bir necha daqiqa keyin tayyor bo'ladi.", 'uz-cyrl': "Тест ҳали давом этмоқда ёки ҳозиргина тугади. Видео ёзув тест тугаганидан бир неча дақиқа кейин тайёр бўлади.", ru: "Тест ещё идёт или только что закончился. Видеозапись будет готова через несколько минут после окончания теста." },
+  'session.recordingFailed': { uz: "Video yozuvni tayyorlab bo'lmadi: yuborilgan qismlarini o'qib bo'lmadi.", 'uz-cyrl': "Видео ёзувни тайёрлаб бўлмади: юборилган қисмларини ўқиб бўлмади.", ru: "Видеозапись не удалось собрать: присланные части не читаются." },
+  'session.recordingGapsTitle': { uz: "Yozuvda bo'shliqlar bor", 'uz-cyrl': "Ёзувда бўшлиқлар бор", ru: "В записи есть пропуски" },
+  'session.recordingGap.missing': { uz: "taxminan {length} yozilmagan: qismlari serverga yetib kelmagan", 'uz-cyrl': "тахминан {length} ёзилмаган: қисмлари серверга етиб келмаган", ru: "около {length} нет: части записи не дошли до сервера" },
+  'session.recordingGap.interrupted': { uz: "yozuv {length} to'xtagan: sahifa yopilgan yoki qayta yuklangan", 'uz-cyrl': "ёзув {length} тўхтаган: саҳифа ёпилган ёки қайта юкланган", ru: "запись прерывалась на {length}: страница была закрыта или перезагружена" },
+  'session.recordingGap.unreadable': { uz: "{length} yozuvni o'qib bo'lmadi", 'uz-cyrl': "{length} ёзувни ўқиб бўлмади", ru: "{length} записи не удалось прочитать" },
+  'session.gapSeconds': { uz: "{n} soniya", 'uz-cyrl': "{n} сония", ru: "{n} с" },
+  'session.gapMinutes': { uz: "{m} daqiqa {s} soniya", 'uz-cyrl': "{m} дақиқа {s} сония", ru: "{m} мин {s} с" },
+  'session.gapUnknown': { uz: "noma'lum vaqt", 'uz-cyrl': "номаълум вақт", ru: "неизвестное время" },
+  'session.recordingSeek': { uz: "Videoni {time} ga o'tkazish", 'uz-cyrl': "Видеони {time} га ўтказиш", ru: "Перемотать видео на {time}" },
+  'session.recordingOff': { uz: "Bu test uchun video yozuv o'chirilgan.", 'uz-cyrl': "Бу тест учун видео ёзув ўчирилган.", ru: "Для этого теста видеозапись выключена." },
+  'session.recordingNoSound': { uz: "Ovozsiz yozuv.", 'uz-cyrl': "Овозсиз ёзув.", ru: "Запись без звука." },
   // ---- Session details (moderator view of one test attempt) ----
   'results.attemptN': { uz: '{number}-urinish', 'uz-cyrl': '{number}-уриниш', ru: 'Попытка {number}' },
   'results.answers': { uz: 'Javoblar', 'uz-cyrl': 'Жавоблар', ru: 'Ответы' },

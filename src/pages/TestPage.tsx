@@ -595,6 +595,8 @@ const TestPage: FC = () => {
     return <ErrorBlock description={t('error.testData')} onRetry={() => window.location.reload()} />;
   }
 
+  // The survey records the camera (a server that does not say so means yes)
+  const isRecorded = sessionData?.survey?.video_recording_enabled !== false;
   const surveyTitle = sessionData?.survey?.title || progressData?.session?.survey?.title || t('progress.mainQuestions');
   const primaryIsFinish = isFinalAnswer || !hasNext;
   const primaryDisabled = isExpired || !hasAnswers || isLoading || isSaving;
@@ -717,8 +719,8 @@ const TestPage: FC = () => {
             <section className="panel overflow-hidden" aria-labelledby="camera-title">
               <div className="panel-head">
                 <h2 id="camera-title" className="panel-title">{t('exam.camera')}</h2>
-                <span className={`tag ${cameraStream ? 'tag-bad' : ''}`}>
-                  {cameraStream ? t('exam.cameraOn') : t('exam.cameraWaiting')}
+                <span className={`tag ${cameraStream && isRecorded ? 'tag-bad' : ''}`}>
+                  {!cameraStream ? t('exam.cameraWaiting') : isRecorded ? t('exam.cameraOn') : t('exam.cameraNotRecorded')}
                 </span>
               </div>
               <div className="aspect-[4/3] bg-charcoal-deep">
@@ -776,6 +778,7 @@ const TestPage: FC = () => {
         referenceDescriptor={referenceDescriptor}
         violationRules={sessionData?.survey?.violation_rules}
         onStream={setCameraStream}
+        recordVideo={sessionData ? sessionData.survey?.video_recording_enabled !== false : undefined}
       />
     </>
   );

@@ -2763,6 +2763,9 @@ export const proctorUploadChunkCreate = (
       
       const formData = new FormData();
 formData.append(`session_id`, proctorUploadChunkCreateBody.session_id)
+if(proctorUploadChunkCreateBody.part !== undefined) {
+ formData.append(`part`, proctorUploadChunkCreateBody.part)
+ }
 formData.append(`chunk_number`, proctorUploadChunkCreateBody.chunk_number.toString())
 formData.append(`video_chunk`, proctorUploadChunkCreateBody.video_chunk)
 formData.append(`duration_seconds`, proctorUploadChunkCreateBody.duration_seconds.toString())

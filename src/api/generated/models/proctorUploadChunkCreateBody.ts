@@ -25,6 +25,9 @@
 
 export type ProctorUploadChunkCreateBody = {
   session_id: string;
+  /** One run of the browser's recorder (letters, digits, dashes) */
+  part?: string;
+  /** Number of the piece within its part, from 0 */
   chunk_number: number;
   video_chunk: Blob;
   duration_seconds: number;

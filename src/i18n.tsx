@@ -571,9 +571,9 @@ const dictionary: Dictionary = {
   'session.violationCases': {uz: 'Qoidabuzarliklar', 'uz-cyrl': 'Қоидабузарликлар', ru: 'Нарушения'},
   'session.recordingTitle': {uz: 'Video yozuv', 'uz-cyrl': 'Видео ёзув', ru: 'Видеозапись'},
   'session.recordingProcessing': {
-    uz: 'Video yozuv hali tayyor emas. Iltimos, keyinroq qaytib keling.',
-    'uz-cyrl': 'Видео ёзув ҳали тайёр эмас. Илтимос, кейинроқ қайта келинг.',
-    ru: 'Видеозапись ещё обрабатывается. Пожалуйста, попробуйте позже.'
+    uz: "Video yozuv tayyorlanmoqda. Sahifa o'zi yangilanadi.",
+    'uz-cyrl': "Видео ёзув тайёрланмоқда. Саҳифа ўзи янгиланади.",
+    ru: 'Видеозапись готовится. Страница обновится сама.'
   },
   'session.recordingUnavailable': {
     uz: 'Video havolasi mavjud emas.',

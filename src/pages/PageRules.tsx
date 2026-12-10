@@ -14,6 +14,7 @@ type Survey = {
   questions_count?: number;
   passing_score?: number;
   violation_rules?: ViolationRule[];
+  video_recording_enabled?: boolean;
 };
 
 /** The tests open to this person, each with its time, question count, pass mark and violation limits. */
@@ -72,6 +73,9 @@ const PageRules: FC = () => {
                       ))}
                     </dl>
                   )}
+                  <p className="text-ink-2">
+                    {t(survey.video_recording_enabled === false ? 'prestart.recordingOff' : 'prestart.recordingOn')}
+                  </p>
                   {rules.length > 0 && (
                     <div>
                       <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>

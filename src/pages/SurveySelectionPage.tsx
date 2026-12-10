@@ -27,6 +27,7 @@ type Survey = {
   /** False once the attempts are used up and no moderator has granted another */
   can_start?: boolean;
   violation_rules?: ViolationRule[];
+  video_recording_enabled?: boolean;
 };
 
 const SurveySelectionPage: FC = () => {
@@ -267,6 +268,11 @@ const SurveySelectionPage: FC = () => {
             </div>
             <div className="panel-body space-y-4 text-sm">
               <p className="text-ink-2">{t('prestart.camera')}</p>
+              {selected && (
+                <p className="text-ink-2">
+                  {t(selected.video_recording_enabled === false ? 'prestart.recordingOff' : 'prestart.recordingOn')}
+                </p>
+              )}
 
               {selected && activeRules.length > 0 && (
                 <div>

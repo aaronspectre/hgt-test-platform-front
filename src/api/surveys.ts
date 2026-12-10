@@ -63,9 +63,10 @@ export function sendProctorHeartbeat(body: { session_id: string; face_count: num
   return proctorHeartbeatCreate({ ...body, timestamp: new Date().toISOString() });
 }
 
-/** Upload one chunk of the session recording. */
+/** Upload one piece of the session recording. A request without an answer in a minute fails
+ *  (and is tried again by the caller) instead of holding up the pieces behind it. */
 export function uploadProctorChunk(body: ProctorUploadChunkCreateBody) {
-  return proctorUploadChunkCreate(body);
+  return proctorUploadChunkCreate(body, { timeout: 60_000 });
 }
 
 export function useStartSurvey() {

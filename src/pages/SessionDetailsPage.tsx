@@ -66,14 +66,25 @@ interface ViolationData {
   snapshot_url: string;
 }
 
+/** A stretch the recording does not have (see the backend's apps/surveys/recording.py) */
+interface RecordingGap {
+  at: number;
+  seconds: number | null;
+  kind: 'missing' | 'interrupted' | 'unreadable';
+}
+
 interface RecordingData {
   session_id: string;
+  // recording: the test runs or has just ended; processing: being made; failed: could not be made
+  status?: 'recording' | 'processing' | 'ready' | 'failed';
   recording: {
     playlist_url: string;
     video_file_url: string;
     duration_seconds: number;
     file_size: number;
     processed: boolean;
+    gaps?: RecordingGap[];
+    has_audio?: boolean;
   } | null;
   chunks: Array<{
     chunk_number: number;
@@ -92,6 +103,15 @@ const formatMoment = (iso: string): string => {
 };
 
 const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded-control bg-charcoal-deep';
+
+/** 75 → "1:15", 3725 → "1:02:05" */
+const formatClock = (totalSeconds: number): string => {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
 
 const SkeletonRows: FC = () => {
   const { t } = useI18n();
@@ -288,7 +308,27 @@ const SessionDetailsPage: FC = () => {
       });
     },
     enabled: !!id && isModerator,
+    // Ask again while the recording is still coming in or being made
+    refetchInterval: (query) => {
+      const state = query.state.data?.status;
+      return state === 'processing' ? 5000 : state === 'recording' ? 30000 : false;
+    },
   });
+  const recordingVideoRef = useRef<HTMLVideoElement>(null);
+  const recordingGaps = recordingQuery.data?.recording?.gaps ?? [];
+  const formatGapLength = (seconds: number | null): string => {
+    if (seconds === null) return t('session.gapUnknown');
+    const whole = Math.max(1, Math.round(seconds));
+    return whole < 60
+      ? t('session.gapSeconds', { n: whole })
+      : t('session.gapMinutes', { m: Math.floor(whole / 60), s: whole % 60 });
+  };
+  const seekRecording = (at: number) => {
+    const video = recordingVideoRef.current;
+    if (!video) return;
+    video.currentTime = at;
+    video.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
 
   useEffect(() => {
     if (userQuery.error && handleAuthError(userQuery.error)) {
@@ -481,8 +521,11 @@ const SessionDetailsPage: FC = () => {
   const violations = violationsQuery.data as ViolationData[] | undefined;
   const recordingData = recordingQuery.data;
   // The server answers 404 when the test was not recorded; that is known after the first try, before the retries end
-  const recordingFailure = (recordingQuery.error ?? recordingQuery.failureReason) as { response?: { status?: number } } | null;
+  const recordingFailure = (recordingQuery.error ?? recordingQuery.failureReason) as
+    { response?: { status?: number; data?: { code?: string } } } | null;
   const hasNoRecording = recordingFailure?.response?.status === 404;
+  // recording_off: the survey does not record the camera
+  const isRecordingOff = hasNoRecording && recordingFailure?.response?.data?.code === 'recording_off';
 
   return (
     <Page
@@ -637,7 +680,11 @@ const SessionDetailsPage: FC = () => {
 
             {recordingData ? (
               <div className="panel-body">
-                {recordingData.recording && recordingData.recording.processed ? (
+                {recordingData.status === 'recording' ? (
+                  <Notice>{t('session.recordingInProgress')}</Notice>
+                ) : recordingData.status === 'failed' ? (
+                  <Notice tone="warn">{t('session.recordingFailed')}</Notice>
+                ) : recordingData.recording && recordingData.recording.processed ? (
                   <div className="space-y-4">
                     <dl className="flex flex-wrap gap-x-8 gap-y-2">
                       <div>
@@ -656,6 +703,7 @@ const SessionDetailsPage: FC = () => {
 
                     {recordingData.recording.video_file_url ? (
                       <video
+                        ref={recordingVideoRef}
                         controls
                         preload="metadata"
                         className={VIDEO_CLASS}
@@ -671,13 +719,44 @@ const SessionDetailsPage: FC = () => {
                     ) : (
                       <Notice tone="warn">{t('session.recordingUnavailable')}</Notice>
                     )}
+                    {recordingData.recording.video_file_url && recordingData.recording.has_audio === false && (
+                      <p className="text-[13px] text-ink-2">{t('session.recordingNoSound')}</p>
+                    )}
+
+                    {recordingGaps.length > 0 && (
+                      <div className="rounded-control border border-line bg-sunken p-4 text-sm">
+                        <p className="font-semibold">{t('session.recordingGapsTitle')}</p>
+                        <ul className="mt-2 space-y-1.5">
+                          {recordingGaps.map((gap, index) => (
+                            <li key={index}>
+                              {recordingData.recording?.video_file_url ? (
+                                <button
+                                  type="button"
+                                  className="link tabular-nums"
+                                  onClick={() => seekRecording(gap.at)}
+                                  aria-label={t('session.recordingSeek', { time: formatClock(gap.at) })}
+                                >
+                                  {formatClock(gap.at)}
+                                </button>
+                              ) : (
+                                <span className="tabular-nums font-medium">{formatClock(gap.at)}</span>
+                              )}
+                              {' — '}
+                              <span className="text-ink-2">
+                                {t(`session.recordingGap.${gap.kind}`, { length: formatGapLength(gap.seconds) })}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <Notice>{t('session.recordingProcessing')}</Notice>
                 )}
               </div>
             ) : hasNoRecording ? (
-              <EmptyBlock title={t('results.noRecording')} />
+              <EmptyBlock title={t(isRecordingOff ? 'session.recordingOff' : 'results.noRecording')} />
             ) : recordingQuery.isError ? (
               <PanelError message={t('results.recordingError')} onRetry={() => { recordingQuery.refetch(); }} />
             ) : (
