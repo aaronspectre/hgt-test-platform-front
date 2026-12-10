@@ -17,7 +17,7 @@ import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { SettingsModal } from "./SettingsModal";
-import { Avatar, ThemeToggle } from "./ui";
+import { Avatar, Logo, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
 
 type NavItem = {
@@ -146,7 +146,7 @@ export default function Header() {
       <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="shrink-0 rounded-control">
-            <img className="h-8 w-auto" alt="LPG-Trade" src="/logo-lpg-trade.png" />
+            <Logo className="h-8 w-auto" />
           </Link>
           <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
             className="btn btn-ghost btn-icon ml-auto">

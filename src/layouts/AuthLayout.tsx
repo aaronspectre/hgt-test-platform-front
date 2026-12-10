@@ -1,7 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { CameraIcon, DocumentCheckIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
 import { LanguageSelect } from "../components/LanguageSelect.tsx";
-import { ThemeToggle } from "../components/ui";
+import { Logo, ThemeToggle } from "../components/ui";
 import { useI18n } from "../i18n";
 
 /**
@@ -20,7 +20,7 @@ export default function AuthLayout() {
     <div className="grid min-h-screen bg-surface lg:grid-cols-[minmax(460px,1fr)_minmax(420px,560px)]">
       <div className="flex min-h-screen flex-col px-5 py-5 sm:px-10 sm:py-7">
         <div className="flex items-center justify-between gap-3">
-          <img src="/logo-lpg-trade.png" className="h-9 w-auto sm:h-10" alt="LPG-Trade" />
+          <Logo className="h-9 w-auto sm:h-10" />
           <div className="flex items-center gap-2">
             <LanguageSelect />
             <ThemeToggle />

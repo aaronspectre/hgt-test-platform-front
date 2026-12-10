@@ -243,9 +243,6 @@
 
   .skeleton { @apply animate-pulse rounded-control bg-sunken; }
 
-  /* The logo has navy lettering, so on dark surfaces it sits on a white plate */
-  .logo-plate { @apply inline-flex items-center rounded-control bg-white; }
-
   /* The two flames of the logo as fills: blue for progress and scores, orange for heat */
   .fill-brand-flame { background-image: linear-gradient(90deg, rgb(var(--c-brand)), rgb(var(--c-sky))); }
   .fill-orange-flame { background-image: linear-gradient(90deg, rgb(var(--c-flame)), rgb(var(--c-amber))); }
