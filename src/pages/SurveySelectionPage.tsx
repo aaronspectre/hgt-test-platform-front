@@ -16,6 +16,7 @@ import { ViolationRules } from '../components/ViolationRules';
 import { activeViolationRules, type ViolationRule } from '../utils/violations';
 import { accessMinutesLeft, formatTimeLeft } from '../utils/candidateAccess';
 import { useNow } from '../hooks/useNow';
+import { formatDateTime } from '../utils/format';
 
 type Survey = {
   id?: number;
@@ -29,14 +30,32 @@ type Survey = {
   user_attempts?: number;
   /** A session of this survey is still running: starting continues it */
   has_active_session?: boolean;
-  /** False once the attempts are used up and no moderator has granted another */
+  /** False once the attempts are used up (until attempts_back_at) */
   can_start?: boolean;
+  attempts_left?: number;
+  /** When used-up attempts all come back: 24 hours after the last test, unless a
+   *  moderator gives them back sooner; null while some are left */
+  attempts_back_at?: string | null;
   /** False when the bank holds fewer questions than this person's test needs: start is
    *  refused with code not_enough_questions (a running test still continues) */
   enough_questions?: boolean;
   violation_rules?: ViolationRule[];
   video_recording_enabled?: boolean;
 };
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** The attempts are used up and have not come back yet (by the page's clock) */
+const attemptsLocked = (survey: Survey | undefined, now: number): boolean => {
+  if (survey?.can_start !== false) return false;
+  const backAt = survey.attempts_back_at ? new Date(survey.attempts_back_at).getTime() : null;
+  return backAt === null || backAt > now;
+};
+
+/** "All attempts are used. They come back on 12.12.2026, 14:30, or ..." */
+const attemptsNote = (backAt: string | null | undefined, t: Translate): string => (
+  backAt ? t('surveySelection.attemptsBackAt', { time: formatDateTime(backAt) }) : t('surveySelection.attemptsUsed')
+);
 
 /** Time, questions and pass mark of a test, for its card and the start panel */
 const surveyFacts = (survey: Survey, t: (key: string, params?: Record<string, string | number>) => string) => [
@@ -130,9 +149,10 @@ const SurveySelectionPage: FC = () => {
         return;
       }
       console.log('Failed to start survey:', error);
-      const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      const data = (error as { response?: { data?: { code?: string; attempts_back_at?: string } } })?.response?.data;
+      const code = data?.code;
       if (code === 'max_attempts') {
-        setFaceVerificationError(t('surveySelection.attemptsUsed'));
+        setFaceVerificationError(attemptsNote(data?.attempts_back_at, t));
         surveysQuery.refetch();
         return;
       }
@@ -201,7 +221,7 @@ const SurveySelectionPage: FC = () => {
 
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
   const activeRules = activeViolationRules(selected?.violation_rules);
-  const attemptsUsed = selected?.can_start === false;
+  const attemptsUsed = attemptsLocked(selected, now);
   const bankTooSmall = !attemptsUsed && selected?.enough_questions === false;
   // A candidate's test ends with their access: say so when that comes before its time limit
   const accessLeft = me?.work_domain === 'candidate' ? accessMinutesLeft(me.candidate_expires_at, now) : null;
@@ -281,8 +301,8 @@ const SurveySelectionPage: FC = () => {
                             ))}
                           </span>
                         )}
-                        {survey.can_start === false && (
-                          <span className="mt-3 block text-[13px] font-medium text-bad">{t('surveySelection.attemptsUsed')}</span>
+                        {attemptsLocked(survey, now) && (
+                          <span className="mt-3 block text-[13px] font-medium text-bad">{attemptsNote(survey.attempts_back_at, t)}</span>
                         )}
                       </span>
 
@@ -368,7 +388,7 @@ const SurveySelectionPage: FC = () => {
                 {startSurvey.isPending ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
                 {selected?.has_active_session ? t('test.continue') : t('surveySelection.startTest')}
               </button>
-              {attemptsUsed && <p className="text-[13px] text-bad">{t('surveySelection.attemptsUsed')}</p>}
+              {attemptsUsed && <p className="text-[13px] text-bad">{attemptsNote(selected?.attempts_back_at, t)}</p>}
               {bankTooSmall && <p className="text-[13px] text-bad">{t('surveySelection.notEnoughQuestions')}</p>}
             </div>
           </Rise>

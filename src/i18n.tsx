@@ -995,6 +995,11 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар охиргисидан 24 соат ўтиб қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',
     ru: 'Все попытки этого теста использованы. Они вернутся через 24 часа после последней, или модератор может вернуть их раньше.'
   },
+  'surveySelection.attemptsBackAt': {
+    uz: "Bu testdagi barcha urinishlar ishlatilgan. Ular {time} da qaytadi yoki moderator ularni oldinroq qaytarishi mumkin.",
+    'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар {time} да қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',
+    ru: 'Все попытки этого теста использованы. Они вернутся {time}, или модератор может вернуть их раньше.'
+  },
   'surveySelection.notEnoughQuestions': {
     uz: "Bu testni boshlash uchun savollar bazasida savollar yetarli emas. Moderatorga murojaat qiling.",
     'uz-cyrl': 'Бу тестни бошлаш учун саволлар базасида саволлар етарли эмас. Модераторга мурожаат қилинг.',
