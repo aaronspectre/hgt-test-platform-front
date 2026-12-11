@@ -22,6 +22,7 @@ import type { ProctorRecordViolationCreateBody, ProctorUploadChunkCreateBody } f
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { customInstance } from './mutator/custom-instance';
 import { BASE_URL } from './config';
+import { TEST_PAGE_HEADER, testPageId } from '../utils/testPage';
 
 /** Violation type names as the API stores them. */
 export type ApiViolationType = 'no_face' | 'multiple_face' | 'one_face' | 'switch_tab';
@@ -67,16 +68,58 @@ export function reportPageLeft(sessionId: string) {
   body.append('session_id', sessionId);
   body.append('violation_type', 'switch_tab');
   const token = localStorage.getItem('accessToken');
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const pageId = testPageId();
+  if (pageId) headers[TEST_PAGE_HEADER] = pageId;
   try {
     void fetch(`${BASE_URL}/api/proctor/record-violation/`, {
       method: 'POST',
       body,
       keepalive: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers,
     }).catch(() => undefined);
   } catch {
     // Nothing can be done while the page closes
   }
+}
+
+/** Answer of POST /api/sessions/<id>/open-page/ and of the face check. */
+export type TestPageOpened = {
+  page_id?: string;
+  /** The face from the start of the test (face-api's 128 numbers): the camera is compared with it. */
+  face_descriptor?: number[] | null;
+};
+
+/** This page takes the running test over (one page at a time; utils/testPage.ts). */
+export function openTestPage(sessionId: string, pageId: string) {
+  return customInstance<TestPageOpened>({
+    url: `/api/sessions/${sessionId}/open-page/`,
+    method: 'POST',
+    data: { page_id: pageId },
+  });
+}
+
+/** 200 while this page holds the test; a 409 "opened_elsewhere" stops it (the interceptor). */
+export function checkTestPage(sessionId: string) {
+  return customInstance<{ this_page: boolean }>({
+    url: `/api/sessions/${sessionId}/page-check/`,
+    method: 'GET',
+  });
+}
+
+/** The face check at the start or when the test is continued: the photo and face-api's
+ *  measurements. The server keeps the first of both and answers with the start face. */
+export function verifyInitialFace(sessionId: string, faceImage: Blob, descriptor: number[] | null) {
+  const body = new FormData();
+  body.append('session_id', sessionId);
+  body.append('face_image', faceImage);
+  if (descriptor && descriptor.length > 0) body.append('face_descriptor', JSON.stringify(descriptor));
+  return customInstance<TestPageOpened & { status?: string; session_id?: string }>({
+    url: '/api/proctor/verify-initial/',
+    method: 'POST',
+    headers: { 'Content-Type': 'multipart/form-data' },
+    data: body,
+  });
 }
 
 /** Send what the face check saw; the backend stores it with the session. */

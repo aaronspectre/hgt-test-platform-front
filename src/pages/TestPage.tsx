@@ -4,6 +4,8 @@ import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/20/solid';
 import { ExamBar, type Option, QuestionCard, QuestionNavigator } from '../components/test';
 import {
+  checkTestPage,
+  openTestPage,
   recordViolation,
   reportPageLeft,
   useFinishSession,
@@ -18,10 +20,11 @@ import { handleAuthError } from '../api/auth';
 import { useI18n } from "../i18n.tsx";
 import { ConfirmationModal } from "../components/ConfirmationModal.tsx";
 import { FaceMonitoring, type ViolationType } from "../components/FaceMonitoring.tsx";
-import { ErrorBlock, Notice, Spinner } from "../components/ui";
+import { EmptyBlock, ErrorBlock, Notice, Spinner } from "../components/ui";
 import { useAuthStore } from "../stores/authStore";
 import { BASE_URL } from "../api/config";
 import { isRedirecting, leavePage, markClosing } from "../utils/leaveGuard";
+import { newPageId, OPENED_ELSEWHERE, setTestPage } from "../utils/testPage";
 
 type BuiltQuestion = {
   title: string;
@@ -123,8 +126,85 @@ const TestPage: FC = () => {
   // Face monitoring state
   const [isFaceMonitoringActive, setIsFaceMonitoringActive] = useState(false);
 
+  // One page at a time (owner, 2026-12-11: "only 1 session is allowed"; utils/testPage.ts).
+  // This page takes the test over before it asks for a question or turns the camera on, and
+  // the face from the start of the test, from the server, is the one the camera is compared
+  // with ("keeping starting face id reference"). Another page opening the test later stops
+  // this one: the server refuses its requests and it says so.
+  const [pageId] = useState(newPageId);
+  const [holdsTest, setHoldsTest] = useState(false);
+  const [openedElsewhere, setOpenedElsewhere] = useState(false);
+  const [pageError, setPageError] = useState(false);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    // Without the face check in this tab the page is sent away (the check below)
+    if (sessionStorage.getItem(`faceVerificationCompleted_${sessionId}`) !== 'true') return;
+    let cancelled = false;
+    setTestPage(pageId);
+    openTestPage(sessionId, pageId)
+      .then((opened) => {
+        if (cancelled) return;
+        const startFace = opened?.face_descriptor;
+        if (Array.isArray(startFace) && startFace.length > 0) {
+          setReferenceDescriptor(startFace);
+          sessionStorage.setItem('faceReferenceDescriptor', JSON.stringify(startFace));
+        }
+        setHoldsTest(true);
+      })
+      .catch((error) => {
+        if (cancelled || handleAuthError(error)) return;
+        if ((error as { response?: { data?: { code?: string } } })?.response?.data?.code === 'session_not_running') {
+          // The test has ended in the meantime
+          endTest();
+          localStorage.removeItem('currentSurveySession');
+          leavePage('/');
+          return;
+        }
+        setPageError(true);
+      });
+    return () => {
+      cancelled = true;
+      setTestPage(null);
+    };
+  }, [sessionId, pageId]);
+
+  useEffect(() => {
+    const stop = () => setOpenedElsewhere(true);
+    window.addEventListener(OPENED_ELSEWHERE, stop);
+    return () => window.removeEventListener(OPENED_ELSEWHERE, stop);
+  }, []);
+
+  useEffect(() => {
+    if (!openedElsewhere) return;
+    // Nothing more from this page: no camera, no leaving question, no report on closing.
+    // Continuing here means opening the test again from the list, after a face check.
+    allowLeaveRef.current = true;
+    setIsFaceMonitoringActive(false);
+    setTestPage(null);
+    if (sessionId) sessionStorage.removeItem(`faceVerificationCompleted_${sessionId}`);
+    sessionStorage.removeItem('faceReferenceDescriptor');
+  }, [openedElsewhere, sessionId]);
+
+  // A page that is idle or in the background learns it too: every 15 s, and when it is shown again
+  useEffect(() => {
+    if (!sessionId || !holdsTest || openedElsewhere) return;
+    const check = () => {
+      checkTestPage(sessionId).catch(() => undefined);
+    };
+    const timer = setInterval(check, 15_000);
+    const shown = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [sessionId, holdsTest, openedElsewhere]);
+
   // Get current question using the navigation endpoint - only call when we have valid data
-  const questionQuery = useGetQuestion(sessionId, current ?? undefined);
+  const questionQuery = useGetQuestion(holdsTest ? sessionId : undefined, current ?? undefined);
 
   // Get question data from the navigation endpoint
   const questionData = questionQuery.data as any;
@@ -236,13 +316,13 @@ const TestPage: FC = () => {
 
   // Start face monitoring when test begins (only if face verification was completed)
   useEffect(() => {
-    if (current !== null && !isExpired && sessionId) {
+    if (current !== null && !isExpired && sessionId && holdsTest && !openedElsewhere) {
       const isFaceVerificationCompleted = sessionStorage.getItem(`faceVerificationCompleted_${sessionId}`) === 'true';
       if (isFaceVerificationCompleted) {
         setIsFaceMonitoringActive(true);
       }
     }
-  }, [current, isExpired, sessionId]);
+  }, [current, isExpired, sessionId, holdsTest, openedElsewhere]);
 
   // Face monitoring handlers
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -677,8 +757,27 @@ const TestPage: FC = () => {
   const unansweredAtFinish = answeredFlags.filter((isAnswered, i) =>
     !isAnswered && !(i === order - 1 && hasAnswers)).length;
 
+  // Another window has the test now: this one says so and does nothing more
+  if (openedElsewhere) {
+    return (
+      <div className="mx-auto max-w-page px-4 py-10 sm:px-6">
+        <section className="panel max-w-xl" role="alert">
+          <EmptyBlock
+            title={t('test.openedElsewhereTitle')}
+            description={t('test.openedElsewhereText')}
+            action={(
+              <button type="button" className="btn btn-primary" onClick={() => leavePage('/')}>
+                {t('test.openedElsewhereBack')}
+              </button>
+            )}
+          />
+        </section>
+      </div>
+    );
+  }
+
   // Show error state
-  if (hasError) {
+  if (hasError || pageError) {
     return <ErrorBlock description={t('error.testData')} onRetry={() => window.location.reload()} />;
   }
 

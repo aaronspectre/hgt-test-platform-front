@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ClockIcon, FlagIcon, QueueListIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
 import { useSurveysList, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
-import { useProctorVerifyInitial, useStartSurvey } from '../api/surveys';
+import { useStartSurvey, verifyInitialFace } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
 import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
 import { useAuthStore } from '../stores/authStore';
@@ -41,7 +41,6 @@ const SurveySelectionPage: FC = () => {
   const {user} = useAuthStore();
   const [selectedSurvey, setSelectedSurvey] = useState<number | null>(null);
   const startSurvey = useStartSurvey();
-  const proctorVerifyInitial = useProctorVerifyInitial();
   // The profile as the server has it now (a moderator may have changed the access end)
   const { data: me } = useUsersMeRetrieve();
   const now = useNow();
@@ -149,23 +148,15 @@ const SurveySelectionPage: FC = () => {
       console.log('Failed to cache face reference descriptor', error);
     }
 
-    // Send sessionId and face_image to /api/proctor/verify-initial/ after successful verification
+    // Send the photo and the face's measurements to /api/proctor/verify-initial/. The server
+    // keeps the first of both: a test continued here is compared with the face it started
+    // with, not with the one just checked (owner, 2026-12-11: "keeping starting face id reference")
     if (pendingSessionId && faceImageBlob) {
       try {
-        const verifyResponse = await proctorVerifyInitial.mutateAsync({
-          data: {
-            session_id: pendingSessionId,
-            face_image: faceImageBlob,
-          },
-        });
-
-        // Handle response with status and session_id
-        if (verifyResponse) {
-          const responseData = verifyResponse as { status?: string; session_id?: string; };
-          console.log('Face verification sent successfully:', {
-            status: responseData.status,
-            session_id: responseData.session_id,
-          });
+        const verified = await verifyInitialFace(pendingSessionId, faceImageBlob, faceDescriptor);
+        const startFace = verified?.face_descriptor;
+        if (Array.isArray(startFace) && startFace.length > 0) {
+          sessionStorage.setItem('faceReferenceDescriptor', JSON.stringify(startFace));
         }
 
         // Mark face verification as completed

@@ -1200,6 +1200,21 @@ const dictionary: Dictionary = {
   },
   'test.submitAndFinish': {uz: 'Javob berish va yakunlash', 'uz-cyrl': 'Жавоб бериш ва якунлаш', ru: 'Ответить и завершить'},
   // Leaving a running test (REVIEW.md S6)
+  'test.openedElsewhereTitle': {
+    uz: 'Test boshqa oynada ochildi',
+    'uz-cyrl': 'Тест бошқа ойнада очилди',
+    ru: 'Тест открыт в другом окне'
+  },
+  'test.openedElsewhereText': {
+    uz: "Test bir vaqtda faqat bitta oynada ishlaydi. U boshqa oynada yoki boshqa kompyuterda ochildi va o'sha yerda davom etmoqda; bu yerda kamera o'chirildi. Testni shu yerda davom ettirish uchun uni testlar ro'yxatidan qayta oching: avval yuz tekshiruvidan o'tasiz.",
+    'uz-cyrl': 'Тест бир вақтда фақат битта ойнада ишлайди. У бошқа ойнада ёки бошқа компьютерда очилди ва ўша ерда давом этмоқда; бу ерда камера ўчирилди. Тестни шу ерда давом эттириш учун уни тестлар рўйхатидан қайта очинг: аввал юз текширувидан ўтасиз.',
+    ru: 'Тест идёт только в одном окне. Его открыли в другом окне или на другом компьютере, и он продолжается там; здесь камера выключена. Чтобы продолжить здесь, откройте тест снова из списка тестов: сначала будет проверка лица.'
+  },
+  'test.openedElsewhereBack': {
+    uz: 'Natijalarimga',
+    'uz-cyrl': 'Натижаларимга',
+    ru: 'К моим результатам'
+  },
   'test.leaveTitle': {uz: 'Testdan chiqasizmi?', 'uz-cyrl': 'Тестдан чиқасизми?', ru: 'Покинуть тест?'},
   'test.leaveText': {
     uz: "Test hali davom etmoqda va vaqt o'tib bormoqda. Test sahifasidan chiqish boshqa oynaga o'tish kabi qoidabuzarlik hisoblanadi.",

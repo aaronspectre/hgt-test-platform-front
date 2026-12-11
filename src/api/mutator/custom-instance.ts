@@ -7,6 +7,7 @@ import axios, {
 import { BASE_URL } from '../config';
 import { leavePage } from '../../utils/leaveGuard';
 import { rememberSignOutReason } from '../signOutReason';
+import { reportOpenedElsewhere, TEST_PAGE_HEADER, testPageId } from '../../utils/testPage';
 
 let instance: AxiosInstance | null = null;
 let isRefreshing = false;
@@ -48,6 +49,15 @@ function getInstance(): AxiosInstance {
       // Ignore language detection errors
     }
 
+    // The test page names itself: another page's requests for the test are refused
+    const pageId = testPageId();
+    if (pageId) {
+      if (!config.headers) {
+        config.headers = {} as AxiosRequestHeaders;
+      }
+      config.headers[TEST_PAGE_HEADER] = pageId;
+    }
+
     const token = localStorage.getItem('accessToken');
 
     if (token) {
@@ -77,6 +87,9 @@ function getInstance(): AxiosInstance {
     (response: AxiosResponse) => response,
     async (error) => {
       const originalRequest = error?.config;
+      if (error?.response?.status === 409 && error.response.data?.code === 'opened_elsewhere') {
+        reportOpenedElsewhere();
+      }
       if (
         (error?.response?.status === 401 ||
           error?.response?.data?.non_field_errors?.includes(
