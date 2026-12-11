@@ -75,10 +75,7 @@ The project includes a `deploy.sh` script for automated deployment to a remote s
 #### Prerequisites
 
 - SSH access to the deployment server
-- Server details configured in `deploy.sh`:
-  - Host: 213.230.125.34
-  - Port: 15211
-  - User: sysadmin2
+- The server's address, port and user, set in the deploy script (not written in the repo)
 
 #### Deploy to Production
 
