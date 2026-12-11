@@ -476,6 +476,7 @@ const dictionary: Dictionary = {
   'session.incorrectAnswers': {uz: 'Noto\'g\'ri javoblar', 'uz-cyrl': 'Нотўғри жавоблар', ru: 'Неправильные ответы'},
   'session.partialAnswers': {uz: 'Qisman to\'g\'ri', 'uz-cyrl': 'Қисман тўғри', ru: 'Частично верные'},
   'session.unansweredQuestions': {uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Без ответа'},
+  'session.answeredQuestions': {uz: 'Javob berilgan (test davom etmoqda)', 'uz-cyrl': 'Жавоб берилган (тест давом этмоқда)', ru: 'Есть ответ (тест идёт)'},
   'session.scorePoints': {uz: 'Ball', 'uz-cyrl': 'Балл', ru: 'Балл'},
   'session.questions': {uz: 'SAVOLLAR', 'uz-cyrl': 'САВОЛЛАР', ru: 'ВОПРОСЫ'},
   'session.questionTitle': {uz: 'SAVOL MATNI', 'uz-cyrl': 'САВОЛ МАТНИ', ru: 'ТЕКСТ ВОПРОСА'},
@@ -592,6 +593,7 @@ const dictionary: Dictionary = {
   'status.incorrect': {uz: 'Noto\'g\'ri', 'uz-cyrl': 'Нотўғри', ru: 'Неправильно'},
   'status.partial': {uz: 'Qisman to\'g\'ri', 'uz-cyrl': 'Қисман тўғри', ru: 'Частично верно'},
   'status.unanswered': {uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Нет ответа'},
+  'status.answered': {uz: 'Javob berilgan', 'uz-cyrl': 'Жавоб берилган', ru: 'Есть ответ'},
   'status.unknown': {uz: 'Noma\'lum', 'uz-cyrl': 'Номаълум', ru: 'Неизвестно'},
 
   // Common UI elements

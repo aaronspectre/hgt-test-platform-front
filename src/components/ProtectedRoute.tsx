@@ -5,7 +5,9 @@ import { useAuthStore } from '../stores/authStore';
 
 const ProtectedRoute: FC<{ children: ReactNode; }> = ({ children }) => {
   const location = useLocation();
-  const isAuthed = !!tokenStorage.access && tokenStorage.isAccessValid();
+  // Signed in while either token is good: the 1-hour access token is refreshed with the
+  // 7-day refresh token on the next call (REVIEW.md M5: people were signed out after an hour)
+  const isAuthed = tokenStorage.isAccessValid() || tokenStorage.isRefreshValid();
 
   if (!isAuthed) {
     useAuthStore.getState().setUser(null);

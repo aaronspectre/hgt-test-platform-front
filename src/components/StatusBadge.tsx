@@ -15,6 +15,8 @@ const TONE: Record<string, string> = {
 
   never_started: 'tag-info',
   active: 'tag-info',
+  // Answered in a test that still runs: not judged yet
+  answered: 'tag-info',
 
   started: 'tag-warn',
   in_progress: 'tag-warn',

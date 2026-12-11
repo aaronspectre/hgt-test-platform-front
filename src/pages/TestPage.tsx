@@ -134,7 +134,11 @@ const TestPage: FC = () => {
 
   // Handle loading and error states
   const isLoading = sessionQuery.isLoading || progressQuery.isLoading || questionQuery.isLoading;
-  const hasError = sessionQuery.error || progressQuery.error || questionQuery.error;
+  // An error only when there is nothing to show: a failed background refetch keeps the data
+  // it had, and taking the screen away stopped the camera and the recording (REVIEW.md M2)
+  const hasError = (sessionQuery.error && !sessionQuery.data)
+    || (progressQuery.error && !progressQuery.data)
+    || (questionQuery.error && !questionQuery.data);
 
   // Handle authentication errors from session queries
   useEffect(() => {
@@ -147,12 +151,24 @@ const TestPage: FC = () => {
   }, [sessionQuery.error, progressQuery.error, questionQuery.error]);
 
   // drive timer/expiration from API response
+  // The end comes from the server's own count of seconds left, from when its answer arrived:
+  // this computer's clock may be minutes off (REVIEW.md M3: 5 minutes fast ended the test 5
+  // minutes early). expires_at is the fallback for a server that does not send it.
   const expiresAtIso = (sessionData?.expires_at ?? progressData?.session?.expires_at) as string | undefined;
-  const expiresAtMs = useMemo(() => expiresAtIso ? new Date(expiresAtIso).getTime() : undefined, [expiresAtIso]);
+  const secondsLeft = sessionData?.seconds_left as number | undefined;
+  const answeredAt = sessionQuery.dataUpdatedAt;
+  const expiresAtMs = useMemo(() => {
+    if (typeof secondsLeft === 'number' && answeredAt) return answeredAt + secondsLeft * 1000;
+    return expiresAtIso ? new Date(expiresAtIso).getTime() : undefined;
+  }, [secondsLeft, answeredAt, expiresAtIso]);
 
-  // Get real start time from API response
+  // The start, as far before that end as the server has it (the progress bar)
   const startedAtIso = (sessionData?.started_at ?? progressData?.session?.started_at) as string | undefined;
-  const startedAtMs = useMemo(() => startedAtIso ? new Date(startedAtIso).getTime() : undefined, [startedAtIso]);
+  const startedAtMs = useMemo(() => {
+    if (!startedAtIso) return undefined;
+    if (!expiresAtIso || !expiresAtMs) return new Date(startedAtIso).getTime();
+    return expiresAtMs - (new Date(expiresAtIso).getTime() - new Date(startedAtIso).getTime());
+  }, [startedAtIso, expiresAtIso, expiresAtMs]);
 
   useEffect(() => {
     if (!expiresAtMs) return;

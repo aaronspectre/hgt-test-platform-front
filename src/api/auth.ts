@@ -10,6 +10,18 @@ import { leavePage } from '../utils/leaveGuard'
 
 export type Tokens = { access: string; refresh: string }
 
+/** Whether a JWT has not run out yet, by its own "exp" (a token without one counts as good). */
+function tokenStillGood(token: string): boolean {
+  if (!token) return false
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1] || ''))
+    if (typeof payload?.exp !== 'number') return true
+    return payload.exp * 1000 > Date.now()
+  } catch {
+    return false
+  }
+}
+
 export const tokenStorage = {
   get access() {
     return localStorage.getItem('accessToken') || ''
@@ -18,15 +30,12 @@ export const tokenStorage = {
     return localStorage.getItem('refreshToken') || ''
   },
   isAccessValid(): boolean {
-    const t = this.access
-    if (!t) return false
-    try {
-      const payload = JSON.parse(atob(t.split('.')[1] || ''))
-      if (typeof payload?.exp !== 'number') return true
-      return payload.exp * 1000 > Date.now()
-    } catch {
-      return false
-    }
+    return tokenStillGood(this.access)
+  },
+  /** The 7-day refresh token: while it is good, a run-out access token is refreshed on the
+   *  next call to the server (src/api/mutator/custom-instance.ts). */
+  isRefreshValid(): boolean {
+    return tokenStillGood(this.refresh)
   },
   setTokens(tokens?: Tokens) {
     if (!tokens) {
