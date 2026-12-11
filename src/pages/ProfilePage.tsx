@@ -12,7 +12,7 @@ import { EmptyBlock, ErrorBlock, Meta, Notice, Page, ScoreMeter } from '../compo
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
 import { formatDate } from '../utils/format';
-import { pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { endNoteKey, pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
 // Type for session data from the API
 interface Session {
@@ -113,6 +113,8 @@ const ProfilePage: FC = () => {
   const lastSessionScore = lastCompletedSession?.score ?? 0;
   const lastVerdict = verdictOf(lastCompletedSession);
   const lastPoints = pointsOf(lastCompletedSession);
+  // Why it ended, when that matters: ran out of time, or failed for violations whatever the score
+  const lastEndNote = endNoteKey(lastCompletedSession);
 
   const name = me?.name || user?.name || '';
   const position = positionOf(me, lang);
@@ -243,6 +245,7 @@ const ProfilePage: FC = () => {
                 {lastPoints && (
                   <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', lastPoints)}</p>
                 )}
+                {lastEndNote && <p className="mt-2 text-xs leading-snug text-ink-3">{t(lastEndNote)}</p>}
                 <ScoreMeter score={lastSessionScore} passMark={lastCompletedSession.survey?.passing_score} className="mt-5" />
 
                 {lastTotalQuestions > 0 && (
