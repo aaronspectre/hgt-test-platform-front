@@ -2,11 +2,13 @@ import type { FC } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowPathIcon } from '@heroicons/react/20/solid';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
 import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
+import { MODERATOR_USERS_KEY } from '../api/moderator';
 import { Notice, Page, Spinner } from '../components/ui';
 import { formatDateTime } from '../utils/format';
 
@@ -28,6 +30,7 @@ type ServerErrors = {
   access_hours?: string[];
   name?: string[];
   password?: string[];
+  non_field_errors?: string[];
 };
 
 // The backend's limits for a candidate's access: an hour to a month (30 days)
@@ -43,6 +46,7 @@ const accessHours = (amount: string, unit: AccessUnit): number | null => {
 const CreateCandidatePage: FC = () => {
   const {t} = useI18n();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: me } = useUsersMeRetrieve();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -72,22 +76,26 @@ const CreateCandidatePage: FC = () => {
   // Generate secure password
   const generatePassword = () => {
     const length = 12;
-    const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-    let generatedPassword = '';
+    const lower = 'abcdefghijklmnopqrstuvwxyz';
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const digits = '0123456789';
+    const special = '!@#$%^&*';
+    const charset = lower + upper + digits + special;
+    // From the browser's cryptographic generator, as on the registration form; Math.random
+    // is predictable (REVIEW.md L25)
+    const randomIndex = (size: number) => crypto.getRandomValues(new Uint32Array(1))[0] % size;
+    const pick = (chars: string) => chars[randomIndex(chars.length)];
 
-    // Ensure at least one of each type
-    generatedPassword += 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]; // lowercase
-    generatedPassword += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)]; // uppercase
-    generatedPassword += '0123456789'[Math.floor(Math.random() * 10)]; // number
-    generatedPassword += '!@#$%^&*'[Math.floor(Math.random() * 8)]; // special
+    // At least one of each kind, the rest from all of them
+    const chars = [pick(lower), pick(upper), pick(digits), pick(special)];
+    while (chars.length < length) chars.push(pick(charset));
 
-    // Fill the rest
-    for (let i = generatedPassword.length; i < length; i++) {
-      generatedPassword += charset[Math.floor(Math.random() * charset.length)];
+    // Shuffle (Fisher–Yates), so the four fixed kinds are not always in front
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = randomIndex(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
     }
-
-    // Shuffle
-    generatedPassword = generatedPassword.split('').sort(() => Math.random() - 0.5).join('');
+    const generatedPassword = chars.join('');
 
     setValue('password', generatedPassword, {shouldDirty: true});
     setValue('confirmPassword', generatedPassword, {shouldDirty: true});
@@ -136,12 +144,18 @@ const CreateCandidatePage: FC = () => {
         },
       });
 
+      // The employees list is kept for a few minutes: it has to show the new candidate now
+      queryClient.invalidateQueries({ queryKey: [MODERATOR_USERS_KEY] });
+
       // Show success message and navigate back
       alert(t(result?.reactivated ? 'mod.candidate.reactivated' : 'admin.candidateCreatedSuccess'));
       navigate('/admin/employees');
     } catch (error) {
-      const errorData = (error as { response?: { data?: ServerErrors } })?.response?.data;
-      if (errorData) {
+      const errorData = (error as { response?: { data?: ServerErrors | string } })?.response?.data;
+      // Anything else (a list of general errors, a server error page) still says the candidate
+      // was not created: before, such an answer showed nothing at all (REVIEW.md L20)
+      if (errorData && typeof errorData === 'object' && (errorData.error || errorData.pinfl
+        || errorData.access_hours || errorData.name || errorData.password || errorData.detail)) {
         if (errorData.error) {
           setError('root', {type: 'server', message: errorData.error});
         } else if (errorData.pinfl || errorData.access_hours) {
@@ -155,7 +169,8 @@ const CreateCandidatePage: FC = () => {
           setError('root', {type: 'server', message: errorData.detail});
         }
       } else {
-        setError('root', {type: 'server', message: t('admin.candidateCreateError')});
+        const general = errorData && typeof errorData === 'object' ? errorData.non_field_errors?.[0] : undefined;
+        setError('root', {type: 'server', message: general || t('admin.candidateCreateError')});
       }
     } finally {
       setIsSubmitting(false);

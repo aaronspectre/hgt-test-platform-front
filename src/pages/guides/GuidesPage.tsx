@@ -131,12 +131,15 @@ const FileRow: FC<{
     if (!url) return;
     try {
       const res = await fetch(url);
+      // An error page is not saved as the file: the browser opens the address instead (REVIEW.md L21)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      const ext = resource.file_extension ? `.${resource.file_extension}` : '';
-      a.download = `${resource.title}${ext}`;
+      // The server sends the extension with its dot (".pdf"): one dot, not "Title..pdf"
+      const extension = (resource.file_extension ?? '').replace(/^\.+/, '');
+      a.download = extension ? `${resource.title}.${extension}` : (resource.title ?? '');
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

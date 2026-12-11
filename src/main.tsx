@@ -9,6 +9,7 @@ import { I18nProvider } from './i18n.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 import RegisterPage from './pages/RegisterPage.tsx';
 import ProtectedRoute from './components/ProtectedRoute.tsx';
+import ModeratorRoute from './components/ModeratorRoute.tsx';
 import AuthLayout from './layouts/AuthLayout.tsx';
 import CertificateLayout from './layouts/CertificateLayout.tsx';
 import { RouteError } from './components/RouteError.tsx';
@@ -54,14 +55,18 @@ const router = createBrowserRouter([
       {
         path: 'admin/employees', element: (
           <ProtectedRoute>
-            <AdminEmployeesPage />
+            <ModeratorRoute>
+              <AdminEmployeesPage />
+            </ModeratorRoute>
           </ProtectedRoute>
         )
       },
       {
         path: 'admin/create-candidate', element: (
           <ProtectedRoute>
-            <CreateCandidatePage />
+            <ModeratorRoute>
+              <CreateCandidatePage />
+            </ModeratorRoute>
           </ProtectedRoute>
         )
       },

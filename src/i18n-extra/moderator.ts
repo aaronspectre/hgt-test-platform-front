@@ -16,6 +16,12 @@ const strings: Record<string, Entry> = {
     ru: 'Логин, ПИНФЛ или имя',
   },
   'mod.filter.reset': { uz: 'Tozalash', 'uz-cyrl': 'Тозалаш', ru: 'Сбросить' },
+  // A test switched off in the admin: still listed, for the results it already has
+  'mod.filter.switchedOff': {
+    uz: "{title} (o'chirilgan)",
+    'uz-cyrl': '{title} (ўчирилган)',
+    ru: '{title} (отключён)',
+  },
   'mod.found': { uz: 'Topildi: {count}', 'uz-cyrl': 'Топилди: {count}', ru: 'Найдено: {count}' },
   // A moderator marked read-only: sees everything, changes nothing
   'mod.readOnly': { uz: "Faqat ko'rish", 'uz-cyrl': 'Фақат кўриш', ru: 'Только просмотр' },

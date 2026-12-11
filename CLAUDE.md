@@ -38,8 +38,9 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - `config.ts` — `BASE_URL` from `VITE_PUBLIC_API_URL` env var (defaults to `https://api.malaka.hududgaz.uz`)
 - `generated/` — **DO NOT EDIT** — Orval auto-generates `respondentWebAPI.ts` and `models/` from `swagger.json`. Orval config in `orval.config.cjs` uses `react-query` client mode with `customInstance` mutator. Swagger source: `https://api.savollar.leetcode.uz/api/schema/?format=json`
 - `mutator/custom-instance.ts` — Axios instance with request interceptor (adds JWT Bearer token + Accept-Language header) and response interceptor (automatic 401 → token refresh with queued retry, redirects to `/login` on refresh failure)
-- `auth.ts` — Auth hooks (`usePasswordLogin`, `useRegister`, `useRefresh`) and `tokenStorage` helper for JWT access/refresh in localStorage. Also exports `logout()` and `handleAuthError()`
-- `moderator.ts` — Wrapper hooks for moderator/admin API endpoints (`useModeratorUsers`, `useModeratorSurveys`, `useModeratorUserDetails`)
+- `auth.ts` — Auth hooks (`usePasswordLogin`, `useRegister`, `useRefresh`) and `tokenStorage` helper for JWT access/refresh in localStorage. Also exports `logout()` and `handleAuthError()`. `logout()` first sends `POST /api/auth/logout/` with the refresh token (a keepalive `fetch`, not awaited, errors ignored): the server revokes that token and clears the private-media cookies; signing out never waits for it
+- `moderator.ts` — Wrapper hooks for moderator/admin API endpoints (`useModeratorUsers`, `useModeratorSurveys`, `useModeratorUserDetails`, `useModeratorUserSessionDetails`). The language is part of their query keys (the server translates titles per `Accept-Language`, which the generated keys do not include), so switching it fetches again. The whole employees list is kept 5 minutes and not refetched on window focus; a page that changes an employee invalidates `MODERATOR_USERS_KEY`
+- Choices of a test question are shown in the order the server sends (it shuffles them); `useGetQuestion` keeps a question 5 minutes (`QUESTION_STALE_MS`) and the test page prefetches the neighbours with the generated query options, into the same cache entry
 - The generated client was not regenerated after 2026-12 and still has hooks for endpoints the backend removed (`/api/auth/send-otp/`, `/api/auth/login/`, user update routes); do not use those
 
 **Authentication Flow**:
@@ -54,7 +55,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - Auth routes under `<AuthLayout>`: `/login`, `/register`
 - Certificate route under `<CertificateLayout>`: `/certificate/:id`
 - All main app routes are wrapped with `<ProtectedRoute>`
-- Admin routes (`/admin/*`) use moderator API endpoints; access is gated by `user.is_moderator` flag
+- Admin routes (`/admin/*`) use moderator API endpoints and are also wrapped in `<ModeratorRoute>`, which asks `/api/users/me/` and sends anyone who is not a moderator to `/`
 
 **i18n** (`src/i18n.tsx`):
 - Large inline dictionary object with keys like `'profile.title'`, `'test.submit'`; newer strings are grouped by area in `src/i18n-extra/*.ts` and merged into the same dictionary

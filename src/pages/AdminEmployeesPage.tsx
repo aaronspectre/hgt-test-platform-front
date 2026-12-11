@@ -1,8 +1,9 @@
 import type { FC, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDownTrayIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
-import { useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
+import { MODERATOR_USERS_KEY, useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
 import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import type { ModeratorUsersRetrieve200 } from '../api/generated/models';
 import { useI18n } from '../i18n';
@@ -12,7 +13,7 @@ import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { Avatar, EmptyBlock, ErrorBlock, LoadingBlock, Modal, Notice, Page, Spinner } from '../components/ui';
 import { useDebounce } from '../hooks/useDebounce';
-import { formatDate, formatDateTime } from '../utils/format';
+import { formatDate, formatDateTime, localDayStamp } from '../utils/format';
 import { VERDICT_TAG, formatPoints, verdictOf } from '../utils/score';
 
 /** A row of the employees list, as far as this page reads it */
@@ -60,7 +61,8 @@ type EmployeeDetails = Omit<ModeratorUsersRetrieve200, 'survey_history' | 'total
   total_statistics?: Record<string, unknown>;
 };
 
-type SurveyOption = { id?: number; title?: string };
+// is_active false: a switched-off test, still listed for its past results
+type SurveyOption = { id?: number; title?: string; is_active?: boolean };
 
 /** 80 stays 80, 73.9575 becomes 73.96 */
 const formatScore = (value: unknown): string => {
@@ -97,6 +99,7 @@ const AdminEmployeesPage: FC = () => {
 
   // Fetch surveys list for filter dropdown
   const surveysQuery = useModeratorSurveys();
+  const queryClient = useQueryClient();
   const usersData = usersQuery.data as unknown as EmployeesResponse;
   const users: Employee[] = (Array.isArray(usersData) ? usersData : usersData?.results) || [];
   // The server sends one page of the list; `count` is how many employees match in all
@@ -129,6 +132,8 @@ const AdminEmployeesPage: FC = () => {
     try {
       await customInstance({ method: 'POST', url: `/api/moderator/users/${selectedUserId}/end-candidate-access/` });
       await userDetailsQuery.refetch();
+      // The list is kept for a few minutes (REVIEW.md L26): it has to show the change now
+      queryClient.invalidateQueries({ queryKey: [MODERATOR_USERS_KEY] });
       setConfirmEndFor(null);
     } catch {
       setEndAccessFailed(true);
@@ -193,7 +198,8 @@ const AdminEmployeesPage: FC = () => {
       const url = window.URL.createObjectURL(response);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `employees_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+      // The day here, not in UTC: before 05:00 in Tashkent the file had yesterday's date (REVIEW.md L24)
+      link.download = `employees_export_${localDayStamp()}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -415,7 +421,9 @@ const AdminEmployeesPage: FC = () => {
           >
             <option value="">{t('admin.allSurveys')}</option>
             {surveys.map((survey) => (
-              <option key={survey.id} value={survey.id}>{survey.title}</option>
+              <option key={survey.id} value={survey.id}>
+                {survey.is_active === false ? t('mod.filter.switchedOff', { title: survey.title ?? '' }) : survey.title}
+              </option>
             ))}
           </select>
         </div>

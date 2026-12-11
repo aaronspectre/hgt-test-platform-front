@@ -307,6 +307,8 @@ const SessionDetailsPage: FC = () => {
   const isModerator = !!userQuery.data?.is_moderator;
 
   const sessionQuery = useModeratorUserSessionDetails(id, { enabled: isModerator });
+  const sessionStatus = (sessionQuery.data as SessionDetails | undefined)?.session?.status;
+  const sessionRunning = sessionStatus === 'started' || sessionStatus === 'in_progress';
 
   // Fetch violations data
   const violationsQuery = useModeratorUsersSessionViolationsRetrieve(id || '', {
@@ -326,10 +328,18 @@ const SessionDetailsPage: FC = () => {
       });
     },
     enabled: !!id && isModerator,
+    // 404 means the test has no recording (yet): asking again at once changes nothing
+    retry: (count, error) => (error as { response?: { status?: number } })?.response?.status !== 404 && count < 3,
     // Ask again while the recording is still coming in or being made
     refetchInterval: (query) => {
       const state = query.state.data?.status;
-      return state === 'processing' ? 5000 : state === 'recording' ? 30000 : false;
+      if (state === 'processing') return 5000;
+      if (state === 'recording') return 30000;
+      // A test that has just started has no pieces yet, and the server answers "no recording":
+      // that was never asked again, so the recording did not appear (REVIEW.md L23)
+      const failure = query.state.error as { response?: { status?: number; data?: { code?: string } } } | null;
+      return sessionRunning && failure?.response?.status === 404 && failure.response.data?.code === 'no_recording'
+        ? 30000 : false;
     },
   });
   const recordingVideoRef = useRef<HTMLVideoElement>(null);

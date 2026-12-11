@@ -18,6 +18,10 @@ export const formatDateTime = (iso?: string | null): string => {
   return `${formatDate(iso)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+/** 2026-12-09 — today in the computer's own time zone, for file names. */
+export const localDayStamp = (date: Date = new Date()): string =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
 // Month names are written out here: the browser that renders the certificate PDF has no Uzbek
 // month names, and Intl printed the date as "2026 M12 7"
 const MONTHS: Record<LanguageCode, readonly string[]> = {

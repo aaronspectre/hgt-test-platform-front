@@ -6,6 +6,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../stores/authStore'
 import { refreshInstance } from './mutator/custom-instance'
+import { BASE_URL } from './config'
 import { leavePage } from '../utils/leaveGuard'
 
 export type Tokens = { access: string; refresh: string }
@@ -94,8 +95,29 @@ export function useRefresh() {
   })
 }
 
+/**
+ * Tells the server this sign-in is over: it revokes the refresh token and clears the
+ * moderators' cookies for the private media (REVIEW.md L5). Best effort: sent without waiting,
+ * kept alive through the page change, and signing out never depends on it.
+ */
+const endSessionOnServer = (refresh: string) => {
+  if (!refresh || typeof fetch === 'undefined') return;
+  try {
+    fetch(`${BASE_URL}/api/auth/logout/`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    }).catch(() => undefined);
+  } catch {
+    // Signing out goes on regardless
+  }
+};
+
 // Logout function
 export const logout = () => {
+  endSessionOnServer(tokenStorage.refresh);
+
   // Clear tokens and user data
   tokenStorage.clear();
   useAuthStore.getState().setUser(null);
