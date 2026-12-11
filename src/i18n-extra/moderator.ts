@@ -108,6 +108,34 @@ const strings: Record<string, Entry> = {
   },
   'mod.candidate.accessUntil': { uz: 'Kirish muddati', 'uz-cyrl': 'Кириш муддати', ru: 'Доступ до' },
   'mod.candidate.accessEnded': { uz: 'yopilgan', 'uz-cyrl': 'ёпилган', ru: 'закрыт' },
+  // ---- Attempts per test (owner, 2026-12-11) ----
+  'mod.attempts.title': { uz: 'Urinishlar', 'uz-cyrl': 'Уринишлар', ru: 'Попытки' },
+  'mod.attempts.hint': {
+    uz: "Barcha urinishlar ishlatilgach, ular oxirgisidan 24 soat o'tib o'zi qaytadi.",
+    'uz-cyrl': 'Барча уринишлар ишлатилгач, улар охиргисидан 24 соат ўтиб ўзи қайтади.',
+    ru: 'Когда все попытки использованы, они сами возвращаются через 24 часа после последней.',
+  },
+  'mod.attempts.used': {
+    uz: 'Ishlatilgan: {used} / {limit}',
+    'uz-cyrl': 'Ишлатилган: {used} / {limit}',
+    ru: 'Использовано: {used} из {limit}',
+  },
+  'mod.attempts.backAt': {
+    uz: 'Urinishlar tugagan. Ular {time} da qaytadi.',
+    'uz-cyrl': 'Уринишлар тугаган. Улар {time} да қайтади.',
+    ru: 'Попытки исчерпаны. Они вернутся {time}.',
+  },
+  'mod.attempts.lastReset': {
+    uz: 'Qaytarilgan: {time} ({name})',
+    'uz-cyrl': 'Қайтарилган: {time} ({name})',
+    ru: 'Возвращены: {time} ({name})',
+  },
+  'mod.attempts.reset': { uz: 'Urinishlarni qaytarish', 'uz-cyrl': 'Уринишларни қайтариш', ru: 'Вернуть попытки' },
+  'mod.attempts.resetFailed': {
+    uz: "Urinishlarni qaytarib bo'lmadi. Qayta urinib ko'ring.",
+    'uz-cyrl': 'Уринишларни қайтариб бўлмади. Қайта уриниб кўринг.',
+    ru: 'Не удалось вернуть попытки. Попробуйте ещё раз.',
+  },
   'mod.candidate.endAccess': { uz: 'Kirishni hozir yopish', 'uz-cyrl': 'Киришни ҳозир ёпиш', ru: 'Закрыть доступ сейчас' },
   'mod.candidate.endAccessTitle': {
     uz: 'Kandidatning kirishini yopasizmi?',

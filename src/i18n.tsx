@@ -990,9 +990,9 @@ const dictionary: Dictionary = {
     ru: 'Начать тест'
   },
   'surveySelection.attemptsUsed': {
-    uz: 'Bu test uchun urinishlar tugagan. Yana topshirish uchun moderatorga murojaat qiling.',
-    'uz-cyrl': 'Бу тест учун уринишлар тугаган. Яна топшириш учун модераторга мурожаат қилинг.',
-    ru: 'Попытки для этого теста исчерпаны. Чтобы пройти его ещё раз, обратитесь к модератору.'
+    uz: "Bu testdagi barcha urinishlar ishlatilgan. Ular oxirgisidan 24 soat o'tib qaytadi yoki moderator ularni oldinroq qaytarishi mumkin.",
+    'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар охиргисидан 24 соат ўтиб қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',
+    ru: 'Все попытки этого теста использованы. Они вернутся через 24 часа после последней, или модератор может вернуть их раньше.'
   },
   'surveySelection.notEnoughQuestions': {
     uz: "Bu testni boshlash uchun savollar bazasida savollar yetarli emas. Moderatorga murojaat qiling.",

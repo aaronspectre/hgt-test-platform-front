@@ -54,11 +54,24 @@ type HistoryItem = {
   started_at?: string | null;
 };
 
+/** A person's attempts at one test: `limit` in a row; once all are used they come back
+ *  24 hours after the last one (`back_at`), or when a moderator gives them back */
+type AttemptsItem = {
+  survey: { id: number; title: string; is_active: boolean };
+  limit: number;
+  used: number;
+  left: number;
+  back_at: string | null;
+  last_reset_at: string | null;
+  last_reset_by: string | null;
+};
+
 type EmployeeDetails = Omit<ModeratorUsersRetrieve200, 'survey_history' | 'total_statistics'> & {
   status?: string;
   employee_data?: { position?: string; branch?: string } | null;
   survey_history?: HistoryItem[];
   total_statistics?: Record<string, unknown>;
+  attempts?: AttemptsItem[];
 };
 
 // is_active false: a switched-off test, still listed for its past results
@@ -83,6 +96,9 @@ const AdminEmployeesPage: FC = () => {
   const [confirmEndFor, setConfirmEndFor] = useState<number | null>(null);
   const [endingAccess, setEndingAccess] = useState(false);
   const [endAccessFailed, setEndAccessFailed] = useState(false);
+  // "Give attempts back": the test being given back now, and one that failed
+  const [resettingSurvey, setResettingSurvey] = useState<number | null>(null);
+  const [resetFailedFor, setResetFailedFor] = useState<number | null>(null);
 
   // Debounce search input to avoid too many API calls
   const debouncedSearch = useDebounce(search, 500);
@@ -118,6 +134,7 @@ const AdminEmployeesPage: FC = () => {
   const selectedUserBranch = selectedUser?.employee_data?.branch || selectedUser?.branch;
   const selectedUserPosition = selectedUser?.employee_data?.position || selectedUser?.position;
   const selectedUserHistory = selectedUser?.survey_history || [];
+  const selectedUserAttempts = selectedUser?.attempts || [];
   // A read-only moderator gets no buttons that change things
   const { data: me } = useUsersMeRetrieve();
   const readOnly = !!me?.is_readonly;
@@ -139,6 +156,25 @@ const AdminEmployeesPage: FC = () => {
       setEndAccessFailed(true);
     } finally {
       setEndingAccess(false);
+    }
+  };
+
+  // All of a person's attempts at a test back at once, without the 24 hours
+  const resetAttempts = async (surveyId: number) => {
+    if (!selectedUserId) return;
+    setResettingSurvey(surveyId);
+    setResetFailedFor(null);
+    try {
+      await customInstance({
+        method: 'POST',
+        url: `/api/moderator/users/${selectedUserId}/reset-attempts/`,
+        data: { survey_id: surveyId },
+      });
+      await userDetailsQuery.refetch();
+    } catch {
+      setResetFailedFor(surveyId);
+    } finally {
+      setResettingSurvey(null);
     }
   };
 
@@ -542,6 +578,58 @@ const AdminEmployeesPage: FC = () => {
                     </div>
                   ))}
                 </dl>
+              </section>
+            )}
+
+            {/* Attempts per test, and giving them back (owner, 2026-12-11) */}
+            {selectedUserAttempts.length > 0 && (
+              <section aria-labelledby="employee-attempts-title">
+                <h3 id="employee-attempts-title" className="small-label">{t('mod.attempts.title')}</h3>
+                <p className="mb-2 mt-1 text-[13px] text-ink-2">{t('mod.attempts.hint')}</p>
+                <ul className="divide-y divide-line rounded-control border border-line text-sm">
+                  {selectedUserAttempts.map((item) => (
+                    <li key={item.survey.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {item.survey.is_active
+                            ? item.survey.title
+                            : t('mod.filter.switchedOff', { title: item.survey.title })}
+                        </p>
+                        <p className="mt-0.5 tabular-nums text-[13px] text-ink-2">
+                          {t('mod.attempts.used', { used: item.used, limit: item.limit })}
+                        </p>
+                        {item.left === 0 && item.back_at && (
+                          <p className="mt-0.5 tabular-nums text-[13px] text-bad">
+                            {t('mod.attempts.backAt', { time: formatDateTime(item.back_at) })}
+                          </p>
+                        )}
+                        {item.last_reset_at && (
+                          <p className="mt-0.5 tabular-nums text-xs text-ink-3">
+                            {t('mod.attempts.lastReset', {
+                              time: formatDateTime(item.last_reset_at),
+                              name: item.last_reset_by || '—',
+                            })}
+                          </p>
+                        )}
+                        {resetFailedFor === item.survey.id && (
+                          <p className="field-error" role="alert">{t('mod.attempts.resetFailed')}</p>
+                        )}
+                      </div>
+                      {!readOnly && item.used > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={resettingSurvey !== null}
+                          aria-busy={resettingSurvey === item.survey.id}
+                          onClick={() => resetAttempts(item.survey.id)}
+                        >
+                          {resettingSurvey === item.survey.id && <Spinner className="h-4 w-4" />}
+                          {t('mod.attempts.reset')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 
