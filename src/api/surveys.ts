@@ -176,6 +176,13 @@ export function useSessionDetails(sessionId?: string) {
   });
 }
 
+/**
+ * How long a question once fetched is used as it is. Its text, choices and neighbours do not
+ * change during a test, and the answer on screen is kept by the test page itself; the test
+ * page prefetches the next and the previous question into the same cache (REVIEW.md L16).
+ */
+export const QUESTION_STALE_MS = 5 * 60 * 1000;
+
 export function useGetQuestion(sessionId?: string, order?: number) {
   return useSessionsGetQuestionRetrieve(
     sessionId ?? '',
@@ -183,6 +190,7 @@ export function useGetQuestion(sessionId?: string, order?: number) {
     {
       query: {
         enabled: !!sessionId && !!order && order > 0,
+        staleTime: QUESTION_STALE_MS,
         retry: 1, // Only retry once on failure
         retryDelay: 1000, // Wait 1 second before retry
       },

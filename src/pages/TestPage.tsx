@@ -6,6 +6,7 @@ import { ExamBar, type Option, QuestionCard, QuestionNavigator } from '../compon
 import {
   checkTestPage,
   openTestPage,
+  QUESTION_STALE_MS,
   recordViolation,
   reportPageLeft,
   useFinishSession,
@@ -15,7 +16,10 @@ import {
   useSubmitAnswer
 } from '../api/surveys';
 import { useQueryClient } from '@tanstack/react-query';
-import { customInstance } from '../api/mutator/custom-instance';
+import {
+  getCurrentSessionRetrieveQueryKey,
+  getSessionsGetQuestionRetrieveQueryOptions,
+} from '../api/generated/respondentWebAPI';
 import { handleAuthError } from '../api/auth';
 import { useI18n } from "../i18n.tsx";
 import { ConfirmationModal } from "../components/ConfirmationModal.tsx";
@@ -38,6 +42,9 @@ type BuiltQuestion = {
   sourceQuestion: any;
 };
 
+
+/** From how long before the end an answer on screen is sent by itself, without a button. */
+const SAVE_BEFORE_END_MS = 4000;
 
 /** An answer as text, so the one on screen can be compared with the one the server holds. */
 const answerSignature = (isOpen: boolean, letters: string[], text: string) =>
@@ -72,10 +79,19 @@ const TestPage: FC = () => {
   // the test in this tab is caught as a face mismatch. It goes when the test ends (endTest,
   // handleTestTermination); a new tab has none and asks for the face check again.
   const allowLeaveRef = useRef(false);
-  /** The test is over: forget its face and let the page go without asking. */
+  /**
+   * The test is over: forget its face and its face check, and let the page go without asking.
+   * With the check still marked done, the start page sent the person straight back to the
+   * finished test, which then reloaded the whole site to leave it (REVIEW.md L13).
+   */
+  const endedTestRef = useRef<{ sessionId?: string; queryClient: typeof queryClient }>({ queryClient });
   const endTest = () => {
     allowLeaveRef.current = true;
     sessionStorage.removeItem('faceReferenceDescriptor');
+    const { sessionId: ended, queryClient: cache } = endedTestRef.current;
+    if (ended) sessionStorage.removeItem(`faceVerificationCompleted_${ended}`);
+    // The start page must ask the server again, not trust a running test it saw earlier
+    cache.removeQueries({ queryKey: getCurrentSessionRetrieveQueryKey() });
   };
 
   // Get sessionId from URL params or localStorage
@@ -94,6 +110,9 @@ const TestPage: FC = () => {
       return undefined;
     }
   }, [searchParams]);
+  useEffect(() => {
+    endedTestRef.current = { sessionId, queryClient };
+  }, [sessionId, queryClient]);
 
   // Use session details endpoint when we have a sessionId, fallback to progress endpoint
   const sessionQuery = useSessionDetails(sessionId);
@@ -158,7 +177,7 @@ const TestPage: FC = () => {
           // The test has ended in the meantime
           endTest();
           localStorage.removeItem('currentSurveySession');
-          leavePage('/');
+          navigate('/', { replace: true });
           return;
         }
         setPageError(true);
@@ -167,7 +186,7 @@ const TestPage: FC = () => {
       cancelled = true;
       setTestPage(null);
     };
-  }, [sessionId, pageId]);
+  }, [sessionId, pageId, navigate]);
 
   useEffect(() => {
     const stop = () => setOpenedElsewhere(true);
@@ -292,12 +311,12 @@ const TestPage: FC = () => {
     if (sessionStatus && finishedStatuses.includes(sessionStatus)) {
       console.log(`Session ${sessionId} is already ${sessionStatus}, redirecting to profile`);
       hasCheckedStatusRef.current = true;
-      // Clear session data to prevent auto-redirect loop
+      // Forget the test, so the start page does not send the person back here. Leaving within
+      // the app, not with a full reload: a reload cut off the last piece of the recording,
+      // still being sent after the test ended (REVIEW.md L13)
       localStorage.removeItem('currentSurveySession');
-      sessionStorage.removeItem(`faceVerificationCompleted_${sessionId}`);
-      // Use window.location to break the React Router navigation cycle
       endTest();
-      leavePage('/');
+      navigate('/', { replace: true });
       return;
     }
   }, [sessionData, progressData, sessionId, navigate, sessionQuery.isLoading, progressQuery.isLoading]);
@@ -439,6 +458,11 @@ const TestPage: FC = () => {
       return;
     }
 
+    // The fallbacks below only show the first question sooner while the test opens. Later the
+    // session's "current question" is the first unanswered one: while another question
+    // loaded, it took over the screen and could be answered (REVIEW.md L15)
+    if (current !== null) return;
+
     // Fallback to session data
     const currentQ = sessionData?.current_question;
     if (currentQ && !byOrder[currentQ.order]) {
@@ -461,7 +485,7 @@ const TestPage: FC = () => {
       // Ignore parsing errors
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentQuestionFromNav, existingAnswer, sessionData, sessionId]);
+  }, [currentQuestionFromNav, existingAnswer, sessionData, sessionId, current]);
 
   function getLocalizedText(entity: any): string {
     if (!entity) return '';
@@ -483,7 +507,9 @@ const TestPage: FC = () => {
     const isOpen = q.question_type === 'open';
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const choiceLetterToId: Record<string, number> = {};
-    const options: Option[] = isOpen ? [] : (q.choices ?? []).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((c: any, idx: number) => {
+    // The choices stay in the order the server sends: it shuffles them, so that nobody can pass
+    // on an answer as "the first one" (sorting them by their stored order undid that, REVIEW.md L17)
+    const options: Option[] = isOpen ? [] : (q.choices ?? []).map((c: any, idx: number) => {
       const key = letters[idx] ?? String(idx + 1);
       choiceLetterToId[key] = c.id;
       return { key, label: getLocalizedText(c) };
@@ -515,7 +541,8 @@ const TestPage: FC = () => {
 
   // Use navigation endpoint data as primary source, fallback to session data
   const currentQuestion = currentQuestionFromNav ?? sessionData?.current_question ?? progressData?.session?.current_question;
-  const order = currentQuestion?.order ?? current ?? 1;
+  // The question asked for; while it loads, its place shows a placeholder (REVIEW.md L15)
+  const order = current ?? currentQuestion?.order ?? 1;
   const built = byOrder[order];
   const selected = answers[order] || [];
   const textAnswer = textAnswers[order] || '';
@@ -524,49 +551,21 @@ const TestPage: FC = () => {
   const safeOrder = Math.max(order, 1);
   const safeTotal = Math.max(total, 1);
 
-  // Prefetch next question for smoother navigation
+  // Prefetch the next and the previous question for smoother navigation, into the same cache
+  // entry useGetQuestion reads: the old key was read by nothing, so every question was
+  // fetched twice (REVIEW.md L16)
   useEffect(() => {
-    if (sessionId && navigationData?.has_next && navigationData.next_order) {
-      const nextOrder = navigationData.next_order;
-
-      // Only prefetch if we don't already have this question cached
-      if (!byOrder[nextOrder]) {
-        queryClient.prefetchQuery({
-          queryKey: ['sessionsGetQuestionRetrieve', sessionId, { order: nextOrder }],
-          queryFn: async () => {
-            const response = await customInstance({
-              method: 'GET',
-              url: `/api/sessions/${sessionId}/get_question/`,
-              params: { order: nextOrder }
-            });
-            return response;
-          },
-          staleTime: 5 * 60 * 1000, // 5 minutes
-          gcTime: 10 * 60 * 1000, // 10 minutes
-        });
-      }
-    }
-
-    // Also prefetch previous question for smoother backward navigation
-    if (sessionId && navigationData?.has_previous && navigationData.previous_order) {
-      const prevOrder = navigationData.previous_order;
-
-      // Only prefetch if we don't already have this question cached
-      if (!byOrder[prevOrder]) {
-        queryClient.prefetchQuery({
-          queryKey: ['sessionsGetQuestionRetrieve', sessionId, { order: prevOrder }],
-          queryFn: async () => {
-            const response = await customInstance({
-              method: 'GET',
-              url: `/api/sessions/${sessionId}/get_question/`,
-              params: { order: prevOrder }
-            });
-            return response;
-          },
-          staleTime: 5 * 60 * 1000, // 5 minutes
-          gcTime: 10 * 60 * 1000, // 10 minutes
-        });
-      }
+    if (!sessionId) return;
+    const neighbours = [
+      navigationData?.has_next ? navigationData.next_order : null,
+      navigationData?.has_previous ? navigationData.previous_order : null,
+    ];
+    for (const neighbour of neighbours) {
+      if (!neighbour || byOrder[neighbour]) continue;
+      queryClient.prefetchQuery({
+        ...getSessionsGetQuestionRetrieveQueryOptions(sessionId, { order: neighbour }),
+        staleTime: QUESTION_STALE_MS,
+      });
     }
   }, [sessionId, navigationData?.has_next, navigationData?.next_order, navigationData?.has_previous, navigationData?.previous_order, byOrder, queryClient]);
 
@@ -637,8 +636,10 @@ const TestPage: FC = () => {
   async function submitCurrent(): Promise<'saved' | 'finished' | 'failed' | 'nothing'> {
     if (!sessionId || !built || !hasAnswers) return 'nothing';
 
-    // Use the question ID from the current question data (from get_question endpoint)
-    const currentQuestionId = currentQuestionFromNav?.question?.id ?? currentQuestion?.question?.id;
+    // The id of the question on screen, kept with it: while it is fetched again, the session's
+    // "current question" is another one (the first unanswered)
+    const source = built.sourceQuestion;
+    const currentQuestionId = (source?.question ?? source)?.id ?? currentQuestionFromNav?.question?.id;
     if (!currentQuestionId) return 'failed';
 
     const payload: any = { question_id: currentQuestionId };
@@ -745,8 +746,32 @@ const TestPage: FC = () => {
   function goToFirstUnanswered() {
     setConfirm(null);
     const firstOpen = answeredFlags.findIndex((isAnswered) => !isAnswered);
-    if (firstOpen >= 0 && firstOpen + 1 !== order) setCurrent(firstOpen + 1);
+    // Through moveTo, which first sends a changed answer: it was dropped (REVIEW.md L14)
+    if (firstOpen >= 0 && firstOpen + 1 !== order) moveTo(firstOpen + 1);
   }
+
+  // In the last seconds an answer is sent as soon as it is chosen: the server scores only what
+  // arrived in time and refuses answers after it, so a choice left on screen was dropped when
+  // the time ran out (REVIEW.md L14)
+  const [lastSeconds, setLastSeconds] = useState(false);
+  useEffect(() => {
+    if (!expiresAtMs) return;
+    const wait = expiresAtMs - SAVE_BEFORE_END_MS - Date.now();
+    if (wait <= 0) {
+      setLastSeconds(true);
+      return;
+    }
+    const timer = setTimeout(() => setLastSeconds(true), wait);
+    return () => clearTimeout(timer);
+  }, [expiresAtMs]);
+  useEffect(() => {
+    if (!lastSeconds || !isDirty || isSaving || isExpired) return;
+    submitCurrent().then((result) => {
+      if (result === 'finished') leaveTest();
+      else if (result === 'saved') progressQuery.refetch();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSeconds, isDirty, isSaving, isExpired]);
 
   // Self-view: show the camera picture the monitoring is looking at
   useEffect(() => {

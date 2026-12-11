@@ -158,6 +158,11 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Юз суратини олишда хатолик юз берди. Илтимос, қайта уриниб кўринг.',
     ru: 'Произошла ошибка при захвате изображения лица. Пожалуйста, попробуйте снова.'
   },
+  'faceVerification.modelsError': {
+    uz: "Yuzni aniqlash vositasi yuklanmadi. Sahifani yangilab, qayta urinib ko'ring.",
+    'uz-cyrl': 'Юзни аниқлаш воситаси юкланмади. Саҳифани янгилаб, қайта уриниб кўринг.',
+    ru: 'Не удалось загрузить распознавание лица. Обновите страницу и попробуйте снова.'
+  },
   'dismiss': {uz: 'Yopish', 'uz-cyrl': 'Ёпиш', ru: 'Закрыть'},
 
   // Face Monitoring

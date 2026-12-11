@@ -40,6 +40,22 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  // The page behind passes new callbacks on every render. The camera and the detection loop
+  // read the latest ones from here, so a re-render no longer restarts the camera, and an old
+  // loop that kept running cannot report success a second time (REVIEW.md L18).
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
+  const tRef = useRef(t);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+    tRef.current = t;
+  });
+  /** Stops the running detection loop; replaced each time detection starts. */
+  const stopDetectionRef = useRef<() => void>(() => undefined);
+  /** Success was reported for this opening of the check. */
+  const reportedRef = useRef(false);
+
   useBodyScrollLock(isOpen);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -96,7 +112,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
         console.log('🎯 Face Verification: Models loaded successfully');
       } catch {
         console.log('❌ Face Verification: Failed to load face detection models');
-        onError('Failed to load face detection models');
+        onErrorRef.current(tRef.current('faceVerification.modelsError'));
       } finally {
         setIsLoading(false);
       }
@@ -105,15 +121,20 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
     if (isOpen) {
       loadModels();
     }
-  }, [isOpen, onError]);
+  }, [isOpen]);
 
   const startFaceDetection = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current || !isModelsLoaded) return;
 
     console.log('🚀 Face Verification: Starting face detection process');
+    // One loop at a time: a new start stops the one before
+    stopDetectionRef.current();
     setIsDetecting(true);
     let consecutiveDetections = 0;
     let shouldContinueDetection = true;
+    stopDetectionRef.current = () => {
+      shouldContinueDetection = false;
+    };
     // The reference for monitoring is the face looking straight at the camera (the first step).
     // During the test the user faces the screen, so a reference taken with the head turned
     // (the last step) would not match them.
@@ -175,11 +196,11 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
 
         console.log('📊 Face Detection Data for Backend:', detectionData);
 
+        if (!shouldContinueDetection) return; // stopped while this frame was being read
+
         if (detections.length === 1) {
           // Clear any previous errors when face is detected
-          if (error) {
-            setError(null);
-          }
+          setError(null);
 
           // Draw face detection box
           const detection = detections[0];
@@ -250,11 +271,11 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
 
             // Show appropriate error message
             if (requiredPosition === 'center') {
-              setError(t('faceVerification.lookCenter'));
+              setError(tRef.current('faceVerification.lookCenter'));
             } else if (requiredPosition === 'left') {
-              setError(t('faceVerification.turnLeft'));
+              setError(tRef.current('faceVerification.turnLeft'));
             } else if (requiredPosition === 'right') {
-              setError(t('faceVerification.turnRight'));
+              setError(tRef.current('faceVerification.turnRight'));
             }
           }
 
@@ -283,6 +304,8 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
             console.log('🎉 Face Verification: All steps completed successfully');
             shouldContinueDetection = false;
             setIsDetecting(false);
+            if (reportedRef.current) return;
+            reportedRef.current = true;
 
             const descriptorArray = referenceDescriptor
               ?? (detections[0]?.descriptor ? Array.from(detections[0].descriptor) : null);
@@ -306,13 +329,13 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
               canvas.toBlob((blob) => {
                 const faceImage = referenceImage ?? blob;
                 if (faceImage) {
-                  onSuccess(faceImage, descriptorArray);
+                  onSuccessRef.current(faceImage, descriptorArray);
                 } else {
-                  onError(t('faceVerification.captureError'));
+                  onErrorRef.current(tRef.current('faceVerification.captureError'));
                 }
               }, 'image/jpeg', 0.95);
             } else {
-              onError(t('faceVerification.captureError'));
+              onErrorRef.current(tRef.current('faceVerification.captureError'));
             }
             return;
           }
@@ -322,7 +345,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
           if (stepIndex === 0) {
             console.log('⚠️ Face Verification: No face detected - keep facing the camera');
             setAttemptCount(prev => prev + 1);
-            setError(t('faceVerification.noFaceFront'));
+            setError(tRef.current('faceVerification.noFaceFront'));
           } else {
             console.log(`ℹ️ Face Verification: Waiting for face during step "${currentStep?.key}"`);
             setError(null);
@@ -334,7 +357,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
           if (stepIndex === 0) {
             setAttemptCount(prev => prev + 1);
           }
-          setError(t('faceVerification.multipleFaces'));
+          setError(tRef.current('faceVerification.multipleFaces'));
         }
 
         // Continue detection
@@ -346,14 +369,14 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
         if (currentStepIndexRef.current === 0) {
           setAttemptCount(prev => prev + 1);
         }
-        setError(t('faceVerification.detectionError'));
+        setError(tRef.current('faceVerification.detectionError'));
         shouldContinueDetection = false;
         setIsDetecting(false);
       }
     };
 
     detectFaces();
-  }, [isModelsLoaded, onSuccess, onError, t, error, sessionId]);
+  }, [isModelsLoaded, sessionId]);
 
   // Initialize camera and start detection
   useEffect(() => {
@@ -383,25 +406,28 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
       } catch (err) {
         console.log('❌ Face Verification: Camera access denied', err);
         setAttemptCount(prev => prev + 1);
-        onError(t('faceVerification.cameraAccessDenied'));
+        onErrorRef.current(tRef.current('faceVerification.cameraAccessDenied'));
       }
     };
 
     initializeCamera();
 
     return () => {
+      stopDetectionRef.current();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
         streamRef.current = null;
       }
     };
+    // Only opening and the models start the camera (REVIEW.md L18); the callbacks are read from refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isModelsLoaded, onError, t]);
+  }, [isOpen, isModelsLoaded]);
 
   // Log when modal opens
   useEffect(() => {
     if (isOpen) {
       console.log('🚀 Face Verification: Modal opened - starting verification process');
+      reportedRef.current = false;
       setAttemptCount(0);
       currentStepIndexRef.current = 0;
       setCurrentStepIndex(0);
@@ -447,6 +473,7 @@ export const FaceVerificationModal: FC<FaceVerificationModalProps> = ({
 
   const handleClose = () => {
     console.log(`📊 Face Verification: Modal closed. Total attempts: ${attemptCount}`);
+    stopDetectionRef.current();
     setIsDetecting(false);
     setDetectionCount(0);
     setError(null);
