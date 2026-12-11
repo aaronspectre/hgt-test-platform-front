@@ -24,6 +24,18 @@ const strings: Record<string, Entry> = {
     'uz-cyrl': 'Сиз ҳамма нарсани кўра оласиз, лекин ҳеч нарсани ўзгартира олмайсиз.',
     ru: 'Вы можете всё просматривать, но ничего не можете изменять.',
   },
+  // The moderator's session page: the photo taken by the face check before the test
+  'mod.startPhoto': { uz: 'Boshlashdagi surat', 'uz-cyrl': 'Бошлашдаги сурат', ru: 'Фото при начале' },
+  'mod.startPhotoHint': {
+    uz: "Test oldidan yuzni tekshirishda olingan. Kattalashtirish uchun bosing.",
+    'uz-cyrl': 'Тест олдидан юзни текширишда олинган. Катталаштириш учун босинг.',
+    ru: 'Снято при проверке лица перед тестом. Нажмите, чтобы увеличить.',
+  },
+  'mod.startPhotoAlt': {
+    uz: '{name}: test boshidagi surat',
+    'uz-cyrl': '{name}: тест бошидаги сурат',
+    ru: '{name}: фото при начале теста',
+  },
   // Status filter: with a test chosen, about that test
   'mod.filter.status.passed': { uz: "O'tgan", 'uz-cyrl': 'Ўтган', ru: 'Сдали' },
   'mod.filter.status.failed': { uz: "O'tmagan", 'uz-cyrl': 'Ўтмаган', ru: 'Не сдали' },

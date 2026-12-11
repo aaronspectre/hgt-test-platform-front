@@ -62,6 +62,8 @@ interface SessionDetails {
     end_reason?: string | null;
     started_at?: string;
     terminated_for_violation?: string;
+    /** The photo of the face check before the test; null when there is none */
+    start_photo_url?: string | null;
     /** A passed test: its certificate is at /certificate/<id> */
     has_certificate?: boolean;
   };
@@ -653,6 +655,23 @@ const SessionDetailsPage: FC = () => {
               {violations && violations.length > 0 && <span className="small-label tabular-nums">{violations.length}</span>}
             </div>
 
+            {/* Who started the test: the face check's photo, kept by the server as a JPEG */}
+            {session?.start_photo_url && (
+              <figure className="flex items-center gap-4 border-b border-line px-5 py-3.5">
+                <a href={session.start_photo_url} target="_blank" rel="noreferrer" className="shrink-0">
+                  <img
+                    src={session.start_photo_url}
+                    alt={t('mod.startPhotoAlt', { name: session?.user?.name ?? '' })}
+                    loading="lazy"
+                    className="h-24 w-32 rounded-[6px] border border-line bg-sunken object-cover"
+                  />
+                </a>
+                <figcaption className="min-w-0 text-[13px] text-ink-2">
+                  <span className="block text-sm font-medium text-ink">{t('mod.startPhoto')}</span>
+                  {t('mod.startPhotoHint')}
+                </figcaption>
+              </figure>
+            )}
             {violations && violations.length > 0 ? (
               <ul className="divide-y divide-line">
                 {violations.map((violation) => (
