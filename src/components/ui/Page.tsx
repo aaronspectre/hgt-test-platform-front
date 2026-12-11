@@ -2,8 +2,9 @@ import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftIcon } from '@heroicons/react/20/solid';
 import { motion } from 'motion/react';
-import { visitPhoto } from '../../photos';
+import { useSlideshow } from '../../hooks/usePhotoSlideshow';
 import { EASE_OUT } from './easing';
+import { PhotoSlides } from './PhotoSlides';
 
 interface PageProps {
   title: ReactNode;
@@ -15,18 +16,22 @@ interface PageProps {
   back?: { to: string; label: string };
   /**
    * The pages of the people who take tests: the title sits on a band of the training-ground photo
-   * (the photo of this visit, washed in the page's colour, so light in the light theme and dark
-   * in the dark one), which settles into place as the page opens, and the content rises over the
-   * band's lower edge. The moderators' pages keep the plain title row.
+   * (the one on show, washed in the page's colour, so light in the light theme and dark in the
+   * dark one), which settles into place as the page opens, and the content rises over the band's
+   * lower edge. The moderators' pages keep the plain title row.
    */
   hero?: boolean;
+  /** With `hero`: the photos follow one another while the page is open (the home page) */
+  slideshow?: boolean;
   children: ReactNode;
 }
 
 const CONTAINER = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-10';
 
 /** Standard page: the title row with the page's main action, then the content. */
-export const Page: FC<PageProps> = ({ title, subtitle, eyebrow, actions, back, hero = false, children }) => {
+export const Page: FC<PageProps> = ({ title, subtitle, eyebrow, actions, back, hero = false, slideshow = false, children }) => {
+  useSlideshow(hero && slideshow);
+
   if (!hero) {
     return (
       <div className={`${CONTAINER} pb-16 pt-6 lg:pt-9`}>
@@ -53,9 +58,7 @@ export const Page: FC<PageProps> = ({ title, subtitle, eyebrow, actions, back, h
   return (
     <div>
       <section className="relative isolate overflow-hidden pb-[88px] [mask-image:linear-gradient(to_bottom,#000_calc(100%-64px),transparent)]">
-        <img src={visitPhoto.src} alt="" aria-hidden="true"
-          className="absolute inset-0 -z-20 h-full w-full animate-settle object-cover"
-          style={{ objectPosition: visitPhoto.position }} />
+        <PhotoSlides className="-z-20" openClass="animate-settle" nextClass="animate-drift" />
         {/* The page's colour over the photo: strongest on the left, where the title is */}
         <div aria-hidden="true" className="absolute inset-0 -z-10"
           style={{

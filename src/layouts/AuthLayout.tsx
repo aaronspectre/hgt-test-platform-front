@@ -1,26 +1,11 @@
-import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { CameraIcon, DocumentCheckIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
 import { LanguageSelect } from "../components/LanguageSelect.tsx";
-import { EASE_OUT, Logo, MotionRoot, ThemeToggle } from "../components/ui";
+import { EASE_OUT, Logo, MotionRoot, PhotoSlides, ThemeToggle } from "../components/ui";
+import { useSlidePhoto, useSlideshow } from "../hooks/usePhotoSlideshow";
 import { useI18n } from "../i18n";
-import { allPhotos, visitPhoto } from "../photos";
-
-// How long each training-ground photo stays on the sign-in picture
-const PHOTO_MS = 6500;
-
-/** Which photo is on: the next one every PHOTO_MS, starting with the photo of this visit. */
-function usePhotoCycle() {
-  const reduce = useReducedMotion();
-  const [index, setIndex] = useState(() => Math.max(0, allPhotos.indexOf(visitPhoto)));
-  useEffect(() => {
-    if (reduce) return undefined;
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % allPhotos.length), PHOTO_MS);
-    return () => window.clearInterval(timer);
-  }, [reduce]);
-  return index;
-}
+import { allPhotos, PHOTO_MS } from "../photos";
 
 /**
  * Sign-in and registration. The form sits on the left; on the right, the company's training
@@ -30,8 +15,9 @@ function usePhotoCycle() {
  */
 export default function AuthLayout() {
   const { t } = useI18n();
-  const index = usePhotoCycle();
-  const photo = allPhotos[index];
+  // The photos follow one another (the site's one slideshow, which the home page goes on with)
+  useSlideshow();
+  const { step, index } = useSlidePhoto();
   const facts = [
     { icon: CameraIcon, text: t('auth.sideFactCamera') },
     { icon: FaceSmileIcon, text: t('auth.sideFactFace') },
@@ -43,8 +29,7 @@ export default function AuthLayout() {
       <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[minmax(440px,560px)_1fr]">
         {/* Phones: a band of the picture, washed in the page's colour, with the logo and the settings */}
         <div className="relative isolate overflow-hidden bg-sunken px-5 pb-16 pt-5 lg:hidden">
-          <img src={visitPhoto.src} alt="" aria-hidden="true"
-            className="absolute inset-0 -z-20 h-full w-full animate-settle object-cover" style={{ objectPosition: visitPhoto.position }} />
+          <PhotoSlides className="-z-20" openClass="animate-settle" nextClass="animate-drift" />
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-surface/80 via-surface/75 to-surface/90" />
           <div className="flex items-center justify-between gap-3">
             <Logo className="h-9 w-auto" />
@@ -78,13 +63,7 @@ export default function AuthLayout() {
 
         <aside className="relative isolate hidden overflow-hidden bg-charcoal-deep text-white lg:flex lg:flex-col lg:justify-end">
           {/* The photos, one after another, each slowly pushing in */}
-          <AnimatePresence initial={false}>
-            <motion.img key={photo.src} src={photo.src} alt="" aria-hidden="true"
-              className="absolute inset-0 -z-30 h-full w-full animate-drift object-cover"
-              style={{ objectPosition: photo.position }}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              transition={{ duration: 1.6, ease: 'easeInOut' }} />
-          </AnimatePresence>
+          <PhotoSlides className="-z-30" openClass="animate-drift" nextClass="animate-drift" />
           <div aria-hidden="true" className="absolute inset-0 -z-20"
             style={{
               background: 'linear-gradient(180deg, rgb(14 16 19 / 0.55) 0%, rgb(14 16 19 / 0.15) 32%, rgb(14 16 19 / 0.55) 62%, rgb(14 16 19 / 0.94) 100%), linear-gradient(90deg, rgb(14 16 19 / 0.55) 0%, rgb(14 16 19 / 0) 40%)',
@@ -96,7 +75,7 @@ export default function AuthLayout() {
               <span key={p.src} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/20">
                 {i < index && <span className="block h-full w-full bg-white/70" />}
                 {i === index && (
-                  <motion.span key={`run-${index}`} className="block h-full origin-left bg-white"
+                  <motion.span key={`run-${step}`} className="block h-full origin-left bg-white"
                     initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: PHOTO_MS / 1000, ease: 'linear' }} />
                 )}
               </span>

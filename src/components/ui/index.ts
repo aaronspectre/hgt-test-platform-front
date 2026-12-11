@@ -7,6 +7,7 @@ export { ScoreMeter } from './ScoreMeter';
 export { Meta } from './Meta';
 export { Logo } from './Logo';
 export { ScoreRing } from './ScoreRing';
+export { PhotoSlides } from './PhotoSlides';
 export { MotionRoot, Rise, Stagger, StaggerItem } from './motion';
 export { EASE_OUT, riseVariants } from './easing';
 export { Brand } from './Brand';
