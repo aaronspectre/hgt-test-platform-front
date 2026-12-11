@@ -19,6 +19,8 @@ const TONE: Record<string, string> = {
   started: 'tag-warn',
   in_progress: 'tag-warn',
   'in progress': 'tag-warn',
+  // A multiple-choice answer that earned part of its points
+  partial: 'tag-warn',
 
   failed: 'tag-bad',
   expired: 'tag-bad',

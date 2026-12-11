@@ -460,11 +460,6 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Тест синовидан ўтмадингиз',
     ru: 'Вы не прошли тест'
   },
-  'session.scoreStatus.conditional': {
-    uz: 'Test sinovidan shartli o‘tdingiz',
-    'uz-cyrl': 'Тест синовидан шартли ўтдингиз',
-    ru: 'Вы условно прошли тест'
-  },
   'session.scoreStatus.passed': {
     uz: 'Test sinovidan muvaffaqiyatli o‘tdingiz',
     'uz-cyrl': 'Тест синовидан муваффақиятли ўтдингиз',
@@ -484,6 +479,7 @@ const dictionary: Dictionary = {
   'session.totalQuestions': {uz: 'Jami savollar', 'uz-cyrl': 'Жами саволлар', ru: 'Всего вопросов'},
   'session.correctAnswers': {uz: 'To\'g\'ri javoblar', 'uz-cyrl': 'Тўғри жавоблар', ru: 'Правильные ответы'},
   'session.incorrectAnswers': {uz: 'Noto\'g\'ri javoblar', 'uz-cyrl': 'Нотўғри жавоблар', ru: 'Неправильные ответы'},
+  'session.partialAnswers': {uz: 'Qisman to\'g\'ri', 'uz-cyrl': 'Қисман тўғри', ru: 'Частично верные'},
   'session.unansweredQuestions': {uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Без ответа'},
   'session.scorePoints': {uz: 'Ball', 'uz-cyrl': 'Балл', ru: 'Балл'},
   'session.questions': {uz: 'SAVOLLAR', 'uz-cyrl': 'САВОЛЛАР', ru: 'ВОПРОСЫ'},
@@ -599,6 +595,7 @@ const dictionary: Dictionary = {
   'status.refunded': {uz: 'Qaytarilgan', 'uz-cyrl': 'Қайтарилган', ru: 'Возвращено'},
   'status.correct': {uz: 'To\'g\'ri', 'uz-cyrl': 'Тўғри', ru: 'Правильно'},
   'status.incorrect': {uz: 'Noto\'g\'ri', 'uz-cyrl': 'Нотўғри', ru: 'Неправильно'},
+  'status.partial': {uz: 'Qisman to\'g\'ri', 'uz-cyrl': 'Қисман тўғри', ru: 'Частично верно'},
   'status.unanswered': {uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Нет ответа'},
   'status.unknown': {uz: 'Noma\'lum', 'uz-cyrl': 'Номаълум', ru: 'Неизвестно'},
 
@@ -1122,7 +1119,6 @@ const dictionary: Dictionary = {
   'profile.details': {uz: 'Batafsil', 'uz-cyrl': 'Батафсил', ru: 'Подробнее'},
   'profile.lastResult': {uz: 'Oxirgi natija', 'uz-cyrl': 'Охирги натижа', ru: 'Последний результат'},
   'verdict.failed': {uz: "O'tmadi", 'uz-cyrl': 'Ўтмади', ru: 'Не сдан'},
-  'verdict.conditional': {uz: "Shartli o'tdi", 'uz-cyrl': 'Шартли ўтди', ru: 'Сдан условно'},
   'verdict.passed': {uz: "O'tdi", 'uz-cyrl': 'Ўтди', ru: 'Сдан'},
   'surveySelection.passingScore': {uz: "O'tish bali", 'uz-cyrl': 'Ўтиш бали', ru: 'Проходной балл'},
   'surveySelection.faceVerifyError': {

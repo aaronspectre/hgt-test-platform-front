@@ -10,9 +10,9 @@ import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/genera
 import { positionOf } from '../utils/user';
 import { EmptyBlock, ErrorBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
 import { useAuthStore } from "../stores/authStore";
-import { countOutcomes, OUTCOME_MARKER } from '../utils/answers';
+import { countOutcomes, outcomeTally } from '../utils/answers';
 import { formatDate } from '../utils/format';
-import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
 // Type for session data from the API
 interface Session {
@@ -37,6 +37,9 @@ interface Session {
   current_question: string;
   score: number | null;
   total_points: number | null;
+  points_earned?: number | null;
+  points_total?: number | null;
+  end_reason?: string | null;
   percentage: string | null;
   is_passed: boolean | null;
   /** A passed test: its certificate is at /certificate/<id> */
@@ -92,7 +95,8 @@ const ProfilePage: FC = () => {
   const surveyHistory = historyData || [];
 
   // Get the last completed session for stats
-  const lastCompletedSession = surveyHistory.find((s: Session) => s.status === 'completed');
+  // The last test with a result (finished, out of time, or stopped for violations)
+  const lastCompletedSession = surveyHistory.find((s: Session) => verdictOf(s) != null);
 
   // Fetch all answers for the last completed session
   const lastSessionAnswersQuery = useSessionsAllAnswersRetrieve(
@@ -105,8 +109,10 @@ const ProfilePage: FC = () => {
   // A question without an answer is counted apart from a wrong answer
   const lastCounts = countOutcomes(lastSessionQuestions);
   const lastTotalQuestions = lastCounts.total;
-  const lastSessionScore = lastCompletedSession?.score || lastCounts.correct;
-  const lastVerdict = verdictOf(lastSessionScore);
+  // The result is the server's, shown as it is
+  const lastSessionScore = lastCompletedSession?.score ?? 0;
+  const lastVerdict = verdictOf(lastCompletedSession);
+  const lastPoints = pointsOf(lastCompletedSession);
 
   const name = me?.name || user?.name || '';
   const position = positionOf(me, lang);
@@ -166,8 +172,8 @@ const ProfilePage: FC = () => {
                   </thead>
                   <tbody>
                     {surveyHistory.map((session: Session, index: number) => {
-                      const isCompleted = session.status === 'completed' && session.score != null;
-                      const verdict = isCompleted ? verdictOf(session.score as number) : null;
+                      const verdict = verdictOf(session);
+                      const isCompleted = verdict != null;
                       const status = verdict
                         ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
                         : <span className={STATUS_TAG[session.status] ?? 'tag'}>{t(`status.${session.status}`)}</span>;
@@ -219,7 +225,7 @@ const ProfilePage: FC = () => {
           </section>
 
           {/* Last finished test at a glance */}
-          {lastCompletedSession && (
+          {lastCompletedSession && lastVerdict && (
             <aside className="panel order-1 xl:order-2" aria-labelledby="last-result-title">
               <div className="panel-head">
                 <h2 id="last-result-title" className="panel-title">{t('profile.lastResult')}</h2>
@@ -234,18 +240,17 @@ const ProfilePage: FC = () => {
                 <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[lastVerdict]}`}>
                   {t(`session.scoreStatus.${lastVerdict}`)}
                 </p>
-                <ScoreMeter score={lastSessionScore} className="mt-5" />
+                {lastPoints && (
+                  <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', lastPoints)}</p>
+                )}
+                <ScoreMeter score={lastSessionScore} passMark={lastCompletedSession.survey?.passing_score} className="mt-5" />
 
                 {lastTotalQuestions > 0 && (
                   <>
                     <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
                       {([
-                        [t('session.correctAnswers'), lastCounts.correct, OUTCOME_MARKER.correct],
-                        [t('session.incorrectAnswers'), lastCounts.incorrect, OUTCOME_MARKER.incorrect],
-                        // "No answer" only appears when there is such a question
-                        ...(lastCounts.unanswered > 0
-                          ? [[t('session.unansweredQuestions'), lastCounts.unanswered, OUTCOME_MARKER.unanswered]]
-                          : []),
+                        // "Partly right" and "no answer" only appear when there is such a question
+                        ...outcomeTally(lastCounts, t),
                         [t('session.totalQuestions'), lastTotalQuestions, ''],
                       ] as [string, number, string][]).map(([label, value, marker]) => (
                         <div key={label} className="flex items-center justify-between gap-3">

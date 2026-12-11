@@ -45,7 +45,8 @@ const strings: Record<string, Entry> = {
   'results.noAnswer': { uz: 'Javob berilmagan', 'uz-cyrl': 'Жавоб берилмаган', ru: 'Нет ответа' },
   'results.filterLabel': { uz: "Javoblarni ko'rsatish", 'uz-cyrl': 'Жавобларни кўрсатиш', ru: 'Показать ответы' },
   'results.filterAll': { uz: 'Barchasi', 'uz-cyrl': 'Барчаси', ru: 'Все' },
-  'results.filterWrong': { uz: "Noto'g'ri va javobsiz", 'uz-cyrl': 'Нотўғри ва жавобсиз', ru: 'Неверные и без ответа' },
+  // Every question not right in full: wrong, partly right, without an answer
+  'results.filterWrong': { uz: "To'liq to'g'ri emas", 'uz-cyrl': 'Тўлиқ тўғри эмас', ru: 'Не полностью верные' },
   'results.noWrong': { uz: "Noto'g'ri javoblar yo'q.", 'uz-cyrl': 'Нотўғри жавоблар йўқ.', ru: 'Неправильных ответов нет.' },
 
   'results.violationsError': {
@@ -122,6 +123,27 @@ const strings: Record<string, Entry> = {
     ru: 'Прочитайте перед началом теста.'
   },
   'results.rules.chooseTest': { uz: 'Testni tanlash', 'uz-cyrl': 'Тестни танлаш', ru: 'Выбрать тест' },
+  // The result, as the server decided it (points earned out of all the test's points)
+  'result.points': {
+    uz: '{total} balldan {earned}',
+    'uz-cyrl': '{total} баллдан {earned}',
+    ru: '{earned} из {total} баллов',
+  },
+  'result.passMark': {
+    uz: "O'tish bali: {mark}",
+    'uz-cyrl': 'Ўтиш бали: {mark}',
+    ru: 'Проходной балл: {mark}',
+  },
+  'result.endedByTime': {
+    uz: 'Vaqt tugadi: vaqtida berilgan javoblar hisoblandi.',
+    'uz-cyrl': 'Вақт тугади: вақтида берилган жавоблар ҳисобланди.',
+    ru: 'Время вышло: засчитаны ответы, данные вовремя.',
+  },
+  'result.endedForViolations': {
+    uz: "Test qoidabuzarliklar uchun to'xtatildi: ball hisoblandi, lekin test o'tilmagan.",
+    'uz-cyrl': 'Тест қоидабузарликлар учун тўхтатилди: балл ҳисобланди, лекин тест ўтилмаган.',
+    ru: 'Тест остановлен из-за нарушений: балл подсчитан, но тест не сдан.',
+  },
 };
 
 export default strings;

@@ -596,8 +596,8 @@ const AdminEmployeesPage: FC = () => {
                     </thead>
                     <tbody>
                       {selectedUserHistory.map((session, index) => {
-                        const isCompleted = session.status === 'completed' && session.score != null;
-                        const verdict = isCompleted ? verdictOf(session.score as number) : null;
+                        const verdict = verdictOf(session);
+                        const isCompleted = verdict != null;
                         const status = verdict
                           ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
                           : <StatusBadge status={session.status || 'unknown'} />;

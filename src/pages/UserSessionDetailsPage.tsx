@@ -15,22 +15,30 @@ import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { ErrorBlock, LoadingBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
-import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
+import { countOutcomes, outcomeTally } from '../utils/answers';
+import { OutcomeBadge } from '../components/OutcomeBadge';
 import { formatDateTime } from '../utils/format';
-import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { endNoteKey, pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 
 type QuestionTexts = { text?: string; text_uz?: string; text_uz_cyrl?: string; text_ru?: string };
 
 /** One question of the session with the answer that was given to it */
 type AnsweredQuestion = {
   question?: QuestionTexts & { question?: QuestionTexts };
-  answer?: { is_correct?: boolean } | null;
+  answer?: { is_correct?: boolean | null; points_earned?: number | null } | null;
+  /** What it earned and was worth (a multiple-choice answer can earn part) */
+  points_earned?: number | null;
+  max_points?: number | null;
 };
 
 type AnswerRow = AnsweredQuestion & { order: number; questionText: string };
 
 type SessionData = SurveySession & {
   terminated_for_violation?: string | null;
+  /** finished | time | violation ("cancelled" only on old tests) */
+  end_reason?: string | null;
+  points_earned?: number | null;
+  points_total?: number | null;
   /** A passed test: its certificate is at /certificate/<id> */
   has_certificate?: boolean;
 };
@@ -88,12 +96,12 @@ const UserSessionDetailsPage: FC = () => {
   // Calculate statistics: a question without an answer is counted apart from a wrong answer
   const counts = countOutcomes(questions);
   const totalQuestions = counts.total;
-  const sessionScore = session?.score || counts.correct;
-
-  // The same rule as on the results list: only a finished test with a score gets a verdict;
-  // a cancelled or expired one is shown with its status instead
-  const isCompleted = session?.status === 'completed' && session?.score != null;
-  const verdict = verdictOf(sessionScore);
+  // The result is the server's: the score out of 100 and passed or not come from it as they are
+  const sessionScore = session?.score ?? 0;
+  const verdict = verdictOf(session);
+  const points = pointsOf(session);
+  const endNote = endNoteKey(session);
+  const passMark = (session?.survey as { passing_score?: number } | undefined)?.passing_score;
   const terminatedFor = session?.terminated_for_violation;
   const terminatedKey = `session.violationType.${(terminatedFor || '').toLowerCase()}`;
 
@@ -132,7 +140,7 @@ const UserSessionDetailsPage: FC = () => {
             <div className="max-w-[70ch] leading-snug">{text}</div>
             {/* On phones the status moves under the question */}
             <div className="mt-2 sm:hidden">
-              <StatusBadge status={answerOutcome(question)} />
+              <OutcomeBadge question={question} maxPoints={question.max_points} />
             </div>
           </>
         );
@@ -143,7 +151,7 @@ const UserSessionDetailsPage: FC = () => {
       title: t('history.status'),
       className: 'hidden w-px whitespace-nowrap sm:table-cell',
       headerClassName: 'hidden sm:table-cell',
-      render: (_, question) => <StatusBadge status={answerOutcome(question)} />
+      render: (_, question) => <OutcomeBadge question={question} maxPoints={question.max_points} />
     },
   ];
 
@@ -172,9 +180,13 @@ const UserSessionDetailsPage: FC = () => {
         </Link>
       ) : undefined}
     >
+      {endNote === 'result.endedByTime' && (
+        <Notice tone="warn" className="mb-6">{t(endNote)}</Notice>
+      )}
       {terminatedFor && (
         <Notice tone="bad" className="mb-6">
-          {t('faceMonitoring.testTerminatedMessage')}
+          {/* With a result (since the points rework): it was scored, and failed */}
+          {t(endNote === 'result.endedForViolations' ? endNote : 'faceMonitoring.testTerminatedMessage')}
           {/* The kind of violation is added when there is a name for it */}
           {t(terminatedKey) !== terminatedKey
             && ` ${t('mod.session.violation', { type: t(terminatedKey).toLocaleLowerCase() })}`}
@@ -201,12 +213,12 @@ const UserSessionDetailsPage: FC = () => {
         <aside className="panel order-1 lg:order-2" aria-labelledby="session-result-title">
           <div className="panel-head">
             <h2 id="session-result-title" className="panel-title">{t('mod.session.result')}</h2>
-            {isCompleted
+            {verdict
               ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
               : session?.status && <StatusBadge status={session.status} />}
           </div>
           <div className="panel-body">
-            {isCompleted ? (
+            {verdict ? (
               <>
                 <div className="flex items-baseline gap-2 tabular-nums">
                   <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${VERDICT_TEXT[verdict]}`}>{sessionScore}</span>
@@ -215,7 +227,13 @@ const UserSessionDetailsPage: FC = () => {
                 <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[verdict]}`}>
                   {t(`session.scoreStatus.${verdict}`)}
                 </p>
-                <ScoreMeter score={sessionScore} className="mt-5" />
+                {points && (
+                  <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', points)}</p>
+                )}
+                <ScoreMeter score={sessionScore} passMark={passMark} className="mt-5" />
+                {passMark != null && (
+                  <p className="mt-1 text-xs tabular-nums text-ink-3">{t('result.passMark', { mark: passMark })}</p>
+                )}
               </>
             ) : (
               <p className="text-sm text-ink-2">{t('mod.session.notScored')}</p>
@@ -225,12 +243,8 @@ const UserSessionDetailsPage: FC = () => {
               <>
                 <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
                   {([
-                    [t('session.correctAnswers'), counts.correct, OUTCOME_MARKER.correct],
-                    [t('session.incorrectAnswers'), counts.incorrect, OUTCOME_MARKER.incorrect],
-                    // "No answer" only appears when there is such a question
-                    ...(counts.unanswered > 0
-                      ? [[t('session.unansweredQuestions'), counts.unanswered, OUTCOME_MARKER.unanswered]]
-                      : []),
+                    // "Partly right" and "no answer" only appear when there is such a question
+                    ...outcomeTally(counts, t),
                     [t('session.totalQuestions'), totalQuestions, ''],
                   ] as [string, number, string][]).map(([label, value, marker]) => (
                     <div key={label} className="flex items-center justify-between gap-3">

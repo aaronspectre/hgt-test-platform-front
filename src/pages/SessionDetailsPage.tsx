@@ -14,9 +14,10 @@ import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock, Meta, Notice, Page, ScoreMeter, Spinner } from '../components/ui';
-import { answerOutcome, countOutcomes, OUTCOME_MARKER } from '../utils/answers';
+import { answerOutcome, countOutcomes, outcomeTally } from '../utils/answers';
+import { OutcomeBadge } from '../components/OutcomeBadge';
 import { formatDateTime } from '../utils/format';
-import { VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { endNoteKey, pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
 import UserSessionDetailsPage from './UserSessionDetailsPage';
 
 type AnswerFilter = 'all' | 'wrong';
@@ -33,24 +34,32 @@ interface Choice extends LocalizedText {
 }
 
 interface SessionAnswer {
-  is_correct: boolean;
+  is_correct: boolean | null;
   text_answer?: string;
   selected_choices?: Choice[];
 }
 
 interface SessionQuestion {
-  question: LocalizedText & { question_type?: string; choices?: Choice[] };
+  /** `points`: what the question was worth in this test */
+  question: LocalizedText & { question_type?: string; choices?: Choice[]; points?: number | null };
+  /** What it earned (a multiple-choice answer can earn part) */
+  points_earned?: number | null;
   answer: SessionAnswer | null;
 }
 
 interface SessionDetails {
   session?: {
-    survey?: { title?: string };
+    survey?: { title?: string; passing_score?: number | null };
     user?: { name?: string; position?: string; branch?: string };
     attempt_number?: number;
     status?: string;
     score?: number | null;
     total_points?: number | null;
+    is_passed?: boolean | null;
+    points_earned?: number | null;
+    points_total?: number | null;
+    /** finished | time | violation ("cancelled" only on old tests) */
+    end_reason?: string | null;
     started_at?: string;
     terminated_for_violation?: string;
     /** A passed test: its certificate is at /certificate/<id> */
@@ -105,6 +114,9 @@ const formatMoment = (iso: string): string => {
   if (Number.isNaN(date.getTime())) return '—';
   return `${formatDateTime(iso)}:${String(date.getSeconds()).padStart(2, '0')}`;
 };
+
+// The legend's columns on wider screens: one per row of it
+const TALLY_COLUMNS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5' };
 
 const VIDEO_CLASS = 'block max-h-[70vh] min-h-[200px] w-full rounded-control bg-charcoal-deep';
 
@@ -381,13 +393,14 @@ const SessionDetailsPage: FC = () => {
   // Calculate statistics: a question without an answer is counted apart from a wrong answer
   const counts = countOutcomes(questions);
   const totalQuestions = counts.total;
-  const correctAnswers = counts.correct;
-  const notCorrect = counts.incorrect + counts.unanswered;
-  const sessionScore = session?.score || correctAnswers;
-
-  // The same rule as on the results list: only a finished test with a score gets a verdict
-  const isCompleted = session?.status === 'completed' && session?.score != null;
-  const verdict = isCompleted ? verdictOf(sessionScore) : null;
+  const notCorrect = counts.partial + counts.incorrect + counts.unanswered;
+  // The result is the server's, stored when the test ended: shown as it is
+  const sessionScore = session?.score ?? 0;
+  const verdict = verdictOf(session);
+  const isCompleted = verdict != null;
+  const points = pointsOf(session);
+  const endNote = endNoteKey(session);
+  const passMark = session?.survey?.passing_score;
 
   const getLocalizedText = (entity?: LocalizedText | null): string => {
     if (!entity) return '';
@@ -466,7 +479,7 @@ const SessionDetailsPage: FC = () => {
             <div className="max-w-[70ch]">{text}</div>
             {/* On phones the answer and its mark move under the question */}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:hidden">
-              <StatusBadge status={answerOutcome(row)} />
+              <OutcomeBadge question={row} maxPoints={row.question?.points} />
               <div className="min-w-0 text-[13px] text-ink-2">{renderAnswer(row)}</div>
             </div>
           </>
@@ -486,7 +499,7 @@ const SessionDetailsPage: FC = () => {
       title: t('results.colResult'),
       className: 'hidden w-px whitespace-nowrap md:table-cell',
       headerClassName: 'hidden md:table-cell',
-      render: (_, row) => <StatusBadge status={answerOutcome(row)} />
+      render: (_, row) => <OutcomeBadge question={row} maxPoints={row.question?.points} />
     },
   ];
 
@@ -496,7 +509,7 @@ const SessionDetailsPage: FC = () => {
     order: index + 1,
     answerParts: getAnswerParts(question.answer, question)
   }));
-  // "Not right": the wrong answers and the questions left without one
+  // "Not right in full": wrong and partly right answers, and the questions left without one
   const visibleRows = answerFilter === 'wrong'
     ? tableData.filter((row) => answerOutcome(row) !== 'correct')
     : tableData;
@@ -506,13 +519,9 @@ const SessionDetailsPage: FC = () => {
     { value: 'wrong', label: t('results.filterWrong'), count: notCorrect },
   ];
 
-  // The legend under the share bar; "no answer" only appears when there is such a question
+  // The legend under the share bar; "partly right" and "no answer" only appear when there is such a question
   const tally: [label: string, value: number, marker: string][] = [
-    [t('session.correctAnswers'), counts.correct, OUTCOME_MARKER.correct],
-    [t('session.incorrectAnswers'), counts.incorrect, OUTCOME_MARKER.incorrect],
-    ...(counts.unanswered > 0
-      ? [[t('session.unansweredQuestions'), counts.unanswered, OUTCOME_MARKER.unanswered] as [string, number, string]]
-      : []),
+    ...outcomeTally(counts, t),
     [t('session.totalQuestions'), totalQuestions, ''],
   ];
 
@@ -545,10 +554,12 @@ const SessionDetailsPage: FC = () => {
       ) : undefined}
     >
       <div className="space-y-6">
+        {endNote === 'result.endedByTime' && <Notice tone="warn">{t(endNote)}</Notice>}
         {/* The session was ended automatically: a violation limit of the survey was reached */}
         {session?.terminated_for_violation && (
           <Notice tone="bad">
-            {t('faceMonitoring.testTerminatedMessage')}{' '}
+            {/* With a result (since the points rework): it was scored, and failed */}
+            {t(endNote === 'result.endedForViolations' ? endNote : 'faceMonitoring.testTerminatedMessage')}{' '}
             ({getViolationTypeLabel(session.terminated_for_violation)})
           </Notice>
         )}
@@ -567,6 +578,9 @@ const SessionDetailsPage: FC = () => {
                 </span>
                 {isCompleted && <span className="text-ink-3">/ {session?.total_points ?? 100}</span>}
               </div>
+              {isCompleted && points && (
+                <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', points)}</p>
+              )}
               <div className="mt-3">
                 {verdict
                   ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
@@ -576,8 +590,8 @@ const SessionDetailsPage: FC = () => {
 
             {totalQuestions > 0 && (
               <div className="min-w-0 flex-1 p-5">
-                {isCompleted && <ScoreMeter score={sessionScore} className="mb-6" />}
-                <dl className={`grid gap-x-8 gap-y-1.5 text-sm ${tally.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                {isCompleted && <ScoreMeter score={sessionScore} passMark={passMark} className="mb-6" />}
+                <dl className={`grid gap-x-8 gap-y-1.5 text-sm ${TALLY_COLUMNS[tally.length] ?? 'sm:grid-cols-3'}`}>
                   {tally.map(([label, value, marker]) => (
                     <div key={label} className="flex items-center justify-between gap-3 sm:block">
                       <dt className="flex items-center gap-2 text-ink-2">
