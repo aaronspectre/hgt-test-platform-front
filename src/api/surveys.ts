@@ -21,6 +21,7 @@ import {
 import type { ProctorRecordViolationCreateBody, ProctorUploadChunkCreateBody } from './generated/models';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { customInstance } from './mutator/custom-instance';
+import { BASE_URL } from './config';
 
 /** Violation type names as the API stores them. */
 export type ApiViolationType = 'no_face' | 'multiple_face' | 'one_face' | 'switch_tab';
@@ -56,6 +57,26 @@ export type RecordViolationResult = {
 /** Report a proctoring violation. */
 export function recordViolation(body: ProctorRecordViolationCreateBody) {
   return proctorRecordViolationCreate(body) as Promise<RecordViolationResult>;
+}
+
+/** Report leaving the test page as the page closes or reloads (REVIEW.md S6), counted like
+ *  a tab switch. A plain request the browser still sends once the page is gone (keepalive):
+ *  no retry and no token refresh, so it is lost if the access token has just run out. */
+export function reportPageLeft(sessionId: string) {
+  const body = new FormData();
+  body.append('session_id', sessionId);
+  body.append('violation_type', 'switch_tab');
+  const token = localStorage.getItem('accessToken');
+  try {
+    void fetch(`${BASE_URL}/api/proctor/record-violation/`, {
+      method: 'POST',
+      body,
+      keepalive: true,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).catch(() => undefined);
+  } catch {
+    // Nothing can be done while the page closes
+  }
 }
 
 /** Send what the face check saw; the backend stores it with the session. */

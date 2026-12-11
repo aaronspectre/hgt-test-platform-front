@@ -11,6 +11,7 @@ import {
   type ViolationRule
 } from '../api/surveys';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { isClosing, isRedirecting } from '../utils/leaveGuard';
 
 export type ViolationType = 'no_face' | 'multiple_faces' | 'face_lost' | 'tab_switched' | 'face_mismatch';
 
@@ -646,6 +647,10 @@ export const FaceMonitoring: FC<FaceMonitoringProps> = ({
     seen?: { faceCount?: number; confidence?: number; }
   ) => {
     if (stoppedRef.current || !sessionId || !isEnabled(violationType)) return;
+
+    // The page is closing or the app is leaving it on purpose: the test page reports the
+    // leaving itself (once), and the tab hiding as it closes is not a tab switch
+    if (isClosing() || isRedirecting()) return;
 
     // Only record violation if on test page
     if (!window.location.pathname.includes('test')) {

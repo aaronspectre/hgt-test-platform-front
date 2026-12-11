@@ -1192,6 +1192,15 @@ const dictionary: Dictionary = {
     ru: 'Это последний вопрос без ответа. После отправки тест завершится, и изменить ответы будет нельзя.'
   },
   'test.submitAndFinish': {uz: 'Javob berish va yakunlash', 'uz-cyrl': 'Жавоб бериш ва якунлаш', ru: 'Ответить и завершить'},
+  // Leaving a running test (REVIEW.md S6)
+  'test.leaveTitle': {uz: 'Testdan chiqasizmi?', 'uz-cyrl': 'Тестдан чиқасизми?', ru: 'Покинуть тест?'},
+  'test.leaveText': {
+    uz: "Test hali davom etmoqda va vaqt o'tib bormoqda. Test sahifasidan chiqish boshqa oynaga o'tish kabi qoidabuzarlik hisoblanadi.",
+    'uz-cyrl': 'Тест ҳали давом этмоқда ва вақт ўтиб бормоқда. Тест саҳифасидан чиқиш бошқа ойнага ўтиш каби қоидабузарлик ҳисобланади.',
+    ru: 'Тест ещё идёт, и время не останавливается. Уход со страницы теста считается нарушением, как переход на другую вкладку.'
+  },
+  'test.leave': {uz: 'Chiqish', 'uz-cyrl': 'Чиқиш', ru: 'Покинуть'},
+  'test.stay': {uz: 'Testda qolish', 'uz-cyrl': 'Тестда қолиш', ru: 'Остаться в тесте'},
   'test.saveError': {
     uz: "Javob saqlanmadi. Internet aloqasini tekshirib, qayta urinib ko'ring.",
     'uz-cyrl': 'Жавоб сақланмади. Интернет алоқасини текшириб, қайта уриниб кўринг.',

@@ -16,6 +16,7 @@ import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
 import { LanguageSelect } from "./LanguageSelect.tsx";
+import { CandidateAccessLeft } from "./CandidateAccessLeft";
 import { SettingsModal } from "./SettingsModal";
 import { Avatar, Logo, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
@@ -106,6 +107,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
       </nav>
 
       <div className="space-y-3 px-3 pb-4 pt-4">
+        <CandidateAccessLeft />
         <div className="flex items-center gap-2 px-1">
           <LanguageSelect tone="dark" className="flex-1" />
           <ThemeToggle className="inline-flex h-8 w-8 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white" />
@@ -159,8 +161,9 @@ export default function Header() {
           <Link to="/" className="shrink-0 rounded-control">
             <Logo className="h-8 w-auto" />
           </Link>
+          <span className="ml-auto min-w-0"><CandidateAccessLeft compact /></span>
           <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
-            className="btn btn-ghost btn-icon ml-auto">
+            className="btn btn-ghost btn-icon">
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>

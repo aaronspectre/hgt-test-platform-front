@@ -1,9 +1,11 @@
 import type { FC } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/20/solid';
 import { ExamBar, type Option, QuestionCard, QuestionNavigator } from '../components/test';
 import {
+  recordViolation,
+  reportPageLeft,
   useFinishSession,
   useGetQuestion,
   useSessionDetails,
@@ -19,6 +21,7 @@ import { FaceMonitoring, type ViolationType } from "../components/FaceMonitoring
 import { ErrorBlock, Notice, Spinner } from "../components/ui";
 import { useAuthStore } from "../stores/authStore";
 import { BASE_URL } from "../api/config";
+import { isRedirecting, leavePage, markClosing } from "../utils/leaveGuard";
 
 type BuiltQuestion = {
   title: string;
@@ -62,11 +65,15 @@ const TestPage: FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    return () => {
-      sessionStorage.removeItem('faceReferenceDescriptor');
-    };
-  }, []);
+  // The reference face stays while the test runs (REVIEW.md S6): someone else coming back to
+  // the test in this tab is caught as a face mismatch. It goes when the test ends (endTest,
+  // handleTestTermination); a new tab has none and asks for the face check again.
+  const allowLeaveRef = useRef(false);
+  /** The test is over: forget its face and let the page go without asking. */
+  const endTest = () => {
+    allowLeaveRef.current = true;
+    sessionStorage.removeItem('faceReferenceDescriptor');
+  };
 
   // Get sessionId from URL params or localStorage
   const sessionId = useMemo(() => {
@@ -171,7 +178,7 @@ const TestPage: FC = () => {
       localStorage.removeItem('currentSurveySession');
       sessionStorage.removeItem(`faceVerificationCompleted_${sessionId}`);
       // Use window.location to break the React Router navigation cycle
-      window.location.href = '/';
+      leavePage('/');
       return;
     }
   }, [sessionId, navigate]);
@@ -193,7 +200,8 @@ const TestPage: FC = () => {
       localStorage.removeItem('currentSurveySession');
       sessionStorage.removeItem(`faceVerificationCompleted_${sessionId}`);
       // Use window.location to break the React Router navigation cycle
-      window.location.href = '/';
+      endTest();
+      leavePage('/');
       return;
     }
   }, [sessionData, progressData, sessionId, navigate, sessionQuery.isLoading, progressQuery.isLoading]);
@@ -229,7 +237,7 @@ const TestPage: FC = () => {
   // The server ended the session because a violation limit of the survey was reached
   const handleTestTermination = () => {
     setIsFaceMonitoringActive(false);
-    sessionStorage.removeItem('faceReferenceDescriptor');
+    endTest();
 
     // Clear session data so that the profile page does not send the user back to the test
     localStorage.removeItem('currentSurveySession');
@@ -244,10 +252,68 @@ const TestPage: FC = () => {
   // When expired, cleanup and push to profile
   useEffect(() => {
     if (isExpired) {
+      endTest();
       localStorage.removeItem('currentSurveySession');
       navigate('/');
     }
   }, [isExpired, navigate]);
+
+  // Leaving a running test asks first, and leaving anyway counts as a violation, like a tab
+  // switch (REVIEW.md S6): the back key and links through the router (useBlocker), a reload or
+  // closing the tab through the browser's own question (beforeunload; pagehide reports it)
+  const liveStatus = (sessionData?.status ?? progressData?.session?.status) as string | undefined;
+  const isRunning = !!sessionId && !isExpired && (liveStatus === 'started' || liveStatus === 'in_progress');
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    isRunning && !allowLeaveRef.current && currentLocation.pathname !== nextLocation.pathname);
+  const [isLeaving, setIsLeaving] = useState(false);
+
+  async function confirmLeave() {
+    if (blocker.state !== 'blocked' || !sessionId) return;
+    setIsLeaving(true);
+    let terminated = false;
+    try {
+      const result = await recordViolation({ session_id: sessionId, violation_type: 'switch_tab' });
+      terminated = !!result.session_terminated;
+    } catch (error) {
+      if (handleAuthError(error)) return;
+      // Not recorded (no connection): the gap in the recording still shows it
+      console.log('Failed to report leaving the test page:', error);
+    } finally {
+      setIsLeaving(false);
+    }
+    if (terminated) {
+      blocker.reset();
+      handleTestTermination();
+      return;
+    }
+    allowLeaveRef.current = true;
+    blocker.proceed();
+  }
+
+  useEffect(() => {
+    if (!isRunning || !sessionId) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      if (allowLeaveRef.current || isRedirecting()) return;
+      event.preventDefault();
+      event.returnValue = ''; // browsers before 2023 ask only with this
+    };
+    const left = () => {
+      if (allowLeaveRef.current || isRedirecting()) return;
+      markClosing(true);
+      reportPageLeft(sessionId);
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) markClosing(false);
+    };
+    window.addEventListener('beforeunload', ask);
+    window.addEventListener('pagehide', left);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+      window.removeEventListener('pagehide', left);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, [isRunning, sessionId]);
 
   // Initialize questions from navigation endpoint or fallback sources
   useEffect(() => {
@@ -444,6 +510,7 @@ const TestPage: FC = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   function leaveTest() {
+    endTest();
     localStorage.removeItem('currentSurveySession');
     navigate('/');
   }
@@ -769,6 +836,18 @@ const TestPage: FC = () => {
         message={t('test.lastAnswerText')}
         confirmText={t('test.submitAndFinish')}
         cancelText={t('test.continue')}
+      />
+
+      <ConfirmationModal
+        isOpen={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        onConfirm={confirmLeave}
+        isLoading={isLeaving}
+        tone="danger"
+        title={t('test.leaveTitle')}
+        message={t('test.leaveText')}
+        confirmText={t('test.leave')}
+        cancelText={t('test.stay')}
       />
 
       {/* Face Monitoring Component */}

@@ -6,6 +6,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../stores/authStore'
 import { refreshInstance } from './mutator/custom-instance'
+import { leavePage } from '../utils/leaveGuard'
 
 export type Tokens = { access: string; refresh: string }
 
@@ -64,7 +65,7 @@ export const handleAuthError = (error: any) => {
 
     // Redirect to login page
     if (typeof window !== 'undefined') {
-      window.location.href = '/login';
+      leavePage('/login');
     }
 
     return true; // Indicates this was an auth error
@@ -95,7 +96,7 @@ export const logout = () => {
 
   // Redirect to login page
   if (typeof window !== 'undefined') {
-    window.location.href = '/login';
+    leavePage('/login');
   }
 };
 

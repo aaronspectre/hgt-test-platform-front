@@ -5,6 +5,7 @@ import axios, {
   type AxiosRequestHeaders,
 } from 'axios';
 import { BASE_URL } from '../config';
+import { leavePage } from '../../utils/leaveGuard';
 import { rememberSignOutReason } from '../signOutReason';
 
 let instance: AxiosInstance | null = null;
@@ -149,7 +150,7 @@ function getInstance(): AxiosInstance {
 
           // If refresh fails, redirect to login
           if (typeof window !== 'undefined') {
-            window.location.href = '/login';
+            leavePage('/login');
           }
 
           return Promise.reject(refreshErr);

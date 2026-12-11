@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClockIcon, FlagIcon, QueueListIcon } from '@heroicons/react/20/solid';
 import { useI18n } from '../i18n';
-import { useSurveysList } from '../api/generated/respondentWebAPI';
+import { useSurveysList, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { useProctorVerifyInitial, useStartSurvey } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
 import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
@@ -11,6 +11,8 @@ import { useAuthStore } from '../stores/authStore';
 import { FaceVerificationModal } from '../components/FaceVerificationModal';
 import { ViolationRules } from '../components/ViolationRules';
 import { activeViolationRules, type ViolationRule } from '../utils/violations';
+import { accessMinutesLeft, formatTimeLeft } from '../utils/candidateAccess';
+import { useNow } from '../hooks/useNow';
 
 type Survey = {
   id?: number;
@@ -37,6 +39,9 @@ const SurveySelectionPage: FC = () => {
   const [selectedSurvey, setSelectedSurvey] = useState<number | null>(null);
   const startSurvey = useStartSurvey();
   const proctorVerifyInitial = useProctorVerifyInitial();
+  // The profile as the server has it now (a moderator may have changed the access end)
+  const { data: me } = useUsersMeRetrieve();
+  const now = useNow();
 
   // Face verification state
   const [isFaceVerificationOpen, setIsFaceVerificationOpen] = useState(false);
@@ -188,6 +193,10 @@ const SurveySelectionPage: FC = () => {
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
   const activeRules = activeViolationRules(selected?.violation_rules);
   const attemptsUsed = selected?.can_start === false;
+  // A candidate's test ends with their access: say so when that comes before its time limit
+  const accessLeft = me?.work_domain === 'candidate' ? accessMinutesLeft(me.candidate_expires_at, now) : null;
+  const accessEndsFirst = !!selected && !selected.has_active_session && accessLeft !== null
+    && !!selected.time_limit_minutes && accessLeft < selected.time_limit_minutes;
 
   return (
     <Page
@@ -279,6 +288,15 @@ const SurveySelectionPage: FC = () => {
                   <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>
                   <ViolationRules rules={activeRules} />
                 </div>
+              )}
+
+              {accessEndsFirst && (
+                <Notice tone="warn">
+                  {t('access.endsBeforeTest', {
+                    time: formatTimeLeft(accessLeft ?? 0, t),
+                    limit: selected?.time_limit_minutes ?? 0,
+                  })}
+                </Notice>
               )}
 
               <button
