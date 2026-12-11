@@ -16,17 +16,60 @@ interface Props {
 
 type LoginFormValues = { login: string; password: string; };
 
+// What password-login answers with when it refuses
+type LoginErrorData = {
+  code?: string;
+  retry_after?: number;
+  non_field_errors?: string[];
+  error?: string;
+  detail?: string;
+  login?: string[];
+  password?: string[];
+};
+
 
 export const authInputStyle = 'input';
+
+
+// "Try again in {time}" with the time left as m:ss. The clock is a timer (not read out each
+// second); the sentence is announced once, when the notice appears.
+const LockedMessage: FC<{ text: string; seconds: number }> = ({ text, seconds }) => {
+  const [before, after = ''] = text.split('{time}');
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return (
+    <>
+      {before}
+      <span role="timer" className="font-semibold tabular-nums">{clock}</span>
+      {after}
+    </>
+  );
+};
 
 
 export const LoginForm: FC<Props> = () => {
   const navigate = useNavigate();
   const passwordLogin = usePasswordLogin();
   const { t, lang } = useI18n();
-  const { control, handleSubmit, formState: { errors, isSubmitting }, clearErrors, trigger, setError } = useForm<LoginFormValues>({
+  const { control, handleSubmit, formState: { errors, isSubmitting }, clearErrors, trigger, setError, watch } = useForm<LoginFormValues>({
     defaultValues: { login: '', password: '' },
   });
+
+  // Too many wrong passwords: the server makes that login wait (429 "too_many_attempts",
+  // `retry_after` in seconds). The form counts the wait down and keeps the button off for
+  // that login; another login can still sign in.
+  const [lock, setLock] = useState<{ login: string; until: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!lock) return;
+    const timer = window.setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (at >= lock.until) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lock]);
+  const secondsLeft = lock ? Math.max(0, Math.ceil((lock.until - now) / 1000)) : 0;
+  const locked = !!lock && secondsLeft > 0 && watch('login') === lock.login;
 
   // Shown once: why the person was signed out (a candidate whose access time is over)
   const [signedOutReason] = useState(readSignOutReason);
@@ -70,10 +113,17 @@ export const LoginForm: FC<Props> = () => {
     try {
       await passwordLogin.mutateAsync({ login, password });
       navigate('/', { replace: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle login errors from backend
-      const errorData = error?.response?.data;
-      
+      const errorData = (error as { response?: { data?: LoginErrorData } } | undefined)?.response?.data;
+
+      if (errorData?.code === 'too_many_attempts' && typeof errorData.retry_after === 'number') {
+        const at = Date.now();
+        setNow(at);
+        setLock({ login, until: at + errorData.retry_after * 1000 });
+        return;
+      }
+
       if (errorData) {
         // Handle non-field errors (general errors)
         if (errorData.non_field_errors && Array.isArray(errorData.non_field_errors)) {
@@ -119,7 +169,9 @@ export const LoginForm: FC<Props> = () => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      {errors.root
+      {locked
+        ? <Notice tone="bad"><LockedMessage text={t('auth.tooManyAttempts')} seconds={secondsLeft} /></Notice>
+        : errors.root
         ? <Notice tone="bad">{errors.root.message}</Notice>
         : signedOutReason === 'candidate_expired' && <Notice tone="warn">{t('auth.candidateAccessEnded')}</Notice>}
 
@@ -178,7 +230,10 @@ export const LoginForm: FC<Props> = () => {
         {errors.password && <p className="field-error">{errors.password.message}</p>}
       </div>
 
-      <FormButton isLoading={isSubmitting} title={t('auth.signIn')} />
+      {/* A fieldset turns the button off while this login waits (Enter does nothing then too) */}
+      <fieldset disabled={locked} className="min-w-0">
+        <FormButton isLoading={isSubmitting} title={t('auth.signIn')} />
+      </fieldset>
 
       <p className="text-sm text-ink-2">
         {t('auth.noAccount')}{' '}

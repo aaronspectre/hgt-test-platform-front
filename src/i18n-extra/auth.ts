@@ -3,6 +3,13 @@
 type Entry = { uz: string; 'uz-cyrl': string; ru: string };
 
 const strings: Record<string, Entry> = {
+  // ---- Sign-in ----
+  // {time} is the wait left, as m:ss (the server's limit on wrong passwords)
+  'auth.tooManyAttempts': {
+    uz: "Juda ko'p noto'g'ri urinish. {time} dan keyin qayta urinib ko'ring.",
+    'uz-cyrl': 'Жуда кўп нотўғри уриниш. {time} дан кейин қайта уриниб кўринг.',
+    ru: 'Слишком много неверных попыток. Попробуйте снова через {time}.',
+  },
   // ---- Registration ----
   'auth.registerLead': {
     uz: "PINFL bo'yicha o'zingizni toping, so'ng parol o'rnating.",
