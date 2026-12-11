@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowDownTrayIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
 import { useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
+import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import type { ModeratorUsersRetrieve200 } from '../api/generated/models';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
@@ -114,6 +115,9 @@ const AdminEmployeesPage: FC = () => {
   const selectedUserBranch = selectedUser?.employee_data?.branch || selectedUser?.branch;
   const selectedUserPosition = selectedUser?.employee_data?.position || selectedUser?.position;
   const selectedUserHistory = selectedUser?.survey_history || [];
+  // A read-only moderator gets no buttons that change things
+  const { data: me } = useUsersMeRetrieve();
+  const readOnly = !!me?.is_readonly;
   const isCandidate = selectedUser?.work_domain === 'candidate';
   const candidateEnd = isCandidate ? selectedUser?.candidate_expires_at : null;
   const candidateEnded = !!candidateEnd && new Date(candidateEnd).getTime() <= Date.now();
@@ -495,7 +499,7 @@ const AdminEmployeesPage: FC = () => {
             </dl>
 
             {/* A candidate's access can be ended before its time */}
-            {isCandidate && !candidateEnded && (
+            {isCandidate && !candidateEnded && !readOnly && (
               confirmEndFor === selectedUserId ? (
                 <div className="rounded-control border border-line bg-sunken p-4 text-sm" role="group" aria-labelledby="end-access-title">
                   <p id="end-access-title" className="font-semibold">{t('mod.candidate.endAccessTitle')}</p>

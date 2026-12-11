@@ -6,6 +6,7 @@ import { ArrowPathIcon } from '@heroicons/react/20/solid';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useI18n } from '../i18n';
 import { customInstance } from '../api/mutator/custom-instance';
+import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { Notice, Page, Spinner } from '../components/ui';
 import { formatDateTime } from '../utils/format';
 
@@ -42,6 +43,7 @@ const accessHours = (amount: string, unit: AccessUnit): number | null => {
 const CreateCandidatePage: FC = () => {
   const {t} = useI18n();
   const navigate = useNavigate();
+  const { data: me } = useUsersMeRetrieve();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -159,6 +161,17 @@ const CreateCandidatePage: FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  if (me?.is_readonly) {
+    return (
+      <Page
+        title={t('admin.createCandidate')}
+        back={{ to: '/admin/employees', label: t('nav.employees') }}
+      >
+        <Notice tone="info">{t('mod.readOnlyHint')}</Notice>
+      </Page>
+    );
+  }
 
   return (
     <Page

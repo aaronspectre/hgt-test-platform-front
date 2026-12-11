@@ -146,7 +146,7 @@ export const RegisterForm: FC<Props> = () => {
   const passwordValidationRules = {
     required: t('auth.fieldRequired'),
     minLength: {
-      value: 1, // TODO: change to 6
+      value: 8, // the server's only password rule (PASSWORD_MIN_LENGTH)
       message: t('auth.passwordMinLength')
     }
   };

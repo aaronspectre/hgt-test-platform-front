@@ -670,9 +670,9 @@ const dictionary: Dictionary = {
   'auth.passwordRequired': {uz: 'Parol kiritilishi shart', 'uz-cyrl': 'Парол киритилиши шарт', ru: 'Пароль обязателен'},
   'auth.passwordPlaceholder': {uz: 'Parolingizni kiriting', 'uz-cyrl': 'Паролингизни киритинг', ru: 'Введите пароль'},
   'auth.passwordMinLength': {
-    uz: 'Parol kamida 6 belgidan iborat bo\'lishi kerak',
-    'uz-cyrl': 'Парол камида 6 белгидан иборат бўлиши керак',
-    ru: 'Пароль должен содержать минимум 6 символов'
+    uz: 'Parol kamida 8 belgidan iborat bo\'lishi kerak',
+    'uz-cyrl': 'Парол камида 8 белгидан иборат бўлиши керак',
+    ru: 'Пароль должен содержать минимум 8 символов'
   },
   'auth.passwordsDoNotMatch': {
     uz: 'Parollar mos kelmaydi',

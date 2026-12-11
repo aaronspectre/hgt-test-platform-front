@@ -261,13 +261,17 @@ const TestPage: FC = () => {
         if (built.isOpen && existingAnswer.text_answer) {
           setTextAnswers((prev) => ({ ...prev, [currentQuestionFromNav.order]: existingAnswer.text_answer }));
           savedRef.current[currentQuestionFromNav.order] = answerSignature(true, [], existingAnswer.text_answer);
-        } else if (existingAnswer.choice_ids && existingAnswer.choice_ids.length > 0) {
-          // Convert choice IDs back to letters
-          const letters = Object.keys(built.choiceLetterToId).filter(letter =>
-            existingAnswer.choice_ids.includes(built.choiceLetterToId[letter])
+        } else {
+          // The API sends the saved choices as selected_choices: [{ id, ... }]; turn them
+          // back into letters, so a reload or a resumed test shows the answer chosen
+          const savedIds: number[] = (existingAnswer.selected_choices ?? []).map((choice: { id: number }) => choice.id);
+          const letters = Object.keys(built.choiceLetterToId).filter((letter) =>
+            savedIds.includes(built.choiceLetterToId[letter])
           );
-          setAnswers((prev) => ({ ...prev, [currentQuestionFromNav.order]: letters }));
-          savedRef.current[currentQuestionFromNav.order] = answerSignature(false, letters, '');
+          if (letters.length > 0) {
+            setAnswers((prev) => ({ ...prev, [currentQuestionFromNav.order]: letters }));
+            savedRef.current[currentQuestionFromNav.order] = answerSignature(false, letters, '');
+          }
         }
       }
       return;

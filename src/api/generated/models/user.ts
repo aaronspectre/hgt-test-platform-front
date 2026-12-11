@@ -50,6 +50,8 @@ export interface User {
 * `engineer` - Engineer */
   employee_level?: UserEmployeeLevel;
   is_moderator?: boolean;
+  /** A read-only account: sees everything it may, changes nothing */
+  readonly is_readonly?: boolean;
   readonly branch_name: string;
   readonly position_name: string;
   readonly gtf_name: string;

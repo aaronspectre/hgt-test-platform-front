@@ -51,9 +51,13 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
     { to: '/guides', label: t('nav.guides'), icon: BookOpenIcon, isActive: (p) => p.startsWith('/guides') },
     { to: '/rules', label: t('nav.rules'), icon: ShieldCheckIcon, isActive: (p) => p.startsWith('/rules') },
   ];
+  // A read-only moderator sees the employees but cannot make candidates
+  const readOnly = !!user?.is_readonly;
   const moderatorItems: NavItem[] = user?.is_moderator ? [
     { to: '/admin/employees', label: t('nav.employees'), icon: UserGroupIcon, isActive: (p) => p.startsWith('/admin/employees') || p.startsWith('/admin/sessions') },
-    { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p) => p.startsWith('/admin/create-candidate') },
+    ...(readOnly ? [] : [
+      { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p: string) => p.startsWith('/admin/create-candidate') },
+    ]),
   ] : [];
 
   const renderLink = (item: NavItem) => {
@@ -88,7 +92,14 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
         <ul className="space-y-1">{items.map(renderLink)}</ul>
         {moderatorItems.length > 0 && (
           <>
-            <p className="mb-2 mt-7 px-3 text-[13px] font-medium text-white/45">{t('shell.moderation')}</p>
+            <p className="mb-2 mt-7 flex items-center gap-2 px-3 text-[13px] font-medium text-white/45">
+              {t('shell.moderation')}
+              {readOnly && (
+                <span className="rounded-full border border-white/25 px-2 py-px text-[11px] text-white/70" title={t('mod.readOnlyHint')}>
+                  {t('mod.readOnly')}
+                </span>
+              )}
+            </p>
             <ul className="space-y-1">{moderatorItems.map(renderLink)}</ul>
           </>
         )}

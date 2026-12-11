@@ -56,8 +56,9 @@ export const LoginForm: FC<Props> = () => {
 
   const passwordValidationRules = {
     required: t('auth.fieldRequired'),
+    // No length rule here: passwords set before the 8-character rule still sign in
     minLength: {
-      value: 1, // TODO: change to 6
+      value: 1,
       message: t('auth.passwordMinLength')
     }
   };

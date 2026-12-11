@@ -14,6 +14,7 @@ export type AuthUser = {
   work_domain?: string
   employee_level?: string
   is_moderator: boolean
+  is_readonly?: boolean
   candidate_expires_at?: string | null
 }
 

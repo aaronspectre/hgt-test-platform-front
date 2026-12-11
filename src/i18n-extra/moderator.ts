@@ -17,6 +17,13 @@ const strings: Record<string, Entry> = {
   },
   'mod.filter.reset': { uz: 'Tozalash', 'uz-cyrl': 'Тозалаш', ru: 'Сбросить' },
   'mod.found': { uz: 'Topildi: {count}', 'uz-cyrl': 'Топилди: {count}', ru: 'Найдено: {count}' },
+  // A moderator marked read-only: sees everything, changes nothing
+  'mod.readOnly': { uz: "Faqat ko'rish", 'uz-cyrl': 'Фақат кўриш', ru: 'Только просмотр' },
+  'mod.readOnlyHint': {
+    uz: "Siz hamma narsani ko'ra olasiz, lekin hech narsani o'zgartira olmaysiz.",
+    'uz-cyrl': 'Сиз ҳамма нарсани кўра оласиз, лекин ҳеч нарсани ўзгартира олмайсиз.',
+    ru: 'Вы можете всё просматривать, но ничего не можете изменять.',
+  },
   // Status filter: with a test chosen, about that test
   'mod.filter.status.passed': { uz: "O'tgan", 'uz-cyrl': 'Ўтган', ru: 'Сдали' },
   'mod.filter.status.failed': { uz: "O'tmagan", 'uz-cyrl': 'Ўтмаган', ru: 'Не сдали' },
