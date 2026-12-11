@@ -69,7 +69,6 @@ const AdminEmployeesPage: FC = () => {
   const [testStatus, setTestStatus] = useState<string>('');
   const [selectedSurvey, setSelectedSurvey] = useState<string>('');
   const [isExporting, setIsExporting] = useState(false);
-  const [isExportingOrganizations, setIsExportingOrganizations] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const [search, setSearch] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
@@ -149,7 +148,7 @@ const AdminEmployeesPage: FC = () => {
     }
   };
 
-  // Handle Excel export
+  // The filtered list as an Excel file: a sheet of the people and one of every test they took
   const handleExportToExcel = async () => {
     try {
       setIsExporting(true);
@@ -196,56 +195,6 @@ const AdminEmployeesPage: FC = () => {
       setExportFailed(true);
     } finally {
       setIsExporting(false);
-    }
-  };
-
-  // Handle organizations report export
-  const handleExportOrganizations = async () => {
-    try {
-      setIsExportingOrganizations(true);
-      setExportFailed(false);
-
-      // Map lang to API format (uz, ru, uz-cyrl)
-      const apiLang = lang === 'uz-cyrl' ? 'uz-cyrl' : lang === 'ru' ? 'ru' : 'uz';
-
-      // Include current filters and search in export
-      const exportParams: Record<string, string | undefined> = {
-        lang: apiLang,
-      };
-
-      if (debouncedSearch) {
-        exportParams.search = debouncedSearch;
-      }
-
-      if (testStatus) {
-        exportParams.status = testStatus;
-      }
-
-      if (selectedSurvey) {
-        exportParams.survey = selectedSurvey;
-      }
-
-      const response = await customInstance<Blob>({
-        method: 'GET',
-        url: '/api/moderator/users/export-organizations/',
-        params: exportParams,
-        responseType: 'blob',
-      });
-
-      // Create a blob URL and trigger download
-      const url = window.URL.createObjectURL(response);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `organizations_report_${new Date().toISOString().split('T')[0]}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Failed to export organizations report:', error);
-      setExportFailed(true);
-    } finally {
-      setIsExportingOrganizations(false);
     }
   };
 
@@ -380,30 +329,17 @@ const AdminEmployeesPage: FC = () => {
       title={t('nav.employees')}
       subtitle={t('mod.employees.subtitle')}
       actions={
-        <>
-          <button
-            type="button"
-            onClick={handleExportOrganizations}
-            disabled={!canExport || isExportingOrganizations || isExporting}
-            className="btn btn-outline"
-          >
-            {isExportingOrganizations
-              ? <Spinner className="h-4 w-4" />
-              : <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />}
-            {isExportingOrganizations ? t('admin.exporting') : t('admin.exportOrganizations')}
-          </button>
-          <button
-            type="button"
-            onClick={handleExportToExcel}
-            disabled={!canExport || isExporting || isExportingOrganizations}
-            className="btn btn-primary"
-          >
-            {isExporting
-              ? <Spinner className="h-4 w-4" />
-              : <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />}
-            {isExporting ? t('admin.exporting') : t('admin.exportToExcel')}
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={handleExportToExcel}
+          disabled={!canExport || isExporting}
+          className="btn btn-primary"
+        >
+          {isExporting
+            ? <Spinner className="h-4 w-4" />
+            : <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />}
+          {isExporting ? t('admin.exporting') : t('admin.exportToExcel')}
+        </button>
       }
     >
       {exportFailed && (

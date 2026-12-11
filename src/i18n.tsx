@@ -323,11 +323,6 @@ const dictionary: Dictionary = {
   // Admin Employees Page
   'admin.employees': {uz: 'Barcha xodimlar', 'uz-cyrl': 'Барча ходимлар', ru: 'Все сотрудники'},
   'admin.exportToExcel': {uz: 'Excelga eksport qilish', 'uz-cyrl': 'Excelга экспорт қилиш', ru: 'Экспорт в Excel'},
-  'admin.exportOrganizations': {
-    uz: 'Tashkilotlar hisoboti',
-    'uz-cyrl': 'Ташкилотлар ҳисоботи',
-    ru: 'Отчет по организациям'
-  },
   'admin.exporting': {uz: 'Eksport qilinmoqda...', 'uz-cyrl': 'Экспорт қилинмоқда...', ru: 'Экспортируется...'},
   'admin.exportError': {
     uz: 'Eksport qilishda xatolik yuz berdi',
