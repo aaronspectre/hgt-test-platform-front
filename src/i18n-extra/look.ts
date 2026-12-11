@@ -16,6 +16,11 @@ const strings: Record<string, Entry> = {
   'select.attemptsLeft': { uz: '{used} / {max} urinish', 'uz-cyrl': '{used} / {max} уриниш', ru: 'Попыток: {used} из {max}' },
   // The exam screen
   'exam.questionShort': { uz: 'Savol', 'uz-cyrl': 'Савол', ru: 'Вопрос' },
+  // A folder's item count on the guides page; Uzbek has one form, Russian three
+  'guides.items.none': { uz: "Hozircha bo'sh", 'uz-cyrl': 'Ҳозирча бўш', ru: 'Пока пусто' },
+  'guides.items.one': { uz: '{n} ta material', 'uz-cyrl': '{n} та материал', ru: '{n} материал' },
+  'guides.items.few': { uz: '{n} ta material', 'uz-cyrl': '{n} та материал', ru: '{n} материала' },
+  'guides.items.many': { uz: '{n} ta material', 'uz-cyrl': '{n} та материал', ru: '{n} материалов' },
 };
 
 export default strings;

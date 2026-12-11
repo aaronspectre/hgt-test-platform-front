@@ -31,7 +31,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - **@headlessui/react** + **@heroicons/react** for UI primitives and icons
 - **motion** (Framer Motion's successor, `motion/react`) for animation
 - **face-api.js** for face verification during tests
-- **hls.js** for HLS video streaming in guides page
+- **hls.js** for HLS video streaming (old recordings on the moderator's session page)
 
 ### Key Files & Patterns
 
@@ -96,6 +96,7 @@ Redesigned in 2026-12, then again on 2026-12-11 for the people who take tests (t
 - **Theme**: an inline script in `index.html` sets `data-theme` before the first paint (saved choice in `localStorage.theme`, otherwise the system setting); `src/theme.ts` (`useTheme`) mirrors it for React. The full logo has navy lettering, so the dark theme shows `public/logo-lpg-trade-dark.png` (`Logo` switches them); on graphite the flame (`/favicon-lpg-trade.png`) appears with "LPG-Trade" in white (`Brand`).
 - **Fonts**, self-hosted, `src/styles/fonts.css` lists the subsets: Onest for text, numbers in lists, the timer and the question map (`@fontsource-variable/onest`); Source Serif 4 for display (`font-display`: page titles, test names on cards, scores, question numbers; `@fontsource-variable/source-serif-4`, its `opsz` files, semibold). Both have the Uzbek Cyrillic letters (Ққ Ғғ Ҳҳ Ўў, in `cyrillic-ext`); check that before choosing another face. Tried and dropped: Unbounded (lacks Қ Ғ Ҳ), Tektur (the owner found it too technical). Figures in tables and timers use `tabular-nums`.
 - **The certificate itself** is a picture the server draws (Pillow); the page `/certificate/:id` shows it under a hero with the person's name, tilts it into place and passes a light over it once it has loaded. Restyle the page, not the picture.
+- **Guides page** (`/guides`, `pages/guides/GuidesPage.tsx`): one list in which a folder opens in place under its own row, like a dropdown, and folders inside it open inside it (owner, 2026-12-11: "dropdown, not another page"; before, a folder replaced the list, with breadcrumbs and a Back row). Each folder asks for its own items (`/api/resources/<id>/children/`) when it opens, ahead of time on hover or focus, and shows how many it holds (`children_count`, Russian in its three plural forms). Open folders sit on a slightly darker band, set in under the folder's icon with a thin orange rule.
 - **Test page**: the server ends a test by itself when the last unanswered question gets an answer, so `TestPage` saves an answer when the person leaves a question, and asks for confirmation before the final answer or before finishing early. Keep design changes for the test in `components/test/`; `TestPage` holds the logic.
 - Helpers: `src/utils/format.ts` (dates as dd.mm.yyyy), `src/utils/score.ts` (verdicts used on results), `src/photos.ts` (photos).
 

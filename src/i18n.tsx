@@ -1039,20 +1039,10 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Керакли бўлимни танланг',
     ru: 'Выберите нужный раздел'
   },
-  'guides.back': {
-    uz: 'Orqaga',
-    'uz-cyrl': 'Орқага',
-    ru: 'Назад'
-  },
   'guides.home': {
     uz: 'Bosh sahifa',
     'uz-cyrl': 'Бош саҳифа',
     ru: 'Главная'
-  },
-  'guides.placeholder': {
-    uz: 'Havolalar tez orada beriladi',
-    'uz-cyrl': 'Ҳаволалар тез орада берилади',
-    ru: 'Ссылки будут добавлены в ближайшее время'
   },
   'guides.download': {
     uz: 'Yuklab olish',

@@ -1,27 +1,26 @@
 import type { FC, MouseEvent, ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDownTrayIcon,
   ArrowTopRightOnSquareIcon,
-  ArrowUturnLeftIcon,
-  ChevronRightIcon,
+  ChevronDownIcon,
   DocumentTextIcon,
   EyeIcon,
   FilmIcon,
   FolderIcon,
+  FolderOpenIcon,
   LinkIcon,
   PhotoIcon,
   PresentationChartBarIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
 import { useI18n } from '../../i18n';
-import type { BreadcrumbItem } from './guidesData';
 import type { UsefulResource } from '../../api/resources';
-import { useResourceRoots, useResourceChildren } from '../../api/resources';
-import { EmptyBlock, ErrorBlock, Modal, Page } from '../../components/ui';
+import { usePrefetchResourceChildren, useResourceChildren, useResourceRoots } from '../../api/resources';
+import { EASE_OUT, EmptyBlock, ErrorBlock, Modal, Page } from '../../components/ui';
 
-// The server also sends a description for each item; the shared type does not list it yet
-type GuideResource = UsefulResource & { description?: string | null };
+type OnPreview = (resource: UsefulResource) => void;
 
 const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'ogg', 'mov', 'avi', 'mkv']);
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp']);
@@ -35,27 +34,28 @@ function getMediaType(ext: string | null): 'video' | 'image' | null {
   return null;
 }
 
-// One line of the listing. Rows that do a single thing (open a folder, follow a link, download) are clickable as a whole.
+// One line of the listing. Rows that do a single thing (open or close a folder, follow a link, download) are clickable as a whole.
 const ROW = 'flex w-full items-center gap-3 px-4 py-3 text-left sm:gap-4 sm:px-5';
 const ROW_ACTION = `${ROW} transition-colors hover:bg-sunken/55 focus-visible:-outline-offset-2`;
 const ROW_ICON = 'h-6 w-6 shrink-0 text-ink-3';
 // On phones the buttons on the right keep only their icon
 const ACTION = 'btn btn-sm shrink-0 max-sm:w-8 max-sm:px-0';
 
-const RowText: FC<{ kind: string; title: string; description?: string | null; extension?: string | null }> = ({
+// `meta` is the short grey note before the description: a file's extension, a folder's item count
+const RowText: FC<{ kind: string; title: string; description?: string | null; meta?: string | null }> = ({
   kind,
   title,
   description,
-  extension,
+  meta,
 }) => (
   <span className="min-w-0 flex-1">
     <span className="block break-words text-[15px] font-medium leading-snug text-ink">
       <span className="sr-only">{kind}: </span>
       {title}
     </span>
-    {(extension || description) && (
+    {(meta || description) && (
       <span className="mt-0.5 block break-words text-[13px] leading-snug text-ink-2">
-        {extension && <span className="small-label mr-2">{extension}</span>}
+        {meta && <span className="small-label mr-2">{meta}</span>}
         {description}
       </span>
     )}
@@ -105,20 +105,9 @@ const MediaPreviewModal: FC<{
   );
 };
 
-const FolderRow: FC<{ resource: GuideResource; onClick: () => void }> = ({ resource, onClick }) => {
-  const { t } = useI18n();
-  return (
-    <button type="button" onClick={onClick} className={ROW_ACTION}>
-      <FolderIcon className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
-      <RowText kind={t('results.guides.folder')} title={resource.title} description={resource.description} />
-      <ChevronRightIcon className="h-5 w-5 shrink-0 text-ink-3" aria-hidden="true" />
-    </button>
-  );
-};
-
 const FileRow: FC<{
-  resource: GuideResource;
-  onPreview: (resource: UsefulResource) => void;
+  resource: UsefulResource;
+  onPreview: OnPreview;
 }> = ({ resource, onPreview }) => {
   const { t } = useI18n();
   const mediaType = getMediaType(resource.file_extension);
@@ -162,7 +151,7 @@ const FileRow: FC<{
       kind={t('results.guides.file')}
       title={resource.title}
       description={resource.description}
-      extension={resource.file_extension}
+      meta={resource.file_extension}
     />
   );
 
@@ -199,7 +188,7 @@ const FileRow: FC<{
   );
 };
 
-const LinkRow: FC<{ resource: GuideResource }> = ({ resource }) => {
+const LinkRow: FC<{ resource: UsefulResource }> = ({ resource }) => {
   const { t } = useI18n();
   return (
     <a
@@ -220,41 +209,117 @@ const LinkRow: FC<{ resource: GuideResource }> = ({ resource }) => {
   );
 };
 
-const Breadcrumb: FC<{
-  breadcrumbs: BreadcrumbItem[];
-  onNavigate: (index: number) => void;
-}> = ({ breadcrumbs, onNavigate }) => {
-  const { t } = useI18n();
-  const crumbs: { label: string; onClick?: () => void }[] = [
-    { label: t('nav.guides'), onClick: breadcrumbs.length > 0 ? () => onNavigate(-1) : undefined },
-  ];
+/** "3 ta material" / "3 материала": Russian needs the plural form that goes with the number */
+function itemsLabel(t: (key: string, params?: Record<string, number>) => string, lang: string, count: number) {
+  if (count === 0) return t('guides.items.none');
+  const form = new Intl.PluralRules(lang === 'ru' ? 'ru' : 'uz').select(count);
+  return t(form === 'one' ? 'guides.items.one' : form === 'few' ? 'guides.items.few' : 'guides.items.many', { n: count });
+}
 
-  breadcrumbs.forEach((item, i) => {
-    crumbs.push({
-      label: item.title,
-      onClick: i < breadcrumbs.length - 1 ? () => onNavigate(i) : undefined,
-    });
-  });
+/** A folder opens in place, under its own row, and closes the same way; folders inside it open inside it */
+const FolderItem: FC<{ resource: UsefulResource; onPreview: OnPreview }> = ({ resource, onPreview }) => {
+  const { t, lang } = useI18n();
+  const [open, setOpen] = useState(false);
+  const prefetch = usePrefetchResourceChildren();
+  const contentId = useId();
+  const count = resource.children_count;
+  // Its items are asked for as the pointer or the keyboard reaches the row, so they are there when it opens
+  const loadAhead = () => {
+    if (!open && count !== 0) void prefetch(resource.id);
+  };
+  const Icon = open ? FolderOpenIcon : FolderIcon;
 
   return (
-    <nav aria-label={t('results.guides.path')} className="min-w-0 flex-1">
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
-        {crumbs.map((crumb, i) => (
-          <li key={i} className="flex min-w-0 items-center gap-1.5">
-            {i > 0 && <ChevronRightIcon className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />}
-            {crumb.onClick ? (
-              <button type="button" onClick={crumb.onClick} className="link text-left">
-                {crumb.label}
-              </button>
-            ) : (
-              <span className="break-words font-semibold text-ink" aria-current="page">{crumb.label}</span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? contentId : undefined}
+        onClick={() => setOpen((value) => !value)}
+        onPointerEnter={loadAhead}
+        onFocus={loadAhead}
+        className={`${ROW_ACTION} ${open ? 'bg-sunken/45' : ''}`}
+      >
+        <Icon className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
+        <RowText
+          kind={t('results.guides.folder')}
+          title={resource.title}
+          description={resource.description}
+          meta={count === undefined ? null : itemsLabel(t, lang, count)}
+        />
+        <ChevronDownIcon
+          className={`h-5 w-5 shrink-0 text-ink-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="items"
+            id={contentId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className="overflow-hidden"
+          >
+            <FolderItems parentId={resource.id} onPreview={onPreview} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
+
+/** What an open folder holds: folders first, then files, then links, set in under the folder's icon */
+const FolderItems: FC<{ parentId: number; onPreview: OnPreview }> = ({ parentId, onPreview }) => {
+  const { t } = useI18n();
+  const query = useResourceChildren(parentId);
+  const items = query.data ?? [];
+  const rows = [
+    ...items.filter((r) => r.resource_type === 'folder'),
+    ...items.filter((r) => r.resource_type === 'file'),
+    ...items.filter((r) => r.resource_type === 'link'),
+  ];
+
+  return (
+    <div className="border-t border-line bg-sunken/25">
+      <div className="ml-7 border-l-2 border-brand/30 sm:ml-8">
+        {query.isLoading && <LoadingRows />}
+        {query.isError && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm text-ink-2 sm:px-5" role="alert">
+            <span>{t('guides.error')}</span>
+            <button type="button" onClick={() => query.refetch()} className="link">
+              {t('guides.retry')}
+            </button>
+          </div>
+        )}
+        {query.isSuccess &&
+          (rows.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-ink-3 sm:px-5">{t('results.guides.emptyFolder')}</p>
+          ) : (
+            <ResourceList rows={rows} onPreview={onPreview} />
+          ))}
+      </div>
+    </div>
+  );
+};
+
+const ResourceList: FC<{ rows: UsefulResource[]; onPreview: OnPreview }> = ({ rows, onPreview }) => (
+  <ul className="divide-y divide-line">
+    {rows.map((resource) => (
+      <li key={resource.id}>
+        {resource.resource_type === 'folder' ? (
+          <FolderItem resource={resource} onPreview={onPreview} />
+        ) : resource.resource_type === 'file' ? (
+          <FileRow resource={resource} onPreview={onPreview} />
+        ) : (
+          <LinkRow resource={resource} />
+        )}
+      </li>
+    ))}
+  </ul>
+);
 
 const LoadingRows: FC = () => {
   const { t } = useI18n();
@@ -272,94 +337,25 @@ const LoadingRows: FC = () => {
 
 const GuidesPage: FC = () => {
   const { t } = useI18n();
-  const [parentId, setParentId] = useState<number | null>(null);
-  const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItem[]>([]);
-
   const [previewResource, setPreviewResource] = useState<UsefulResource | null>(null);
-
-  const rootsQuery = useResourceRoots();
-  const childrenQuery = useResourceChildren(parentId);
-
-  const isRoot = parentId === null;
-  const query = isRoot ? rootsQuery : childrenQuery;
-  const resources: GuideResource[] = query.data ?? [];
-
-  const folders = resources.filter((r) => r.resource_type === 'folder');
-  const files = resources.filter((r) => r.resource_type === 'file');
-  const links = resources.filter((r) => r.resource_type === 'link');
-  // The top level keeps the order it comes in; inside a folder: folders first, then files, then links
-  const rows = isRoot ? resources : [...folders, ...files, ...links];
-
-  const handleNavigate = (resource: UsefulResource) => {
-    setBreadcrumbs((prev) => [...prev, { id: resource.id, title: resource.title }]);
-    setParentId(resource.id);
-  };
-
-  const handleBreadcrumbNavigate = (index: number) => {
-    if (index === -1) {
-      setParentId(null);
-      setBreadcrumbs([]);
-    } else {
-      const target = breadcrumbs[index];
-      setParentId(target.id);
-      setBreadcrumbs((prev) => prev.slice(0, index + 1));
-    }
-  };
-
-  // One level up; the row that calls it is shown only inside a folder
-  const handleBack = () => {
-    if (breadcrumbs.length <= 1) {
-      setParentId(null);
-      setBreadcrumbs([]);
-    } else {
-      const parent = breadcrumbs[breadcrumbs.length - 2];
-      setParentId(parent.id);
-      setBreadcrumbs((prev) => prev.slice(0, -1));
-    }
-  };
+  const query = useResourceRoots();
+  // The top level keeps the order the server gives it
+  const rows = query.data ?? [];
 
   return (
     <Page hero title={t('guides.title')} subtitle={t('guides.subtitle')}>
-      <section className="panel overflow-hidden">
-        <div className="panel-head">
-          <Breadcrumb breadcrumbs={breadcrumbs} onNavigate={handleBreadcrumbNavigate} />
-          {query.isSuccess && rows.length > 0 && <span className="small-label shrink-0 tabular-nums">{rows.length}</span>}
-        </div>
-
-        {!isRoot && (
-          <button type="button" onClick={handleBack} className={`${ROW_ACTION} border-b border-line`}>
-            <ArrowUturnLeftIcon className={ROW_ICON} aria-hidden="true" />
-            <span className="text-sm font-medium text-ink-2">{t('guides.back')}</span>
-          </button>
-        )}
-
+      <section className="panel overflow-hidden" aria-label={t('guides.title')}>
         {query.isLoading && <LoadingRows />}
         {query.isError && <ErrorBlock onRetry={() => query.refetch()} />}
-        {query.isSuccess && (rows.length === 0 ? (
-          <EmptyBlock
-            title={t(isRoot ? 'results.guides.empty' : 'results.guides.emptyFolder')}
-            description={isRoot ? undefined : t('guides.placeholder')}
-          />
-        ) : (
-          <ul className="divide-y divide-line">
-            {rows.map((resource) => (
-              <li key={resource.id}>
-                {resource.resource_type === 'folder' ? (
-                  <FolderRow resource={resource} onClick={() => handleNavigate(resource)} />
-                ) : resource.resource_type === 'file' ? (
-                  <FileRow resource={resource} onPreview={setPreviewResource} />
-                ) : (
-                  <LinkRow resource={resource} />
-                )}
-              </li>
-            ))}
-          </ul>
-        ))}
+        {query.isSuccess &&
+          (rows.length === 0 ? (
+            <EmptyBlock title={t('results.guides.empty')} />
+          ) : (
+            <ResourceList rows={rows} onPreview={setPreviewResource} />
+          ))}
       </section>
 
-      {previewResource && (
-        <MediaPreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} />
-      )}
+      {previewResource && <MediaPreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} />}
     </Page>
   );
 };

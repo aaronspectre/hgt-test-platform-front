@@ -99,7 +99,6 @@ const strings: Record<string, Entry> = {
   },
 
   // ---- Study materials ----
-  'results.guides.path': { uz: 'Joriy papka', 'uz-cyrl': 'Жорий папка', ru: 'Текущая папка' },
   'results.guides.open': { uz: 'Ochish', 'uz-cyrl': 'Очиш', ru: 'Открыть' },
   'results.guides.newTab': { uz: 'yangi oynada ochiladi', 'uz-cyrl': 'янги ойнада очилади', ru: 'откроется в новой вкладке' },
   'results.guides.folder': { uz: 'Papka', 'uz-cyrl': 'Папка', ru: 'Папка' },
