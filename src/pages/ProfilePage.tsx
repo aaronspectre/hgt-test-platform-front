@@ -1,18 +1,20 @@
 import type { FC } from 'react';
 import { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRightIcon, DocumentCheckIcon } from '@heroicons/react/20/solid';
+import { ChevronRightIcon, DocumentCheckIcon, PlayIcon } from '@heroicons/react/20/solid';
+import { motion } from 'motion/react';
 import { useI18n } from '../i18n';
 import { useCurrentSession, useMyHistory } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
 import { certificatePagePath } from '../api/certificate';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { positionOf } from '../utils/user';
-import { EmptyBlock, ErrorBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
+import { EASE_OUT, EmptyBlock, ErrorBlock, Meta, Notice, Page, Stagger, StaggerItem } from '../components/ui';
+import { ResultInstrument } from '../components/ResultInstrument';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
 import { formatDate } from '../utils/format';
-import { endNoteKey, pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { endNoteKey, pointsOf, VERDICT_TAG, verdictOf } from '../utils/score';
 
 // Type for session data from the API
 interface Session {
@@ -118,17 +120,23 @@ const ProfilePage: FC = () => {
 
   const name = me?.name || user?.name || '';
   const position = positionOf(me, lang);
-  const branch = (me as any)?.employee_data?.branch as string | undefined;
+  const branch = (me as { employee_data?: { branch?: string } } | undefined)?.employee_data?.branch;
   const workplace = [position, branch].filter(Boolean);
 
   const startButton = (
-    <Link to="/surveys/select" className="btn btn-primary btn-lg">
+    <Link to="/surveys/select" className="btn btn-primary btn-xl">
+      <PlayIcon className="h-4 w-4" aria-hidden="true" />
       {t('profile.newTest')}
     </Link>
   );
 
+  const lastTally = lastTotalQuestions > 0
+    ? ([...outcomeTally(lastCounts, t), [t('session.totalQuestions'), lastTotalQuestions, '']] as [string, number, string][])
+    : [];
+
   return (
     <Page
+      hero
       eyebrow={workplace.length > 0 ? <Meta parts={workplace} /> : t('profile.title')}
       title={name || t('profile.title')}
       actions={startButton}
@@ -140,143 +148,137 @@ const ProfilePage: FC = () => {
       )}
 
       {myHistory.error ? (
-        <ErrorBlock onRetry={() => myHistory.refetch()} />
+        <div className="panel"><ErrorBlock onRetry={() => myHistory.refetch()} /></div>
       ) : (
-        <div className={`grid grid-cols-1 items-start gap-6 ${lastCompletedSession ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
-          {/* Results history */}
-          <section className="panel order-2 min-w-0 overflow-hidden xl:order-1" aria-labelledby="results-title">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+          {/* The last finished test on a gauge; before the first test, the gauge waits at zero */}
+          {lastCompletedSession && lastVerdict ? (
+            <ResultInstrument
+              heading={t('profile.lastResult')}
+              aside={formatDate(lastCompletedSession.started_at)}
+              testTitle={lastCompletedSession.survey?.title}
+              score={lastSessionScore}
+              passMark={lastCompletedSession.survey?.passing_score}
+              verdict={lastVerdict}
+              caption={lastPoints ? t('result.points', lastPoints) : t(`session.scoreStatus.${lastVerdict}`)}
+              note={lastEndNote ? t(lastEndNote) : null}
+              tally={lastTally}
+              footer={(
+                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-glass btn-lg w-full">
+                  {t('profile.scoreDetails')}
+                </Link>
+              )}
+            />
+          ) : !myHistory.isLoading && (
+            <ResultInstrument
+              heading={t('profile.lastResult')}
+              score={0}
+              verdict={null}
+              caption={t('home.noResultYet')}
+              footer={(
+                <Link to="/surveys/select" className="btn btn-primary btn-lg w-full">{t('empty.startFirstTest')}</Link>
+              )}
+            />
+          )}
+
+          {/* Every test taken, newest first */}
+          <section className="panel min-w-0 overflow-hidden" aria-labelledby="results-title">
             <div className="panel-head">
               <h2 id="results-title" className="panel-title">{t('profile.results')}</h2>
+              {surveyHistory.length > 0 && (
+                <span className="small-label tabular-nums">{t('home.testsTaken')}: {surveyHistory.length}</span>
+              )}
             </div>
 
             {myHistory.isLoading ? (
               <div className="space-y-3 p-5" role="status" aria-label={t('loading')}>
-                {[0, 1, 2, 3].map((row) => <div key={row} className="skeleton h-10" />)}
+                {[0, 1, 2, 3].map((row) => <div key={row} className="skeleton h-14" />)}
               </div>
             ) : surveyHistory.length === 0 ? (
               <EmptyBlock
                 title={t('empty.noTestHistory')}
                 description={t('empty.noTestHistoryDesc')}
-                action={<Link to="/surveys/select" className="btn btn-brand">{t('empty.startFirstTest')}</Link>}
+                action={<Link to="/surveys/select" className="btn btn-primary">{t('empty.startFirstTest')}</Link>}
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('history.test')}</th>
-                      <th className="hidden sm:table-cell">{t('history.date')}</th>
-                      <th className="hidden text-right md:table-cell">{t('history.attempt')}</th>
-                      <th className="text-right">{t('session.scorePoints')}</th>
-                      <th className="hidden sm:table-cell">{t('history.status')}</th>
-                      <th><span className="sr-only">{t('profile.details')}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {surveyHistory.map((session: Session, index: number) => {
-                      const verdict = verdictOf(session);
-                      const isCompleted = verdict != null;
-                      const status = verdict
-                        ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
-                        : <span className={STATUS_TAG[session.status] ?? 'tag'}>{t(`status.${session.status}`)}</span>;
-                      return (
-                        <tr key={session.id} className="cursor-pointer" onClick={() => navigate(`/session/${session.id}`)}>
-                          <td>
-                            <Link to={`/session/${session.id}`} onClick={(event) => event.stopPropagation()}
-                              className="font-medium hover:text-brand hover:underline">
-                              {session.survey?.title || t('session.testNumber', { number: index + 1 })}
-                            </Link>
-                            {/* On phones the date and the status move under the title */}
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 sm:hidden">
-                              {status}
-                              <span className="text-xs tabular-nums text-ink-3">{formatDate(session.started_at)}</span>
-                            </div>
-                          </td>
-                          <td className="hidden whitespace-nowrap tabular-nums text-ink-2 sm:table-cell">
-                            {formatDate(session.started_at)}
-                          </td>
-                          <td className="hidden text-right tabular-nums text-ink-2 md:table-cell">{session.attempt_number}</td>
-                          <td className="whitespace-nowrap text-right tabular-nums">
-                            {isCompleted ? (
-                              <>
-                                <span className="text-[15px] font-medium">{session.score}</span>
-                                <span className="text-ink-3"> / {session.total_points ?? 100}</span>
-                              </>
-                            ) : <span className="text-ink-3">—</span>}
-                          </td>
-                          <td className="hidden sm:table-cell">{status}</td>
-                          <td className="w-px whitespace-nowrap pl-0 text-ink-3">
-                            <div className="flex items-center justify-end gap-1">
-                              {session.has_certificate && (
-                                <Link to={certificatePagePath(session.id)} onClick={(event) => event.stopPropagation()}
-                                  className="btn btn-ghost btn-icon btn-sm hover:text-brand"
-                                  aria-label={t('certificate.open')} title={t('certificate.open')}>
-                                  <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
-                                </Link>
-                              )}
-                              <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <Stagger as="ul" className="divide-y divide-line" delay={0.2} step={0.06}>
+                {surveyHistory.map((session: Session, index: number) => {
+                  const verdict = verdictOf(session);
+                  const isCompleted = verdict != null;
+                  const status = verdict
+                    ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
+                    : <span className={STATUS_TAG[session.status] ?? 'tag'}>{t(`status.${session.status}`)}</span>;
+                  const score = session.score ?? 0;
+                  return (
+                    <StaggerItem as="li" key={session.id}
+                      className="group relative flex items-start gap-4 px-5 py-4 transition-colors hover:bg-sunken/60">
+                      <div className="min-w-0 flex-1">
+                        {/* The title's link covers the whole row */}
+                        <Link to={`/session/${session.id}`}
+                          className="font-medium leading-snug after:absolute after:inset-0 after:content-[''] group-hover:text-brand">
+                          {session.survey?.title || t('session.testNumber', { number: index + 1 })}
+                        </Link>
+                        <div className="mt-1 text-[13px] tabular-nums text-ink-3">
+                          <Meta parts={[
+                            formatDate(session.started_at),
+                            session.attempt_number ? t('mod.session.attemptN', { number: session.attempt_number }) : '',
+                          ]} />
+                        </div>
+                        {isCompleted && (
+                          <div className="mt-3 max-w-[420px]" aria-hidden="true">
+                            <ScoreBar score={score} passMark={session.survey?.passing_score} passed={verdict === 'passed'} delay={0.35 + index * 0.06} />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-4 sm:self-center">
+                        <div className="text-right tabular-nums sm:w-[84px]">
+                          {isCompleted ? (
+                            <span className="whitespace-nowrap">
+                              <span className="font-display text-[24px] font-bold">{session.score}</span>
+                              <span className="text-[13px] text-ink-3"> / {session.total_points ?? 100}</span>
+                            </span>
+                          ) : <span className="text-ink-3">—</span>}
+                        </div>
+                        {status}
+                      </div>
+
+                      <div className="hidden items-center gap-1 self-center sm:flex">
+                        {session.has_certificate ? (
+                          <Link to={certificatePagePath(session.id)}
+                            className="btn btn-ghost btn-icon btn-sm relative z-10 hover:text-brand"
+                            aria-label={t('certificate.open')} title={t('certificate.open')}>
+                            <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
+                          </Link>
+                        ) : <span className="w-8" aria-hidden="true" />}
+                        <ChevronRightIcon className="h-5 w-5 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true" />
+                      </div>
+                    </StaggerItem>
+                  );
+                })}
+              </Stagger>
             )}
           </section>
-
-          {/* Last finished test at a glance */}
-          {lastCompletedSession && lastVerdict && (
-            <aside className="panel order-1 xl:order-2" aria-labelledby="last-result-title">
-              <div className="panel-head">
-                <h2 id="last-result-title" className="panel-title">{t('profile.lastResult')}</h2>
-                <span className="small-label tabular-nums">{formatDate(lastCompletedSession.started_at)}</span>
-              </div>
-              <div className="panel-body">
-                <p className="text-sm text-ink-2">{lastCompletedSession.survey?.title}</p>
-                <div className="mt-3 flex items-baseline gap-2 tabular-nums">
-                  <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${VERDICT_TEXT[lastVerdict]}`}>{lastSessionScore}</span>
-                  <span className="text-ink-3">/ {lastCompletedSession.total_points ?? 100}</span>
-                </div>
-                <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[lastVerdict]}`}>
-                  {t(`session.scoreStatus.${lastVerdict}`)}
-                </p>
-                {lastPoints && (
-                  <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', lastPoints)}</p>
-                )}
-                {lastEndNote && <p className="mt-2 text-xs leading-snug text-ink-3">{t(lastEndNote)}</p>}
-                <ScoreMeter score={lastSessionScore} passMark={lastCompletedSession.survey?.passing_score} className="mt-5" />
-
-                {lastTotalQuestions > 0 && (
-                  <>
-                    <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
-                      {([
-                        // "Partly right" and "no answer" only appear when there is such a question
-                        ...outcomeTally(lastCounts, t),
-                        [t('session.totalQuestions'), lastTotalQuestions, ''],
-                      ] as [string, number, string][]).map(([label, value, marker]) => (
-                        <div key={label} className="flex items-center justify-between gap-3">
-                          <dt className="flex items-center gap-2 text-ink-2">
-                            <span className={`h-2 w-2 rounded-full ${marker || 'border border-line-strong'}`} aria-hidden="true" />
-                            {label}
-                          </dt>
-                          <dd className="tabular-nums font-medium">{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </>
-                )}
-
-                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-outline mt-5 w-full">
-                  {t('profile.scoreDetails')}
-                </Link>
-              </div>
-            </aside>
-          )}
         </div>
       )}
     </Page>
+  );
+};
+
+/** A score as a thin bar that fills from the left as the row arrives; the dark tick is the pass mark. */
+const ScoreBar: FC<{ score: number; passMark?: number | null; passed: boolean; delay: number }> = ({ score, passMark, passed, delay }) => {
+  const value = Math.max(0, Math.min(100, score));
+  const mark = passMark != null && passMark > 0 && passMark < 100 ? passMark : null;
+  return (
+    <div className="relative h-2 rounded-full bg-sunken">
+      <motion.div
+        className={`h-full rounded-full ${passed ? 'fill-progress' : 'bg-bad/70'}`}
+        initial={{ width: 0 }} animate={{ width: `${value}%` }}
+        transition={{ duration: 1.1, ease: EASE_OUT, delay }} />
+      {mark !== null && (
+        <span className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-ink/70" style={{ left: `${mark}%` }} />
+      )}
+    </div>
   );
 };
 

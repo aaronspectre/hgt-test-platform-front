@@ -5,80 +5,83 @@
 @tailwind utilities;
 
 /*
- * Neutral warm greys with one accent colour, orange. Orange is for what can be clicked,
- * the current place and progress; everything else is grey. Status colours stay apart from
- * it: green (passed), amber-yellow (warning), red (failed, errors). In the light theme
- * the accent is a deep orange, so white text on it and orange text on white stay readable
- * (4.5:1 or more); the dark theme uses the bright orange with near-black text on it.
+ * Graphite and concrete with one fire colour, as on a gas site: grey steel and gravel, the
+ * flame of the logo, the yellow of gas pipes.
+ * - brand: deep orange, safe for text on light surfaces (links, the current place).
+ * - flame: bright orange, the fill of the main buttons with dark text on it (like safety
+ *   signs) and the needle of the gauges.
+ * - amber: gas-pipe yellow, the far end of progress fills (flow).
+ * Status colours stay apart from orange: green (passed), amber-yellow (warning), red (failed).
  * Each value is an "R G B" triplet so Tailwind can add opacity (bg-brand/20);
  * tailwind.config.js maps them to class names, and index.html sets data-theme before the
- * first paint. The logo keeps its own colours.
+ * first paint. The logo keeps its own colours. Graphite (charcoal in class names) is fixed:
+ * the same in both themes.
  */
 :root {
   color-scheme: light;
 
-  --c-bg: 245 244 242;
+  --c-bg: 236 238 240;
   --c-surface: 255 255 255;
-  --c-sunken: 239 237 234;
-  --c-line: 228 225 221;
-  --c-line-strong: 160 154 147;
+  --c-sunken: 229 232 235;
+  --c-line: 218 222 226;
+  --c-line-strong: 134 142 152;
 
-  --c-ink: 28 25 23;
-  --c-ink-2: 87 83 78;
-  --c-ink-3: 111 105 99;
+  --c-ink: 20 23 26;
+  --c-ink-2: 71 78 86;
+  --c-ink-3: 98 106 115;
 
   --c-brand: 194 65 12;
   --c-brand-strong: 154 52 18;
-  --c-brand-soft: 255 241 231;
+  --c-brand-soft: 255 237 222;
   --c-on-brand: 255 255 255;
 
   --c-flame: 249 115 22;
   --c-flame-strong: 234 88 12;
   --c-flame-soft: 255 237 213;
-  --c-on-flame: 28 25 23;
-  --c-amber: 251 191 36;
+  --c-on-flame: 20 23 26;
+  --c-amber: 247 181 0;
 
-  --c-ok: 20 120 56;
-  --c-ok-soft: 231 246 236;
+  --c-ok: 21 128 61;
+  --c-ok-soft: 226 244 232;
   --c-warn: 161 98 7;
-  --c-warn-soft: 254 245 214;
+  --c-warn-soft: 254 244 210;
   --c-bad: 200 30 30;
-  --c-bad-soft: 253 236 236;
+  --c-bad-soft: 253 234 234;
   --c-bad-fill: 200 30 30;
 
-  --c-shadow: 28 25 23;
+  --c-shadow: 20 23 26;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --c-bg: 15 14 13;
-  --c-surface: 26 25 23;
-  --c-sunken: 20 19 18;
-  --c-line: 43 41 38;
-  --c-line-strong: 92 87 82;
+  --c-bg: 14 16 19;
+  --c-surface: 23 26 31;
+  --c-sunken: 18 21 25;
+  --c-line: 40 45 52;
+  --c-line-strong: 96 104 114;
 
-  --c-ink: 243 241 238;
-  --c-ink-2: 201 196 190;
-  --c-ink-3: 156 150 143;
+  --c-ink: 236 238 241;
+  --c-ink-2: 190 196 203;
+  --c-ink-3: 146 153 162;
 
   --c-brand: 249 115 22;
   --c-brand-strong: 251 146 60;
-  --c-brand-soft: 58 34 20;
-  --c-on-brand: 28 25 23;
+  --c-brand-soft: 56 32 18;
+  --c-on-brand: 20 23 26;
 
-  --c-flame: 251 146 60;
-  --c-flame-strong: 253 186 116;
-  --c-flame-soft: 58 34 20;
-  --c-on-flame: 28 25 23;
-  --c-amber: 252 211 77;
+  --c-flame: 249 115 22;
+  --c-flame-strong: 251 146 60;
+  --c-flame-soft: 56 32 18;
+  --c-on-flame: 20 23 26;
+  --c-amber: 250 194 40;
 
   --c-ok: 74 222 128;
-  --c-ok-soft: 20 48 31;
+  --c-ok-soft: 18 46 30;
   --c-warn: 250 204 21;
-  --c-warn-soft: 58 48 12;
+  --c-warn-soft: 56 46 12;
   --c-bad: 248 113 113;
-  --c-bad-soft: 63 26 26;
+  --c-bad-soft: 62 24 24;
   --c-bad-fill: 220 38 38;
 
   --c-shadow: 0 0 0;
@@ -146,13 +149,20 @@
 @layer components {
   /* ---- Buttons: orange fill for the main action, outline for the rest ---- */
   .btn {
-    @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent px-4 text-sm font-semibold transition-colors;
+    @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent px-4 text-sm font-semibold;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s, transform 0.12s cubic-bezier(0.2, 0, 0, 1), filter 0.15s;
   }
+  /* A pressed button gives a little, like a real one */
+  .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn:disabled, .btn[aria-disabled='true'] {
     @apply cursor-not-allowed opacity-50;
   }
-  .btn-primary { @apply bg-brand text-brand-ink; }
-  .btn-primary:hover:not(:disabled) { @apply bg-brand-strong; }
+  /* The main action: bright flame orange with dark text, lit from above, glowing below */
+  .btn-primary {
+    @apply bg-flame text-flame-ink shadow-flame;
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%);
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.06) saturate(1.05); box-shadow: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 -2px 0 rgb(0 0 0 / 0.12) inset, 0 14px 30px -10px rgb(249 115 22 / 0.9); }
   .btn-brand { @apply bg-brand text-brand-ink; }
   .btn-brand:hover:not(:disabled) { @apply bg-brand-strong; }
   .btn-outline { @apply border-line-strong bg-surface text-ink; }
@@ -165,6 +175,10 @@
   .btn-danger-solid:hover:not(:disabled) { @apply opacity-90; }
   .btn-sm { @apply h-8 px-3 text-[13px]; }
   .btn-lg { @apply h-12 px-6 text-[15px]; }
+  .btn-xl { @apply h-14 rounded-[14px] px-7 text-base; }
+  /* On graphite (the instrument cards, the photo band): a light outline button */
+  .btn-glass { @apply border-white/20 bg-white/[0.08] text-white backdrop-blur; }
+  .btn-glass:hover:not(:disabled) { @apply border-white/35 bg-white/[0.14]; }
   .btn-icon { @apply w-10 px-0; }
   .btn-icon.btn-sm { @apply w-8; }
 
@@ -192,6 +206,18 @@
   .panel { @apply rounded-panel border border-line bg-surface shadow-panel; }
   .panel-head { @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-4; }
   .panel-title { @apply text-base font-semibold text-ink; }
+
+  /* Instrument card: graphite in both themes, like the dial plate of a gauge; the one place
+     where the light theme turns dark, so the score stands out */
+  .instrument {
+    @apply relative isolate overflow-hidden rounded-panel border border-white/[0.07] bg-charcoal text-white shadow-lift;
+    background-image:
+      radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 60%),
+      radial-gradient(80% 60% at 50% 115%, rgb(249 115 22 / 0.16), rgb(249 115 22 / 0) 70%);
+  }
+
+  /* Page titles in the display face */
+  .display-title { @apply font-display text-[28px] font-bold leading-[1.1] tracking-[-0.01em] sm:text-title; }
   .panel-body { @apply p-5; }
 
   /* Small muted label: column heads, field groups, counters. Sentence case, never shouted. */
@@ -235,11 +261,25 @@
 
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
 
-  .skeleton { @apply animate-pulse rounded-control bg-sunken; }
+  .skeleton {
+    @apply animate-shimmer rounded-control;
+    background-image: linear-gradient(90deg, rgb(var(--c-sunken)) 0%, rgb(var(--c-line) / 0.8) 50%, rgb(var(--c-sunken)) 100%);
+    background-size: 200% 100%;
+  }
 
   /* Bar fills: a score (deep to bright orange) and the time used in a test (orange to amber) */
-  .fill-progress { background-image: linear-gradient(90deg, rgb(var(--c-brand)), rgb(var(--c-flame))); }
-  .fill-time { background-image: linear-gradient(90deg, rgb(var(--c-flame)), rgb(var(--c-amber))); }
+  .fill-progress { background-image: linear-gradient(90deg, rgb(var(--c-flame)), rgb(var(--c-amber))); }
+  .fill-time { background-image: linear-gradient(90deg, rgb(var(--c-amber)), rgb(var(--c-flame))); }
+
+  /* Moving diagonal stripes laid over a fill: something is flowing through it */
+  .flow-stripes { position: relative; overflow: hidden; }
+  .flow-stripes::after {
+    content: '';
+    position: absolute;
+    inset: 0 -28px 0 0;
+    background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.28) 0 7px, rgb(255 255 255 / 0) 7px 14px);
+    @apply animate-flow;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

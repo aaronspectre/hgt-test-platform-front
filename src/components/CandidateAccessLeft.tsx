@@ -10,8 +10,8 @@ import { formatDateTime } from '../utils/format';
 const SOON_MINUTES = 60;
 
 /**
- * How long a candidate's access lasts: in the side menu (`tone="dark"`) and in the phone's
- * top bar (`compact`). Nothing for anyone else.
+ * How long a candidate's access lasts: in the side menu and in the phone's top bar (`compact`),
+ * both graphite. Nothing for anyone else.
  */
 export const CandidateAccessLeft: FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { t } = useI18n();
@@ -27,7 +27,7 @@ export const CandidateAccessLeft: FC<{ compact?: boolean }> = ({ compact = false
   if (compact) {
     return (
       <span title={title}
-        className={`inline-flex min-w-0 items-center gap-1.5 truncate text-[13px] font-medium tabular-nums ${soon ? 'text-warn' : 'text-ink-2'}`}>
+        className={`inline-flex min-w-0 items-center gap-1.5 truncate text-[13px] font-medium tabular-nums ${soon ? 'text-[#fde68a]' : 'text-white/70'}`}>
         <ClockIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{text}</span>
       </span>

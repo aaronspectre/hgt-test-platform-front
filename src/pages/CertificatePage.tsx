@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid';
 import { SLOW_AFTER_MS, certificateFileUrl, useCertificate } from '../api/certificate';
-import { ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
+import { motion } from 'motion/react';
+import { EASE_OUT, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
 import { type LanguageCode, useI18n } from '../i18n';
 import { formatLongDate } from '../utils/format';
 
@@ -21,6 +22,8 @@ const CertificatePage: FC = () => {
   const { t, lang, setLang } = useI18n();
   const query = useCertificate(id, lang);
   const [imageFailed, setImageFailed] = useState(false);
+  // The picture has loaded: the light passes over it
+  const [shown, setShown] = useState(false);
   // This language's certificate is being drawn; after a minute the page says it is slow
   const waiting = Boolean(query.data && !query.data.ready);
   const [slow, setSlow] = useState(false);
@@ -31,7 +34,10 @@ const CertificatePage: FC = () => {
   }, [searchParams, setLang]);
 
   // A new language is a new picture
-  useEffect(() => setImageFailed(false), [id, lang]);
+  useEffect(() => {
+    setImageFailed(false);
+    setShown(false);
+  }, [id, lang]);
   useEffect(() => {
     setSlow(false);
     if (!waiting) return undefined;
@@ -39,14 +45,14 @@ const CertificatePage: FC = () => {
     return () => window.clearTimeout(timer);
   }, [waiting, id, lang]);
 
-  if (query.isLoading) return <LoadingBlock />;
+  if (query.isLoading) return <div className="py-16"><LoadingBlock /></div>;
 
   const status = (query.error as { response?: { status?: number } } | null)?.response?.status;
   if (!id || status === 404) {
-    return <ErrorBlock title={t('certificate.notFound')} description={t('certificate.notFoundMessage')} />;
+    return <div className="py-16"><ErrorBlock title={t('certificate.notFound')} description={t('certificate.notFoundMessage')} /></div>;
   }
   if (query.isError || !query.data) {
-    return <ErrorBlock onRetry={() => query.refetch()} />;
+    return <div className="py-16"><ErrorBlock onRetry={() => query.refetch()} /></div>;
   }
 
   const certificate = query.data;
@@ -57,20 +63,19 @@ const CertificatePage: FC = () => {
     <Page
       eyebrow={t('certificate.numbered', { number: certificate.number })}
       title={certificate.user_name}
-      subtitle={
-        <>
-          {t('certificate.passedTest', { test: certificate.survey_title })}
-          {issued && <> · {t('certificate.issuedOn', { date: issued })}</>}
-        </>
-      }
+      hero
+      subtitle={<>
+        <span className="block">{t('certificate.passedTest', { test: certificate.survey_title })}</span>
+        {issued && <span className="block">{t('certificate.issuedOn', { date: issued })}</span>}
+      </>}
       actions={
         ready ? (
-          <a href={certificateFileUrl(certificate.pdf!)} className="btn btn-primary" download>
+          <a href={certificateFileUrl(certificate.pdf!)} className="btn btn-primary btn-xl" download>
             <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
             {t('certificate.download')}
           </a>
         ) : (
-          <button type="button" className="btn btn-primary" disabled>
+          <button type="button" className="btn btn-primary btn-xl" disabled>
             <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
             {t('certificate.download')}
           </button>
@@ -80,7 +85,14 @@ const CertificatePage: FC = () => {
       {imageFailed ? (
         <Notice tone="bad">{t('certificate.imageError')}</Notice>
       ) : (
-        <figure className="overflow-hidden rounded-panel border border-line bg-white shadow-panel">
+        // The certificate comes up as if laid on the desk, then a light passes over it once
+        <motion.figure
+          className="relative overflow-hidden rounded-panel border border-line bg-white shadow-pop"
+          style={{ transformPerspective: 1600, transformOrigin: '50% 100%' }}
+          initial={{ opacity: 0, rotateX: 18, y: 36 }}
+          animate={{ opacity: 1, rotateX: 0, y: 0 }}
+          transition={{ duration: 1, ease: EASE_OUT, delay: 0.2 }}
+        >
           {ready ? (
             // A4 landscape: the space is kept while the picture loads
             <img
@@ -95,6 +107,7 @@ const CertificatePage: FC = () => {
               height={1240}
               className="block aspect-[1754/1240] h-auto w-full"
               onError={() => setImageFailed(true)}
+              onLoad={() => setShown(true)}
             />
           ) : (
             <div
@@ -106,14 +119,19 @@ const CertificatePage: FC = () => {
               <p className="max-w-[48ch] text-sm text-ink-2">{t('certificate.preparingNote')}</p>
             </div>
           )}
-        </figure>
+          {ready && shown && (
+            <motion.span aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent mix-blend-overlay"
+              initial={{ x: '0%' }} animate={{ x: '420%' }} transition={{ duration: 1.4, ease: 'easeInOut', delay: 0.5 }} />
+          )}
+        </motion.figure>
       )}
       {waiting && slow && (
         <Notice tone="warn" className="mt-4">
           {t('certificate.slow')}
         </Notice>
       )}
-      <p className="mt-4 max-w-[68ch] text-sm text-ink-2">{t('certificate.publicNote')}</p>
+      <p className="mt-5 max-w-[68ch] text-sm text-ink-2">{t('certificate.publicNote')}</p>
     </Page>
   );
 };

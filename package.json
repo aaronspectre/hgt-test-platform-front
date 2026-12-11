@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
+    "@fontsource-variable/tektur": "^5.3.1",
     "@headlessui/react": "^2.2.7",
     "@heroicons/react": "^2.2.0",
     "@tanstack/react-query": "^5.85.5",
@@ -23,6 +24,7 @@
     "face-api.js": "^0.22.2",
     "hls.js": "^1.5.16",
     "js-cookie": "^3.0.5",
+    "motion": "^12.43.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-hook-form": "^7.62.0",

@@ -1,6 +1,7 @@
 import { type ComponentType, type FC, type SVGProps, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import { motion } from "motion/react";
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
@@ -18,7 +19,7 @@ import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { CandidateAccessLeft } from "./CandidateAccessLeft";
 import { SettingsModal } from "./SettingsModal";
-import { Avatar, Logo, ThemeToggle } from "./ui";
+import { Avatar, Brand, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
 
 type NavItem = {
@@ -28,19 +29,12 @@ type NavItem = {
   isActive: (path: string) => boolean;
 };
 
-/** The flame of the logo with the company name set in white: the full logo has navy lettering. */
-const Brand: FC<{ appName: string }> = ({ appName }) => (
-  <span className="flex items-center gap-2.5">
-    <img src="/favicon-lpg-trade.png" alt="" className="h-9 w-9" />
-    <span className="leading-tight">
-      <span className="block text-[17px] font-bold tracking-[-0.01em] text-white">LPG-Trade</span>
-      <span className="block text-xs text-white/60">{appName}</span>
-    </span>
-  </span>
-);
-
-/** Everything in the charcoal column: brand, the two link groups, then language, theme and the person. */
-const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({ onNavigate, onOpenProfile }) => {
+/**
+ * Everything in the graphite column: brand, the two link groups, then language, theme and the person.
+ * The current page's link is lit, with a flame-orange bar at its edge; when the page changes,
+ * the light slides over to the new link (`where` keeps the desktop column and the phone menu apart).
+ */
+const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where: 'side' | 'menu' }> = ({ onNavigate, onOpenProfile, where }) => {
   const { t, lang } = useI18n();
   const { pathname } = useLocation();
   const { data: user } = useUsersMeRetrieve();
@@ -70,20 +64,30 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
           to={item.to}
           onClick={onNavigate}
           aria-current={active ? 'page' : undefined}
-          className={`group flex h-10 items-center gap-3 rounded-control px-3 text-[15px] font-medium transition-colors ${active
-            ? 'bg-white text-charcoal'
-            : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+          className={`group relative flex h-11 items-center gap-3 rounded-control px-3.5 text-[15px] font-medium transition-colors ${active
+            ? 'text-white'
+            : 'text-white/60 hover:bg-white/[0.05] hover:text-white'}`}
         >
-          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#EA580C]' : 'text-white/55 group-hover:text-white/80'}`} aria-hidden="true" />
-          {item.label}
+          {active && (
+            <motion.span layoutId={`nav-light-${where}`} aria-hidden="true"
+              className="absolute inset-0 rounded-control bg-gradient-to-r from-white/[0.13] to-white/[0.04] ring-1 ring-inset ring-white/[0.08]"
+              transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
+              <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-flame shadow-[0_0_12px_2px_rgb(249_115_22/0.6)]" />
+            </motion.span>
+          )}
+          <Icon className={`relative h-5 w-5 shrink-0 transition-colors ${active ? 'text-[#FB923C]' : 'text-white/40 group-hover:text-white/75'}`} aria-hidden="true" />
+          <span className="relative">{item.label}</span>
         </Link>
       </li>
     );
   };
 
   return (
-    <div className="flex h-full flex-col bg-charcoal text-white">
-      <div className="px-5 pb-6 pt-6">
+    <div className="relative isolate flex h-full flex-col overflow-hidden bg-charcoal text-white">
+      {/* The flame's warmth in the corner, and a cold edge on the right */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-28 -z-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgb(249_115_22/0.22),transparent_65%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-px bg-gradient-to-b from-white/[0.12] via-white/[0.04] to-transparent" />
+      <div className="px-5 pb-7 pt-6">
         <Link to="/" onClick={onNavigate} className="inline-block rounded-control">
           <Brand appName={t('shell.appName')} />
         </Link>
@@ -93,7 +97,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
         <ul className="space-y-1">{items.map(renderLink)}</ul>
         {moderatorItems.length > 0 && (
           <>
-            <p className="mb-2 mt-7 flex items-center gap-2 px-3 text-[13px] font-medium text-white/45">
+            <p className="mb-2 mt-8 flex items-center gap-2 px-3.5 text-[13px] font-medium text-white/40">
               {t('shell.moderation')}
               {readOnly && (
                 <span className="rounded-full border border-white/25 px-2 py-px text-[11px] text-white/70" title={t('mod.readOnlyHint')}>
@@ -113,7 +117,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
           <ThemeToggle className="inline-flex h-8 w-8 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white" />
         </div>
 
-        <div className="flex items-center gap-1 rounded-panel bg-white/[0.06] p-1.5">
+        <div className="flex items-center gap-1 rounded-[14px] bg-white/[0.05] p-1.5 ring-1 ring-inset ring-white/[0.06]">
           <button type="button" onClick={onOpenProfile}
             className="flex min-w-0 flex-1 items-center gap-3 rounded-control p-1.5 text-left hover:bg-white/10">
             <Avatar name={user?.name} />
@@ -133,8 +137,8 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void }> = ({
 };
 
 /**
- * App navigation. On wide screens a fixed charcoal column on the left; below that a white bar with the
- * logo and a button that slides the same column in. While a test is being taken there is nowhere else
+ * App navigation. On wide screens a fixed graphite column on the left; below that a graphite bar with the
+ * flame and a button that slides the same column in. While a test is being taken there is nowhere else
  * to go until it ends, so there is no navigation at all.
  */
 export default function Header() {
@@ -153,17 +157,17 @@ export default function Header() {
   return (
     <>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar lg:block">
-        <NavColumn onOpenProfile={() => setIsProfileOpen(true)} />
+        <NavColumn where="side" onOpenProfile={() => setIsProfileOpen(true)} />
       </aside>
 
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-charcoal/95 text-white backdrop-blur lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="shrink-0 rounded-control">
-            <Logo className="h-8 w-auto" />
+            <Brand compact />
           </Link>
           <span className="ml-auto min-w-0"><CandidateAccessLeft compact /></span>
           <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
-            className="btn btn-ghost btn-icon">
+            className="btn btn-icon text-white/80 hover:bg-white/10 hover:text-white">
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
@@ -178,7 +182,7 @@ export default function Header() {
             className="absolute right-3 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-control text-white/70 hover:bg-white/10 hover:text-white">
             <XMarkIcon className="h-6 w-6" aria-hidden="true" />
           </button>
-          <NavColumn onNavigate={() => setIsMenuOpen(false)}
+          <NavColumn where="menu" onNavigate={() => setIsMenuOpen(false)}
             onOpenProfile={() => { setIsMenuOpen(false); setIsProfileOpen(true); }} />
         </DialogPanel>
       </Dialog>

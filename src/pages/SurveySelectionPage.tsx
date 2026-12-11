@@ -1,12 +1,15 @@
 import type { FC } from 'react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClockIcon, FlagIcon, QueueListIcon } from '@heroicons/react/20/solid';
+import { CheckIcon, ClockIcon, FlagIcon, PlayIcon, QueueListIcon } from '@heroicons/react/20/solid';
+import { VideoCameraIcon } from '@heroicons/react/24/outline';
+import { AnimatePresence, motion } from 'motion/react';
 import { useI18n } from '../i18n';
 import { useSurveysList, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { useStartSurvey, verifyInitialFace } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
-import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
+import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Rise, Spinner, Stagger, StaggerItem } from '../components/ui';
+import { photoFor } from '../photos';
 import { useAuthStore } from '../stores/authStore';
 import { FaceVerificationModal } from '../components/FaceVerificationModal';
 import { ViolationRules } from '../components/ViolationRules';
@@ -34,6 +37,13 @@ type Survey = {
   violation_rules?: ViolationRule[];
   video_recording_enabled?: boolean;
 };
+
+/** Time, questions and pass mark of a test, for its card and the start panel */
+const surveyFacts = (survey: Survey, t: (key: string, params?: Record<string, string | number>) => string) => [
+  survey.time_limit_minutes ? { icon: ClockIcon, label: t('surveySelection.timeLimit'), value: `${survey.time_limit_minutes} ${t('common.minutes')}`, short: String(survey.time_limit_minutes), caption: `${t('surveySelection.timeLimit')}, ${t('common.minutes')}` } : null,
+  survey.questions_count ? { icon: QueueListIcon, label: t('surveySelection.questions'), value: String(survey.questions_count), short: String(survey.questions_count), caption: t('surveySelection.questions') } : null,
+  survey.passing_score ? { icon: FlagIcon, label: t('surveySelection.passingScore'), value: `${survey.passing_score}%`, short: `${survey.passing_score}%`, caption: t('surveySelection.passingScore') } : null,
+].filter((fact): fact is NonNullable<typeof fact> => fact !== null);
 
 const SurveySelectionPage: FC = () => {
   const {t, lang} = useI18n();
@@ -200,6 +210,7 @@ const SurveySelectionPage: FC = () => {
 
   return (
     <Page
+      hero
       title={t('surveySelection.title')}
       subtitle={t('surveySelection.description')}
       back={{ to: '/', label: t('nav.results') }}
@@ -211,72 +222,121 @@ const SurveySelectionPage: FC = () => {
       )}
 
       {surveysQuery.isLoading ? (
-        <LoadingBlock label={t('loading.surveys')} />
+        <div className="panel"><LoadingBlock label={t('loading.surveys')} /></div>
       ) : surveysQuery.error ? (
-        <ErrorBlock onRetry={() => surveysQuery.refetch()} />
+        <div className="panel"><ErrorBlock onRetry={() => surveysQuery.refetch()} /></div>
       ) : surveys.length === 0 ? (
         <div className="panel">
           <EmptyBlock title={t('surveySelection.noSurveys')} />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <fieldset className="min-w-0 space-y-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <fieldset className="min-w-0">
             <legend className="sr-only">{t('surveySelection.title')}</legend>
-            {surveys.map((survey) => {
-              if (!survey.id) return null;
-              const isSelected = selectedSurvey === survey.id;
-              const facts = [
-                survey.time_limit_minutes ? { icon: ClockIcon, label: t('surveySelection.timeLimit'), value: `${survey.time_limit_minutes} ${t('common.minutes')}` } : null,
-                survey.questions_count ? { icon: QueueListIcon, label: t('surveySelection.questions'), value: String(survey.questions_count) } : null,
-                survey.passing_score ? { icon: FlagIcon, label: t('surveySelection.passingScore'), value: `${survey.passing_score}%` } : null,
-              ].filter((fact): fact is NonNullable<typeof fact> => fact !== null);
-              return (
-                <label
-                  key={survey.id}
-                  className={`flex cursor-pointer gap-4 rounded-panel border bg-surface p-5 shadow-panel transition-colors ${isSelected
-                    ? 'border-brand ring-1 ring-brand'
-                    : 'border-line hover:border-line-strong'}`}
-                >
-                  <input
-                    type="radio"
-                    name="survey"
-                    className="mt-0.5 h-5 w-5"
-                    checked={isSelected}
-                    onChange={() => handleSurveySelection(survey.id!)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
-                      {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
-                    </span>
-                    {survey.description && (
-                      <span className="mt-1 block text-sm text-ink-2">{survey.description}</span>
-                    )}
-                    {facts.length > 0 && (
-                      <span className="mt-4 flex flex-wrap gap-2">
-                        {facts.map(({ icon: Icon, label, value }) => (
-                          <span key={label} title={label}
-                            className="inline-flex items-center gap-2 rounded-control bg-sunken px-3 py-1.5 text-[13px] text-ink-2">
-                            <Icon className="h-4 w-4 text-ink-3" aria-hidden="true" />
-                            {label}
-                            <b className="font-semibold tabular-nums text-ink">{value}</b>
-                          </span>
-                        ))}
+            <Stagger className="space-y-4" delay={0.15} step={0.07}>
+              {surveys.map((survey) => {
+                if (!survey.id) return null;
+                const isSelected = selectedSurvey === survey.id;
+                const photo = photoFor(survey.id);
+                const facts = surveyFacts(survey, t);
+                return (
+                  <StaggerItem key={survey.id}>
+                    <label
+                      className={`group relative flex cursor-pointer overflow-hidden rounded-panel border bg-surface shadow-panel transition-[border-color,box-shadow,transform] duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${isSelected
+                        ? 'border-flame shadow-lift ring-1 ring-flame'
+                        : 'border-line hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="survey"
+                        className="sr-only"
+                        checked={isSelected}
+                        onChange={() => handleSurveySelection(survey.id!)}
+                      />
+                      {/* A photo of the training ground that stays with this test */}
+                      <span className="relative hidden w-[132px] shrink-0 overflow-hidden sm:block" aria-hidden="true">
+                        <img src={photo.src} alt="" loading="lazy"
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                          style={{ objectPosition: photo.position }} />
+                        <span className={`absolute inset-0 transition-colors duration-300 ${isSelected ? 'bg-flame/25' : 'bg-charcoal/30 group-hover:bg-charcoal/10'}`} />
                       </span>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
+
+                      <span className="min-w-0 flex-1 p-5 pr-14">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
+                          {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
+                        </span>
+                        {survey.description && (
+                          <span className="mt-1.5 block text-sm leading-relaxed text-ink-2">{survey.description}</span>
+                        )}
+                        {facts.length > 0 && (
+                          <span className="mt-4 flex flex-wrap gap-2">
+                            {facts.map(({ icon: Icon, label, value }) => (
+                              <span key={label} title={label}
+                                className="inline-flex items-center gap-2 rounded-full border border-line bg-sunken/70 py-1 pl-2.5 pr-3 text-[13px] text-ink-2">
+                                <Icon className="h-4 w-4 text-ink-3" aria-hidden="true" />
+                                {label}
+                                <b className="font-semibold tabular-nums text-ink">{value}</b>
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        {survey.can_start === false && (
+                          <span className="mt-3 block text-[13px] font-medium text-bad">{t('surveySelection.attemptsUsed')}</span>
+                        )}
+                      </span>
+
+                      {/* The mark: an empty ring, filled with a tick when chosen */}
+                      <span aria-hidden="true"
+                        className={`absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-200 ${isSelected ? 'border-flame bg-flame text-flame-ink' : 'border-line-strong bg-surface'}`}>
+                        <AnimatePresence initial={false}>
+                          {isSelected && (
+                            <motion.span key="tick" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }}
+                              transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+                              <CheckIcon className="h-4 w-4" />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </span>
+                    </label>
+                  </StaggerItem>
+                );
+              })}
+            </Stagger>
           </fieldset>
 
           {/* What will happen once the test starts, and the button that starts it */}
-          <aside className="panel lg:sticky lg:top-6" aria-labelledby="prestart-title">
-            <div className="panel-head">
-              <h2 id="prestart-title" className="panel-title">{t('prestart.title')}</h2>
+          <Rise as="aside" delay={0.25} className="panel overflow-hidden lg:sticky lg:top-6">
+            <div className="border-b border-line px-5 py-4">
+              <h2 id="prestart-title" className="small-label">{t('prestart.title')}</h2>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p key={selected?.id ?? 'none'}
+                  className={selected
+                    ? 'mt-1.5 font-display text-[22px] font-bold leading-tight tracking-[-0.01em]'
+                    : 'mt-1.5 text-[15px] text-ink-2'}
+                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22 }}>
+                  {selected?.title || t('prestart.chooseTest')}
+                </motion.p>
+              </AnimatePresence>
             </div>
-            <div className="panel-body space-y-4 text-sm">
-              <p className="text-ink-2">{t('prestart.camera')}</p>
+
+            {selected && (
+              <dl className="grid grid-cols-3 divide-x divide-line border-b border-line">
+                {surveyFacts(selected, t).map(({ label, short, caption }) => (
+                  <div key={label} className="flex flex-col-reverse justify-end gap-1 px-4 py-3.5">
+                    <dt className="text-[12px] leading-tight text-ink-3">{caption}</dt>
+                    <dd className="font-display text-[28px] font-bold leading-none tabular-nums">{short}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
+            <div className="space-y-4 p-5 text-sm">
+              <p className="flex gap-3 text-ink-2">
+                <VideoCameraIcon className="mt-0.5 h-5 w-5 shrink-0 text-ink-3" aria-hidden="true" />
+                <span>{t('prestart.camera')}</span>
+              </p>
               {selected && (
                 <p className="text-ink-2">
                   {t(selected.video_recording_enabled === false ? 'prestart.recordingOff' : 'prestart.recordingOn')}
@@ -303,16 +363,15 @@ const SurveySelectionPage: FC = () => {
                 type="button"
                 onClick={handleStartTest}
                 disabled={startSurvey.isPending || !selectedSurvey || attemptsUsed || bankTooSmall}
-                className="btn btn-primary btn-lg w-full"
+                className="btn btn-primary btn-xl w-full"
               >
-                {startSurvey.isPending && <Spinner className="h-4 w-4" />}
+                {startSurvey.isPending ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
                 {selected?.has_active_session ? t('test.continue') : t('surveySelection.startTest')}
               </button>
-              {!selectedSurvey && <p className="text-[13px] text-ink-3">{t('prestart.chooseTest')}</p>}
               {attemptsUsed && <p className="text-[13px] text-bad">{t('surveySelection.attemptsUsed')}</p>}
               {bankTooSmall && <p className="text-[13px] text-bad">{t('surveySelection.notEnoughQuestions')}</p>}
             </div>
-          </aside>
+          </Rise>
         </div>
       )}
 

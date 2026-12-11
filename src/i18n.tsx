@@ -2,6 +2,7 @@
 import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import authStrings from './i18n-extra/auth';
+import lookStrings from './i18n-extra/look';
 import moderatorStrings from './i18n-extra/moderator';
 import resultsStrings from './i18n-extra/results';
 import shellStrings from './i18n-extra/shell';
@@ -1236,7 +1237,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, moderatorStrings, resultsStrings, shellStrings);
+Object.assign(dictionary, authStrings, moderatorStrings, resultsStrings, shellStrings, lookStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;

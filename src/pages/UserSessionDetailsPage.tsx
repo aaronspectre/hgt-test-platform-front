@@ -14,11 +14,12 @@ import type { SurveySession } from '../api/generated/models';
 import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
-import { ErrorBlock, LoadingBlock, Meta, Notice, Page, ScoreMeter } from '../components/ui';
+import { ErrorBlock, LoadingBlock, Meta, Notice, Page } from '../components/ui';
+import { ResultInstrument } from '../components/ResultInstrument';
 import { countOutcomes, outcomeTally } from '../utils/answers';
 import { OutcomeBadge } from '../components/OutcomeBadge';
 import { formatDateTime } from '../utils/format';
-import { endNoteKey, pointsOf, VERDICT_TAG, VERDICT_TEXT, verdictOf } from '../utils/score';
+import { endNoteKey, pointsOf, verdictOf } from '../utils/score';
 
 type QuestionTexts = { text?: string; text_uz?: string; text_uz_cyrl?: string; text_ru?: string };
 
@@ -67,8 +68,8 @@ const UserSessionDetailsPage: FC = () => {
   // Loading state
   if (sessionQuery.isLoading || allAnswersQuery.isLoading) {
     return (
-      <Page title={t('session.testResults')} back={back}>
-        <LoadingBlock />
+      <Page hero title={t('session.testResults')} back={back}>
+        <div className="panel"><LoadingBlock /></div>
       </Page>
     );
   }
@@ -76,13 +77,13 @@ const UserSessionDetailsPage: FC = () => {
   // Error state
   if (sessionQuery.error || allAnswersQuery.error) {
     return (
-      <Page title={t('session.testResults')} back={back}>
-        <ErrorBlock
+      <Page hero title={t('session.testResults')} back={back}>
+        <div className="panel"><ErrorBlock
           onRetry={() => {
             sessionQuery.refetch();
             allAnswersQuery.refetch();
           }}
-        />
+        /></div>
       </Page>
     );
   }
@@ -162,8 +163,14 @@ const UserSessionDetailsPage: FC = () => {
     questionText: question.question?.question?.text || t('mod.session.questionN', { number: index + 1 }),
   }));
 
+  const tally = totalQuestions > 0
+    // "Partly right" and "no answer" only appear when there is such a question
+    ? ([...outcomeTally(counts, t), [t('session.totalQuestions'), totalQuestions, '']] as [string, number, string][])
+    : [];
+
   return (
     <Page
+      hero
       eyebrow={userName || t('session.testResults')}
       title={session?.survey?.title || t('session.testResults')}
       subtitle={session
@@ -174,15 +181,12 @@ const UserSessionDetailsPage: FC = () => {
         : t('session.testDesc')}
       back={back}
       actions={session?.has_certificate && id ? (
-        <Link to={certificatePagePath(id)} className="btn btn-primary">
-          <DocumentCheckIcon className="h-4 w-4" aria-hidden="true" />
+        <Link to={certificatePagePath(id)} className="btn btn-primary btn-xl">
+          <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
           {t('certificate.open')}
         </Link>
       ) : undefined}
     >
-      {endNote === 'result.endedByTime' && (
-        <Notice tone="warn" className="mb-6">{t(endNote)}</Notice>
-      )}
       {terminatedFor && (
         <Notice tone="bad" className="mb-6">
           {/* With a result (since the points rework): it was scored, and failed */}
@@ -193,11 +197,34 @@ const UserSessionDetailsPage: FC = () => {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+        {/* The result: the gauge, the verdict and how the questions went */}
+        {verdict ? (
+          <ResultInstrument
+            className="xl:sticky xl:top-6"
+            heading={t('mod.session.result')}
+            score={sessionScore}
+            passMark={passMark}
+            verdict={verdict}
+            caption={points ? t('result.points', points) : t(`session.scoreStatus.${verdict}`)}
+            note={endNote === 'result.endedByTime' ? t(endNote) : null}
+            tally={tally}
+          />
+        ) : (
+          <aside className="panel" aria-labelledby="session-result-title">
+            <div className="panel-head">
+              <h2 id="session-result-title" className="panel-title">{t('mod.session.result')}</h2>
+              {session?.status && <StatusBadge status={session.status} />}
+            </div>
+            <p className="panel-body text-sm text-ink-2">{t('mod.session.notScored')}</p>
+          </aside>
+        )}
+
         {/* Every question with a mark: answered right or not */}
-        <section className="panel order-2 min-w-0 overflow-hidden lg:order-1" aria-labelledby="session-answers-title">
+        <section className="panel min-w-0 overflow-hidden" aria-labelledby="session-answers-title">
           <div className="panel-head">
             <h2 id="session-answers-title" className="panel-title">{t('mod.session.answers')}</h2>
+            {totalQuestions > 0 && <span className="text-[13px] tabular-nums text-ink-3">{totalQuestions}</span>}
           </div>
           <DataTable
             className="rounded-none border-0"
@@ -208,58 +235,6 @@ const UserSessionDetailsPage: FC = () => {
             emptyMessage={t('session.noQuestions')}
           />
         </section>
-
-        {/* The result at a glance */}
-        <aside className="panel order-1 lg:order-2" aria-labelledby="session-result-title">
-          <div className="panel-head">
-            <h2 id="session-result-title" className="panel-title">{t('mod.session.result')}</h2>
-            {verdict
-              ? <span className={VERDICT_TAG[verdict]}>{t(`verdict.${verdict}`)}</span>
-              : session?.status && <StatusBadge status={session.status} />}
-          </div>
-          <div className="panel-body">
-            {verdict ? (
-              <>
-                <div className="flex items-baseline gap-2 tabular-nums">
-                  <span className={`text-[56px] font-semibold leading-none tracking-[-0.03em] ${VERDICT_TEXT[verdict]}`}>{sessionScore}</span>
-                  <span className="text-ink-3">/ {session?.total_points ?? 100}</span>
-                </div>
-                <p className={`mt-2 text-sm font-semibold ${VERDICT_TEXT[verdict]}`}>
-                  {t(`session.scoreStatus.${verdict}`)}
-                </p>
-                {points && (
-                  <p className="mt-1 text-sm tabular-nums text-ink-2">{t('result.points', points)}</p>
-                )}
-                <ScoreMeter score={sessionScore} passMark={passMark} className="mt-5" />
-                {passMark != null && (
-                  <p className="mt-1 text-xs tabular-nums text-ink-3">{t('result.passMark', { mark: passMark })}</p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-ink-2">{t('mod.session.notScored')}</p>
-            )}
-
-            {totalQuestions > 0 && (
-              <>
-                <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
-                  {([
-                    // "Partly right" and "no answer" only appear when there is such a question
-                    ...outcomeTally(counts, t),
-                    [t('session.totalQuestions'), totalQuestions, ''],
-                  ] as [string, number, string][]).map(([label, value, marker]) => (
-                    <div key={label} className="flex items-center justify-between gap-3">
-                      <dt className="flex items-center gap-2 text-ink-2">
-                        <span className={`h-2 w-2 rounded-full ${marker || 'border border-line-strong'}`} aria-hidden="true" />
-                        {label}
-                      </dt>
-                      <dd className="tabular-nums font-medium">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            )}
-          </div>
-        </aside>
       </div>
     </Page>
   );

@@ -319,7 +319,7 @@ const GuidesPage: FC = () => {
   };
 
   return (
-    <Page title={t('guides.title')} subtitle={t('guides.subtitle')}>
+    <Page hero title={t('guides.title')} subtitle={t('guides.subtitle')}>
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <Breadcrumb breadcrumbs={breadcrumbs} onNavigate={handleBreadcrumbNavigate} />

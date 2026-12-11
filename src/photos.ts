@@ -24,3 +24,12 @@ const ALL_PHOTOS = Object.values(PHOTOS);
 
 /** One of the photos, picked at random. */
 export const randomPhoto = () => ALL_PHOTOS[Math.floor(Math.random() * ALL_PHOTOS.length)];
+
+/** The photo of this visit: picked once when the site opens, the same on every page after that */
+export const visitPhoto = randomPhoto();
+
+/** Every photo, in order: the sign-in screen shows them one after another */
+export const allPhotos = ALL_PHOTOS;
+
+/** A photo that stays with one thing (a survey, by its id), so its card looks the same on every visit */
+export const photoFor = (key: number) => ALL_PHOTOS[Math.abs(key) % ALL_PHOTOS.length];
