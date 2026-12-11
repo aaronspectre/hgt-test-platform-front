@@ -138,6 +138,18 @@ function getInstance(): AxiosInstance {
           isRefreshing = false;
           return instance!(originalRequest);
         } catch (refreshErr) {
+          // A refresh token is good once (the server blacklists it when exchanged). Another
+          // tab may have exchanged this same one a moment ago: then use the tokens it stored
+          // instead of signing out.
+          const storedRefresh = localStorage.getItem('refreshToken');
+          const storedAccess = localStorage.getItem('accessToken');
+          if (storedRefresh && storedAccess && storedRefresh !== refreshToken) {
+            originalRequest.headers = originalRequest.headers ?? {};
+            originalRequest.headers['Authorization'] = `Bearer ${storedAccess}`;
+            processQueue(null, storedAccess);
+            isRefreshing = false;
+            return instance!(originalRequest);
+          }
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           processQueue(refreshErr, null);
