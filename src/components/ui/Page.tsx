@@ -15,8 +15,9 @@ interface PageProps {
   back?: { to: string; label: string };
   /**
    * The pages of the people who take tests: the title sits on a band of the training-ground photo
-   * (the photo of this visit, darkened), which settles into place as the page opens, and the
-   * content rises over the band's lower edge. The moderators' pages keep the plain title row.
+   * (the photo of this visit, washed in the page's colour, so light in the light theme and dark
+   * in the dark one), which settles into place as the page opens, and the content rises over the
+   * band's lower edge. The moderators' pages keep the plain title row.
    */
   hero?: boolean;
   children: ReactNode;
@@ -51,21 +52,21 @@ export const Page: FC<PageProps> = ({ title, subtitle, eyebrow, actions, back, h
 
   return (
     <div>
-      <section className="relative isolate overflow-hidden pb-[88px] text-white [mask-image:linear-gradient(to_bottom,#000_calc(100%-64px),transparent)]">
+      <section className="relative isolate overflow-hidden pb-[88px] [mask-image:linear-gradient(to_bottom,#000_calc(100%-64px),transparent)]">
         <img src={visitPhoto.src} alt="" aria-hidden="true"
           className="absolute inset-0 -z-20 h-full w-full animate-settle object-cover"
           style={{ objectPosition: visitPhoto.position }} />
-        {/* Darker on the left, where the title is, and towards the bottom */}
+        {/* The page's colour over the photo: strongest on the left, where the title is */}
         <div aria-hidden="true" className="absolute inset-0 -z-10"
           style={{
-            background: 'linear-gradient(90deg, rgb(14 16 19 / 0.86) 0%, rgb(14 16 19 / 0.62) 55%, rgb(14 16 19 / 0.38) 100%), linear-gradient(180deg, rgb(14 16 19 / 0.15) 0%, rgb(14 16 19 / 0.55) 100%)',
+            background: 'linear-gradient(90deg, rgb(var(--c-bg) / 0.94) 0%, rgb(var(--c-bg) / 0.86) 45%, rgb(var(--c-bg) / 0.6) 100%)',
           }} />
 
         <div className={`${CONTAINER} pt-7 lg:pt-11`}>
           {back && (
             <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, ease: EASE_OUT }}>
               <Link to={back.to}
-                className="-ml-1 mb-5 inline-flex items-center gap-1.5 rounded-control px-1 py-0.5 text-sm font-medium text-white/70 hover:text-white">
+                className="-ml-1 mb-5 inline-flex items-center gap-1.5 rounded-control px-1 py-0.5 text-sm font-medium text-ink-2 hover:text-brand">
                 <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
                 {back.label}
               </Link>
@@ -74,17 +75,17 @@ export const Page: FC<PageProps> = ({ title, subtitle, eyebrow, actions, back, h
           <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
             <div className="min-w-0">
               {eyebrow && (
-                <motion.div className="mb-2.5 text-sm font-medium text-white/70"
+                <motion.div className="mb-2.5 text-sm font-medium text-ink-2"
                   initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE_OUT }}>
                   {eyebrow}
                 </motion.div>
               )}
-              <motion.h1 className="display-title max-w-[26ch] text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.35)]"
+              <motion.h1 className="display-title max-w-[28ch] text-ink"
                 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.05 }}>
                 {title}
               </motion.h1>
               {subtitle && (
-                <motion.div className="mt-3 max-w-[64ch] text-[15px] leading-relaxed text-white/75"
+                <motion.div className="mt-3 max-w-[64ch] text-[15px] leading-relaxed text-ink-2"
                   initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.12 }}>
                   {subtitle}
                 </motion.div>

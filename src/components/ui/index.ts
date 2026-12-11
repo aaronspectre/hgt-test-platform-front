@@ -6,8 +6,7 @@ export { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Spinner } from './States'
 export { ScoreMeter } from './ScoreMeter';
 export { Meta } from './Meta';
 export { Logo } from './Logo';
-export { Gauge } from './Gauge';
-export { Stamp } from './Stamp';
+export { ScoreRing } from './ScoreRing';
 export { MotionRoot, Rise, Stagger, StaggerItem } from './motion';
 export { EASE_OUT, riseVariants } from './easing';
 export { Brand } from './Brand';

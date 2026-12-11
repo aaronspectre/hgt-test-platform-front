@@ -10,7 +10,7 @@ import { certificatePagePath } from '../api/certificate';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { positionOf } from '../utils/user';
 import { EASE_OUT, EmptyBlock, ErrorBlock, Meta, Notice, Page, Stagger, StaggerItem } from '../components/ui';
-import { ResultInstrument } from '../components/ResultInstrument';
+import { ResultCard } from '../components/ResultCard';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
 import { formatDate } from '../utils/format';
@@ -150,10 +150,10 @@ const ProfilePage: FC = () => {
       {myHistory.error ? (
         <div className="panel"><ErrorBlock onRetry={() => myHistory.refetch()} /></div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
-          {/* The last finished test on a gauge; before the first test, the gauge waits at zero */}
-          {lastCompletedSession && lastVerdict ? (
-            <ResultInstrument
+        <div className={`grid grid-cols-1 items-start gap-6 ${lastCompletedSession && lastVerdict ? 'xl:grid-cols-[400px_minmax(0,1fr)]' : ''}`}>
+          {/* The last finished test as a chart; before the first test the list below says what to do */}
+          {lastCompletedSession && lastVerdict && (
+            <ResultCard
               heading={t('profile.lastResult')}
               aside={formatDate(lastCompletedSession.started_at)}
               testTitle={lastCompletedSession.survey?.title}
@@ -164,19 +164,9 @@ const ProfilePage: FC = () => {
               note={lastEndNote ? t(lastEndNote) : null}
               tally={lastTally}
               footer={(
-                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-glass btn-lg w-full">
+                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-outline w-full">
                   {t('profile.scoreDetails')}
                 </Link>
-              )}
-            />
-          ) : !myHistory.isLoading && (
-            <ResultInstrument
-              heading={t('profile.lastResult')}
-              score={0}
-              verdict={null}
-              caption={t('home.noResultYet')}
-              footer={(
-                <Link to="/surveys/select" className="btn btn-primary btn-lg w-full">{t('empty.startFirstTest')}</Link>
               )}
             />
           )}
@@ -235,7 +225,7 @@ const ProfilePage: FC = () => {
                         <div className="text-right tabular-nums sm:w-[84px]">
                           {isCompleted ? (
                             <span className="whitespace-nowrap">
-                              <span className="font-display text-[24px] font-bold">{session.score}</span>
+                              <span className="font-display text-[24px] font-semibold">{session.score}</span>
                               <span className="text-[13px] text-ink-3"> / {session.total_points ?? 100}</span>
                             </span>
                           ) : <span className="text-ink-3">—</span>}
@@ -270,13 +260,13 @@ const ScoreBar: FC<{ score: number; passMark?: number | null; passed: boolean; d
   const value = Math.max(0, Math.min(100, score));
   const mark = passMark != null && passMark > 0 && passMark < 100 ? passMark : null;
   return (
-    <div className="relative h-2 rounded-full bg-sunken">
+    <div className="relative h-1.5 rounded-full bg-line">
       <motion.div
-        className={`h-full rounded-full ${passed ? 'fill-progress' : 'bg-bad/70'}`}
+        className={`h-full rounded-full ${passed ? 'bg-ok' : 'bg-bad'}`}
         initial={{ width: 0 }} animate={{ width: `${value}%` }}
         transition={{ duration: 1.1, ease: EASE_OUT, delay }} />
       {mark !== null && (
-        <span className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-ink/70" style={{ left: `${mark}%` }} />
+        <span className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-ink" style={{ left: `${mark}%` }} />
       )}
     </div>
   );

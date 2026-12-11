@@ -11,11 +11,6 @@ const strings: Record<string, Entry> = {
   },
   'gauge.passMark': { uz: "O'tish bali {mark}", 'uz-cyrl': 'Ўтиш бали {mark}', ru: 'Проходной балл {mark}' },
   'home.testsTaken': { uz: 'Topshirilgan testlar', 'uz-cyrl': 'Топширилган тестлар', ru: 'Пройдено тестов' },
-  'home.noResultYet': {
-    uz: "Birinchi testdan keyin natijangiz shu yerda ko'rinadi.",
-    'uz-cyrl': 'Биринчи тестдан кейин натижангиз шу ерда кўринади.',
-    ru: 'После первого теста здесь появится ваш результат.',
-  },
   // The test cards on the selection page
   'select.chosen': { uz: 'Tanlangan', 'uz-cyrl': 'Танланган', ru: 'Выбран' },
   'select.attemptsLeft': { uz: '{used} / {max} urinish', 'uz-cyrl': '{used} / {max} уриниш', ru: 'Попыток: {used} из {max}' },

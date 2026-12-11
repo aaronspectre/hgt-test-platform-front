@@ -258,7 +258,7 @@ const SurveySelectionPage: FC = () => {
                         <img src={photo.src} alt="" loading="lazy"
                           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                           style={{ objectPosition: photo.position }} />
-                        <span className={`absolute inset-0 transition-colors duration-300 ${isSelected ? 'bg-flame/25' : 'bg-charcoal/30 group-hover:bg-charcoal/10'}`} />
+                        <span className={`absolute inset-0 transition-colors duration-300 ${isSelected ? 'bg-flame/20' : 'bg-transparent'}`} />
                       </span>
 
                       <span className="min-w-0 flex-1 p-5 pr-14">
@@ -312,7 +312,7 @@ const SurveySelectionPage: FC = () => {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p key={selected?.id ?? 'none'}
                   className={selected
-                    ? 'mt-1.5 font-display text-[22px] font-bold leading-tight tracking-[-0.01em]'
+                    ? 'mt-1.5 font-display text-[22px] font-semibold leading-snug tracking-[-0.01em]'
                     : 'mt-1.5 text-[15px] text-ink-2'}
                   initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.22 }}>
@@ -326,7 +326,7 @@ const SurveySelectionPage: FC = () => {
                 {surveyFacts(selected, t).map(({ label, short, caption }) => (
                   <div key={label} className="flex flex-col-reverse justify-end gap-1 px-4 py-3.5">
                     <dt className="text-[12px] leading-tight text-ink-3">{caption}</dt>
-                    <dd className="font-display text-[28px] font-bold leading-none tabular-nums">{short}</dd>
+                    <dd className="font-display text-[28px] font-semibold leading-none tabular-nums">{short}</dd>
                   </div>
                 ))}
               </dl>

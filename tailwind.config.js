@@ -36,11 +36,11 @@ export default {
       },
       fontFamily: {
         sans: ['"Onest Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
-        display: ['"Tektur Variable"', '"Onest Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Source Serif 4 Variable"', 'Georgia', '"Times New Roman"', 'serif'],
       },
       fontSize: {
         // Page titles in the display face
-        title: ['2.125rem', { lineHeight: '2.5rem', letterSpacing: '-0.015em', fontWeight: '700' }],
+        title: ['2.25rem', { lineHeight: '2.625rem', letterSpacing: '-0.01em', fontWeight: '600' }],
       },
       borderRadius: {
         // Controls 10px, panels 18px, overlays 22px: rounder as the surface gets bigger

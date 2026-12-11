@@ -33,7 +33,7 @@ const slide = {
 };
 
 /**
- * One question of a test: its number large in the display face, the question, then the choices.
+ * One question of a test: its number large in the serif display face, the question, then the choices.
  * A new question slides in from the side the person is moving to; a chosen answer's letter turns
  * into a tick with a small spring.
  */
@@ -65,8 +65,8 @@ const QuestionCard: FC<Props> = ({
         <motion.div key={index} custom={direction} variants={slide} initial="enter" animate="center" exit="exit">
           <div className="px-5 pt-6 md:px-9 md:pt-8">
             <div className="flex items-baseline gap-2.5" aria-label={t('test.questionOf', { current: index, total })}>
-              <span className="font-display text-[44px] font-bold leading-none tabular-nums text-flame md:text-[52px]" aria-hidden="true">{twoDigits(index)}</span>
-              <span className="font-display text-lg font-semibold tabular-nums text-ink-3" aria-hidden="true">/ {twoDigits(total)}</span>
+              <span className="font-display text-[44px] font-semibold leading-none tabular-nums text-brand md:text-[52px]" aria-hidden="true">{twoDigits(index)}</span>
+              <span className="font-display text-lg tabular-nums text-ink-3" aria-hidden="true">/ {twoDigits(total)}</span>
               {multiple && !isOpen && (
                 <span className="ml-auto self-center rounded-full bg-sunken px-3 py-1 text-[13px] font-medium text-ink-2">{t('question.multipleHint')}</span>
               )}
@@ -105,7 +105,7 @@ const QuestionCard: FC<Props> = ({
                       />
                       {/* The letter doubles as the mark: a tick when chosen, square for several answers */}
                       <span aria-hidden="true"
-                        className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden font-display text-[15px] font-bold transition-colors duration-200 ${multiple ? 'rounded-[9px]' : 'rounded-full'} ${checked
+                        className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden text-[15px] font-semibold transition-colors duration-200 ${multiple ? 'rounded-[9px]' : 'rounded-full'} ${checked
                           ? 'bg-flame text-flame-ink shadow-[0_4px_14px_-4px_rgb(249_115_22/0.8)]'
                           : 'border-2 border-line-strong/60 bg-surface text-ink-2 group-hover:border-flame/60'}`}>
                         <AnimatePresence mode="popLayout" initial={false}>

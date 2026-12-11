@@ -44,11 +44,11 @@ const PageRules: FC = () => {
       }
     >
       {/* What happens with the camera, for every test */}
-      <div className="instrument mb-6 flex items-start gap-4 px-5 py-4 sm:items-center">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-flame/15 text-flame" aria-hidden="true">
+      <div className="panel mb-6 flex items-start gap-4 px-5 py-4 sm:items-center">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand" aria-hidden="true">
           <VideoCameraIcon className="h-5 w-5" />
         </span>
-        <p className="max-w-[80ch] text-sm leading-relaxed text-white/80">{t('prestart.camera')}</p>
+        <p className="max-w-[80ch] text-sm leading-relaxed text-ink-2">{t('prestart.camera')}</p>
       </div>
 
       {surveysQuery.isLoading ? (
@@ -72,13 +72,11 @@ const PageRules: FC = () => {
             return (
               <StaggerItem key={survey.id}>
                 <section className="panel overflow-hidden" aria-labelledby={`rules-survey-${survey.id}`}>
-                  {/* The test's name on its photo, the same photo as on the list of tests */}
-                  <div className="relative isolate flex min-h-[112px] items-end px-5 pb-4 pt-10">
+                  {/* The test's photo (the same as on the list of tests) beside its name */}
+                  <div className="flex items-center gap-4 border-b border-line p-4 pr-5">
                     <img src={photo.src} alt="" aria-hidden="true" loading="lazy"
-                      className="absolute inset-0 -z-20 h-full w-full object-cover" style={{ objectPosition: photo.position }} />
-                    <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-deep/90 via-charcoal-deep/55 to-charcoal-deep/20" />
-                    <h2 id={`rules-survey-${survey.id}`}
-                      className="font-display text-[22px] font-bold leading-tight text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.4)]">
+                      className="h-16 w-24 shrink-0 rounded-control object-cover" style={{ objectPosition: photo.position }} />
+                    <h2 id={`rules-survey-${survey.id}`} className="font-display text-[21px] font-semibold leading-snug">
                       {survey.title || `#${survey.id}`}
                     </h2>
                   </div>
@@ -87,7 +85,7 @@ const PageRules: FC = () => {
                       {facts.map(([label, value], index) => (
                         <div key={label} className={`flex flex-col-reverse justify-end gap-1.5 px-5 py-4 ${index > 0 ? 'border-l border-line' : ''}`}>
                           <dt className="text-[13px] leading-snug text-ink-3">{label}</dt>
-                          <dd className="font-display text-[30px] font-bold leading-none tabular-nums">{value}</dd>
+                          <dd className="font-display text-[30px] font-semibold leading-none tabular-nums">{value}</dd>
                         </div>
                       ))}
                     </dl>

@@ -49,9 +49,9 @@ const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 /**
  * Bar that stays at the top of the screen during a test: what is being taken, time left, progress,
- * finish. Graphite in both themes, like the side menu it replaces while a test runs. Under it, the
- * share of the time that has passed fills from pipe yellow to flame orange, with stripes flowing
- * through it; in the last minute it turns red and the clock's dot pulses.
+ * finish. In the page's colours. Under it, the share of the time that has passed fills from pipe
+ * yellow to flame orange, with stripes flowing through it; in the last minute it turns red and
+ * the clock's dot pulses.
  */
 export const ExamBar: FC<Props> = ({
   title, answered, total, endTime, startTime, timeLimitMinutes, isFinishing, onExpire, onFinishClick,
@@ -67,7 +67,7 @@ export const ExamBar: FC<Props> = ({
   const urgency: 'calm' | 'soon' | 'last' = totalSeconds === null ? 'calm'
     : totalSeconds <= 60 ? 'last'
       : totalSeconds <= 300 ? 'soon' : 'calm';
-  const clockColour = { calm: 'text-white', soon: 'text-[#FCD34D]', last: 'text-[#F87171]' }[urgency];
+  const clockColour = { calm: 'text-ink', soon: 'text-warn', last: 'text-bad' }[urgency];
 
   let elapsedShare = 0;
   if (endTime && endTime > 0) {
@@ -81,16 +81,15 @@ export const ExamBar: FC<Props> = ({
   const answeredShare = total > 0 ? answered / total : 0;
 
   return (
-    <div className="sticky top-0 z-30 bg-charcoal text-white shadow-[0_10px_30px_-18px_rgb(0_0_0/0.6)]">
+    <div className="sticky top-0 z-30 border-b border-line bg-surface/95 shadow-panel backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 sm:gap-5 sm:px-6">
-        <img src="/favicon-lpg-trade.png" alt="LPG-Trade"
-          className="hidden h-8 w-8 shrink-0 drop-shadow-[0_0_12px_rgb(249_115_22/0.45)] sm:block" />
+        <img src="/favicon-lpg-trade.png" alt="LPG-Trade" className="hidden h-8 w-8 shrink-0 sm:block" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold sm:text-base" title={title}>{title}</div>
           {/* How much is answered, as a short bar under the title */}
-          <div className="mt-1.5 hidden max-w-[240px] items-center gap-2.5 text-xs text-white/55 md:flex">
-            <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
-              <span className="block h-full rounded-full bg-white/80 transition-[width] duration-500 ease-out"
+          <div className="mt-1.5 hidden max-w-[240px] items-center gap-2.5 text-xs text-ink-3 md:flex">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-sunken">
+              <span className="block h-full rounded-full bg-brand transition-[width] duration-500 ease-out"
                 style={{ width: `${answeredShare * 100}%` }} />
             </span>
             <span className="tabular-nums">{t('test.answered')} {answered} / {total}</span>
@@ -99,21 +98,21 @@ export const ExamBar: FC<Props> = ({
 
         <div className="flex items-center gap-2.5" title={t('exam.timeLeft')}>
           <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-            {urgency === 'last' && <span className="absolute inset-0 animate-beacon rounded-full bg-[#F87171]" />}
-            <span className={`relative h-2.5 w-2.5 rounded-full ${urgency === 'last' ? 'bg-[#F87171]' : urgency === 'soon' ? 'bg-[#FCD34D]' : 'bg-[#4ADE80]'}`} />
+            {urgency === 'last' && <span className="absolute inset-0 animate-beacon rounded-full bg-bad" />}
+            <span className={`relative h-2.5 w-2.5 rounded-full ${urgency === 'last' ? 'bg-bad' : urgency === 'soon' ? 'bg-warn' : 'bg-ok'}`} />
           </span>
           <span className="sr-only">{t('exam.timeLeft')}</span>
-          <span role="timer" className={`font-display text-[26px] font-bold tabular-nums ${clockColour}`}>{clock}</span>
+          <span role="timer" className={`text-[24px] font-semibold tracking-[-0.01em] tabular-nums ${clockColour}`}>{clock}</span>
         </div>
 
-        <button type="button" onClick={onFinishClick} disabled={isFinishing} className="btn btn-glass">
+        <button type="button" onClick={onFinishClick} disabled={isFinishing} className="btn btn-outline">
           {isFinishing && <Spinner className="h-4 w-4" />}
           {t('test.finishTest')}
         </button>
       </div>
 
       {/* Share of the allotted time that has passed */}
-      <div className="h-[3px] bg-white/[0.06]" aria-hidden="true">
+      <div className="h-[3px] bg-sunken" aria-hidden="true">
         <div className={`flow-stripes h-full transition-[width] duration-500 ease-linear motion-reduce:transition-none ${urgency === 'last' ? 'bg-bad-fill' : 'fill-time'}`}
           style={{ width: `${elapsedShare * 100}%` }} />
       </div>

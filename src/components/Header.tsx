@@ -19,7 +19,7 @@ import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { CandidateAccessLeft } from "./CandidateAccessLeft";
 import { SettingsModal } from "./SettingsModal";
-import { Avatar, Brand, ThemeToggle } from "./ui";
+import { Avatar, Brand, Logo, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
 
 type NavItem = {
@@ -160,14 +160,15 @@ export default function Header() {
         <NavColumn where="side" onOpenProfile={() => setIsProfileOpen(true)} />
       </aside>
 
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-charcoal/95 text-white backdrop-blur lg:hidden">
+      {/* Phones: a top bar in the page's colours (light in the light theme) */}
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="shrink-0 rounded-control">
-            <Brand compact />
+            <Logo className="h-8 w-auto" />
           </Link>
           <span className="ml-auto min-w-0"><CandidateAccessLeft compact /></span>
           <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
-            className="btn btn-icon text-white/80 hover:bg-white/10 hover:text-white">
+            className="btn btn-ghost btn-icon">
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>

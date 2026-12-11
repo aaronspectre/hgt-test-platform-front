@@ -35,7 +35,7 @@ const QuestionNavigator: FC<Props> = ({ total, currentIndex, answered, onSelect,
               initial={false}
               animate={isAnswered ? { scale: [1, 1.18, 1] } : { scale: 1 }}
               transition={{ duration: 0.35, ease: 'easeOut' }}
-              className={`h-10 rounded-control border font-display tabular-nums text-sm font-bold transition-colors disabled:cursor-not-allowed ${isAnswered
+              className={`h-10 rounded-control border tabular-nums text-sm font-semibold transition-colors disabled:cursor-not-allowed ${isAnswered
                 ? 'border-transparent bg-flame text-flame-ink'
                 : 'border-line-strong/70 bg-surface text-ink-2 hover:border-flame hover:text-ink'} ${isCurrent
                 ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}

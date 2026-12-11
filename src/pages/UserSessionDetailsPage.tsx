@@ -15,7 +15,7 @@ import type { Column } from "../components/DataTable.tsx";
 import { DataTable } from "../components/DataTable.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import { ErrorBlock, LoadingBlock, Meta, Notice, Page } from '../components/ui';
-import { ResultInstrument } from '../components/ResultInstrument';
+import { ResultCard } from '../components/ResultCard';
 import { countOutcomes, outcomeTally } from '../utils/answers';
 import { OutcomeBadge } from '../components/OutcomeBadge';
 import { formatDateTime } from '../utils/format';
@@ -198,9 +198,9 @@ const UserSessionDetailsPage: FC = () => {
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
-        {/* The result: the gauge, the verdict and how the questions went */}
+        {/* The result: the chart, the verdict and how the questions went */}
         {verdict ? (
-          <ResultInstrument
+          <ResultCard
             className="xl:sticky xl:top-6"
             heading={t('mod.session.result')}
             score={sessionScore}

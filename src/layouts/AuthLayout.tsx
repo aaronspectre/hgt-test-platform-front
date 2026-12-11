@@ -3,7 +3,7 @@ import { Outlet } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CameraIcon, DocumentCheckIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
 import { LanguageSelect } from "../components/LanguageSelect.tsx";
-import { Brand, EASE_OUT, Logo, MotionRoot, ThemeToggle } from "../components/ui";
+import { EASE_OUT, Logo, MotionRoot, ThemeToggle } from "../components/ui";
 import { useI18n } from "../i18n";
 import { allPhotos, visitPhoto } from "../photos";
 
@@ -25,7 +25,8 @@ function usePhotoCycle() {
 /**
  * Sign-in and registration. The form sits on the left; on the right, the company's training
  * ground: its photos follow one another, each slowly pushing in, under graphite, and in three
- * lines what a newcomer should know before the first test. On phones a short band of the same picture heads the form.
+ * lines what a newcomer should know before the first test. On phones a short band of the same
+ * picture, washed in the page's colour, heads the form.
  */
 export default function AuthLayout() {
   const { t } = useI18n();
@@ -40,19 +41,19 @@ export default function AuthLayout() {
   return (
     <MotionRoot>
       <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[minmax(440px,560px)_1fr]">
-        {/* Phones: a band of the picture with the brand and the settings */}
-        <div className="relative isolate overflow-hidden bg-charcoal px-5 pb-16 pt-5 text-white lg:hidden">
+        {/* Phones: a band of the picture, washed in the page's colour, with the logo and the settings */}
+        <div className="relative isolate overflow-hidden bg-sunken px-5 pb-16 pt-5 lg:hidden">
           <img src={visitPhoto.src} alt="" aria-hidden="true"
             className="absolute inset-0 -z-20 h-full w-full animate-settle object-cover" style={{ objectPosition: visitPhoto.position }} />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-charcoal-deep/70 via-charcoal-deep/60 to-charcoal-deep/90" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-surface/80 via-surface/75 to-surface/90" />
           <div className="flex items-center justify-between gap-3">
-            <Brand compact />
+            <Logo className="h-9 w-auto" />
             <div className="flex items-center gap-1.5">
-              <LanguageSelect tone="dark" />
-              <ThemeToggle className="inline-flex h-8 w-8 items-center justify-center rounded-control text-white/75 hover:bg-white/10 hover:text-white" />
+              <LanguageSelect />
+              <ThemeToggle />
             </div>
           </div>
-          <motion.p className="mt-10 max-w-[18ch] font-display text-[27px] font-bold leading-[1.1] tracking-[-0.01em]"
+          <motion.p className="mt-10 max-w-[20ch] font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.01em] text-ink"
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE_OUT }}>
             {t('auth.sideTitle')}
           </motion.p>
@@ -103,7 +104,7 @@ export default function AuthLayout() {
           </div>
 
           <div className="p-10 xl:p-14">
-            <motion.h2 className="max-w-[15ch] font-display text-[46px] font-bold leading-[1.02] tracking-[-0.015em] xl:text-[58px]"
+            <motion.h2 className="max-w-[16ch] font-display text-[44px] font-semibold leading-[1.08] tracking-[-0.01em] xl:text-[54px]"
               initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.2 }}>
               {t('auth.sideTitle')}
             </motion.h2>
