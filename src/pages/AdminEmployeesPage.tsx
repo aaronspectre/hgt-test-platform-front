@@ -12,7 +12,7 @@ import { StatusBadge } from "../components/StatusBadge.tsx";
 import { Avatar, EmptyBlock, ErrorBlock, LoadingBlock, Modal, Notice, Page, Spinner } from '../components/ui';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatDate, formatDateTime } from '../utils/format';
-import { VERDICT_TAG, verdictOf } from '../utils/score';
+import { VERDICT_TAG, formatPoints, verdictOf } from '../utils/score';
 
 /** A row of the employees list, as far as this page reads it */
 type Employee = {
@@ -28,11 +28,15 @@ type Employee = {
   position_name_ru?: string | null;
   employee_data?: { position?: string; branch?: string } | null;
   total_attempts?: number;
-  best_score?: number | string | null;
-  total_question_count?: number;
-  total_correct_answers?: number;
+  // The numbers below are those of the best finished test (of the chosen test, when one is
+  // chosen); all null for someone who finished none
+  best_score?: number | null;
+  total_question_count?: number | null;
+  total_correct_answers?: number | null;
+  partly_correct_answers?: number | null;
+  points_earned?: number | null;
+  points_total?: number | null;
   status?: string;
-  survey_history?: { answers?: unknown[] }[];
 };
 
 type EmployeesResponse = Employee[] | { results?: Employee[]; count?: number } | undefined;
@@ -204,24 +208,16 @@ const AdminEmployeesPage: FC = () => {
     setSelectedSurvey('');
   };
 
-  // Attempts of one employee: counted from the survey history when the row has it, else the server's total
-  const attemptsOf = (user: Employee): number => {
-    if (user.survey_history && user.survey_history.length > 0) {
-      const totalQuestions = user.survey_history.reduce((total, session) => {
-        return total + (session.answers?.length || 0);
-      }, 0);
-      return totalQuestions || 0;
-    }
-    // Fallback to total_attempts if no survey history
-    return user.total_attempts || 0;
-  };
+  // A number the row does not have (no finished test) is shown as a dash and sorted last
+  const dash = <span className="text-ink-3">—</span>;
+  const sortable = (value?: number | null): number => (value == null ? -1 : value);
 
   // Headings of the number columns sit over their numbers and take two lines where the screen is narrow.
   // The "!" is needed because `.data-table th` in index.css outweighs plain utilities.
   const numberHead = '!text-right !whitespace-normal xl:!whitespace-nowrap [&>button]:text-right';
   // The extra right padding puts each number under the end of its heading, left of the sort arrows
   const numberCell = 'text-right tabular-nums !pr-[34px]';
-  // The three secondary numbers are left out on phones
+  // The secondary numbers are left out on phones
   const fromTablet = 'hidden md:table-cell';
 
   // Define table columns
@@ -251,13 +247,13 @@ const AdminEmployeesPage: FC = () => {
       }
     },
     {
-      key: 'total_questions',
+      key: 'total_attempts',
       title: t('admin.totalAttempts'),
       sortable: true,
       className: `${numberCell} ${fromTablet}`,
       headerClassName: `${numberHead} ${fromTablet}`,
-      sortValue: attemptsOf,
-      render: (_, user) => attemptsOf(user)
+      sortValue: (user) => user.total_attempts ?? 0,
+      render: (_, user) => user.total_attempts ?? 0
     },
     {
       key: 'total_question_count',
@@ -265,6 +261,8 @@ const AdminEmployeesPage: FC = () => {
       sortable: true,
       className: `${numberCell} ${fromTablet}`,
       headerClassName: `${numberHead} ${fromTablet}`,
+      sortValue: (user) => sortable(user.total_question_count),
+      render: (_, user) => user.total_question_count ?? dash
     },
     {
       key: 'total_correct_answers',
@@ -272,6 +270,36 @@ const AdminEmployeesPage: FC = () => {
       sortable: true,
       className: `${numberCell} ${fromTablet}`,
       headerClassName: `${numberHead} ${fromTablet}`,
+      // Right in full first; of equal ones, more partly right answers first
+      sortValue: (user) => sortable(user.total_correct_answers) + (user.partly_correct_answers ?? 0) / 1000,
+      render: (_, user) => {
+        if (user.total_correct_answers == null) return dash;
+        const partly = user.partly_correct_answers ?? 0;
+        return (
+          <>
+            {user.total_correct_answers}
+            {partly > 0 && (
+              <span className="ml-1 text-[13px] text-warn" title={t('mod.col.partlyHint', { count: partly })}>
+                +{partly}
+              </span>
+            )}
+          </>
+        );
+      }
+    },
+    {
+      key: 'points',
+      title: t('mod.col.points'),
+      sortable: true,
+      className: `${numberCell} ${fromTablet} whitespace-nowrap`,
+      headerClassName: `${numberHead} ${fromTablet}`,
+      sortValue: (user) => sortable(user.points_earned),
+      render: (_, user) => user.points_earned == null ? dash : (
+        <>
+          {formatPoints(user.points_earned)}
+          <span className="text-ink-3"> / {user.points_total ?? 0}</span>
+        </>
+      )
     },
     {
       key: 'final_score',
@@ -279,13 +307,10 @@ const AdminEmployeesPage: FC = () => {
       sortable: true,
       className: numberCell,
       headerClassName: `${numberHead} max-md:w-px`,
-      sortValue: (user) => {
-        // Use best_score as final test score for sorting (as number)
-        return user.best_score ? Number(user.best_score) : 0;
-      },
-      render: (_, user) => (
-        // Use best_score as final test score
-        <span className="text-[15px] font-medium">{formatScore(user.best_score)}</span>
+      // The score of the best finished test, out of 100: the row's main number
+      sortValue: (user) => sortable(user.best_score),
+      render: (_, user) => user.best_score == null ? dash : (
+        <span className="text-[15px] font-medium">{user.best_score}</span>
       )
     },
     {
@@ -371,8 +396,8 @@ const AdminEmployeesPage: FC = () => {
             className="input h-10"
           >
             <option value="">{t('admin.allStatuses')}</option>
-            {(['refunded', 'passed', 'failed'] as const).map((s) => (
-              <option key={s} value={s}>{t(`status.${s}`)}</option>
+            {(['passed', 'failed', 'active', 'never_started'] as const).map((s) => (
+              <option key={s} value={s}>{t(`mod.filter.status.${s}`)}</option>
             ))}
           </select>
         </div>

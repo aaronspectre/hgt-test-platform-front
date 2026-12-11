@@ -17,6 +17,18 @@ const strings: Record<string, Entry> = {
   },
   'mod.filter.reset': { uz: 'Tozalash', 'uz-cyrl': 'Тозалаш', ru: 'Сбросить' },
   'mod.found': { uz: 'Topildi: {count}', 'uz-cyrl': 'Топилди: {count}', ru: 'Найдено: {count}' },
+  // Status filter: with a test chosen, about that test
+  'mod.filter.status.passed': { uz: "O'tgan", 'uz-cyrl': 'Ўтган', ru: 'Сдали' },
+  'mod.filter.status.failed': { uz: "O'tmagan", 'uz-cyrl': 'Ўтмаган', ru: 'Не сдали' },
+  'mod.filter.status.active': { uz: 'Hozir topshirmoqda', 'uz-cyrl': 'Ҳозир топширмоқда', ru: 'Проходят сейчас' },
+  'mod.filter.status.never_started': { uz: 'Topshirmagan', 'uz-cyrl': 'Топширмаган', ru: 'Не проходили' },
+  // Columns: the numbers of the best finished test
+  'mod.col.points': { uz: 'Ball', 'uz-cyrl': 'Балл', ru: 'Баллы' },
+  'mod.col.partlyHint': {
+    uz: "+{count} qisman to'g'ri",
+    'uz-cyrl': '+{count} қисман тўғри',
+    ru: '+{count} частично верно',
+  },
   'mod.truncated': {
     uz: "Dastlabki {shown} ta xodim ko'rsatilgan, jami {total} ta. Qolganlarini topish uchun qidiruvni aniqlashtiring.",
     'uz-cyrl': 'Дастлабки {shown} та ходим кўрсатилган, жами {total} та. Қолганларини топиш учун қидирувни аниқлаштиринг.',
