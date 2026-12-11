@@ -28,6 +28,9 @@ type Survey = {
   has_active_session?: boolean;
   /** False once the attempts are used up and no moderator has granted another */
   can_start?: boolean;
+  /** False when the bank holds fewer questions than this person's test needs: start is
+   *  refused with code not_enough_questions (a running test still continues) */
+  enough_questions?: boolean;
   violation_rules?: ViolationRule[];
   video_recording_enabled?: boolean;
 };
@@ -124,6 +127,11 @@ const SurveySelectionPage: FC = () => {
         surveysQuery.refetch();
         return;
       }
+      if (code === 'not_enough_questions') {
+        setFaceVerificationError(t('surveySelection.notEnoughQuestions'));
+        surveysQuery.refetch();
+        return;
+      }
       setFaceVerificationError(t('surveySelection.startError') || 'Failed to start survey. Please try again.');
     }
   };
@@ -193,6 +201,7 @@ const SurveySelectionPage: FC = () => {
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
   const activeRules = activeViolationRules(selected?.violation_rules);
   const attemptsUsed = selected?.can_start === false;
+  const bankTooSmall = !attemptsUsed && selected?.enough_questions === false;
   // A candidate's test ends with their access: say so when that comes before its time limit
   const accessLeft = me?.work_domain === 'candidate' ? accessMinutesLeft(me.candidate_expires_at, now) : null;
   const accessEndsFirst = !!selected && !selected.has_active_session && accessLeft !== null
@@ -302,7 +311,7 @@ const SurveySelectionPage: FC = () => {
               <button
                 type="button"
                 onClick={handleStartTest}
-                disabled={startSurvey.isPending || !selectedSurvey || attemptsUsed}
+                disabled={startSurvey.isPending || !selectedSurvey || attemptsUsed || bankTooSmall}
                 className="btn btn-primary btn-lg w-full"
               >
                 {startSurvey.isPending && <Spinner className="h-4 w-4" />}
@@ -310,6 +319,7 @@ const SurveySelectionPage: FC = () => {
               </button>
               {!selectedSurvey && <p className="text-[13px] text-ink-3">{t('prestart.chooseTest')}</p>}
               {attemptsUsed && <p className="text-[13px] text-bad">{t('surveySelection.attemptsUsed')}</p>}
+              {bankTooSmall && <p className="text-[13px] text-bad">{t('surveySelection.notEnoughQuestions')}</p>}
             </div>
           </aside>
         </div>

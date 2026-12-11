@@ -989,6 +989,11 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Бу тест учун уринишлар тугаган. Яна топшириш учун модераторга мурожаат қилинг.',
     ru: 'Попытки для этого теста исчерпаны. Чтобы пройти его ещё раз, обратитесь к модератору.'
   },
+  'surveySelection.notEnoughQuestions': {
+    uz: "Bu testni boshlash uchun savollar bazasida savollar yetarli emas. Moderatorga murojaat qiling.",
+    'uz-cyrl': 'Бу тестни бошлаш учун саволлар базасида саволлар етарли эмас. Модераторга мурожаат қилинг.',
+    ru: 'В банке вопросов этого теста недостаточно вопросов, чтобы его начать. Обратитесь к модератору.'
+  },
   'surveySelection.startError': {
     uz: "Testni boshlab bo'lmadi. Qayta urinib ko'ring.",
     'uz-cyrl': 'Тестни бошлаб бўлмади. Қайта уриниб кўринг.',
