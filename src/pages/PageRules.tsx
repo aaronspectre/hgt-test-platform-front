@@ -1,12 +1,13 @@
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { useSurveysList } from '../api/generated/respondentWebAPI';
+import { useSurveysList, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { handleAuthError } from '../api/auth';
 import { PlayIcon } from '@heroicons/react/20/solid';
 import { VideoCameraIcon } from '@heroicons/react/24/outline';
 import { EmptyBlock, ErrorBlock, LoadingBlock, Page, Stagger, StaggerItem } from '../components/ui';
 import { photoFor } from '../photos';
+import { HowTestsWork } from '../components/HowTestsWork';
 import { ViolationRules } from '../components/ViolationRules';
 import { activeViolationRules, type ViolationRule } from '../utils/violations';
 
@@ -18,11 +19,14 @@ type Survey = {
   passing_score?: number;
   violation_rules?: ViolationRule[];
   video_recording_enabled?: boolean;
+  /** The share of the questions from each category; empty when the whole bank is drawn from */
+  category_distribution?: { slug: string; name: string; percentage: number }[];
 };
 
-/** The tests open to this person, each with its time, question count, pass mark and violation limits. */
+/** How tests are put together and scored, then the tests open to this person, each with its time, question count, pass mark and violation limits. */
 const PageRules: FC = () => {
   const { t, lang } = useI18n();
+  const { data: me } = useUsersMeRetrieve();
   const surveysQuery = useSurveysList({ lang }, { query: { retry: 1 } });
 
   if (surveysQuery.error && handleAuthError(surveysQuery.error)) {
@@ -51,6 +55,9 @@ const PageRules: FC = () => {
         <p className="max-w-[80ch] text-sm leading-relaxed text-ink-2">{t('prestart.camera')}</p>
       </div>
 
+      <HowTestsWork isCandidate={me?.work_domain === 'candidate'} />
+
+      <h2 className="mb-4 font-display text-[24px] font-semibold leading-snug">{t('howto.eachTest')}</h2>
       {surveysQuery.isLoading ? (
         <div className="panel"><LoadingBlock label={t('loading.surveys')} /></div>
       ) : surveysQuery.error ? (
@@ -68,6 +75,7 @@ const PageRules: FC = () => {
             if (survey.questions_count) facts.push([t('surveySelection.questions'), String(survey.questions_count)]);
             if (survey.passing_score) facts.push([t('surveySelection.passingScore'), `${survey.passing_score}%`]);
             const rules = activeViolationRules(survey.violation_rules);
+            const shares = (survey.category_distribution ?? []).filter((share) => share.percentage > 0);
             const photo = photoFor(survey.id);
             return (
               <StaggerItem key={survey.id}>
@@ -76,9 +84,9 @@ const PageRules: FC = () => {
                   <div className="flex items-center gap-4 border-b border-line p-4 pr-5">
                     <img src={photo.src} alt="" aria-hidden="true" loading="lazy"
                       className="h-16 w-24 shrink-0 rounded-control object-cover" style={{ objectPosition: photo.position }} />
-                    <h2 id={`rules-survey-${survey.id}`} className="font-display text-[21px] font-semibold leading-snug">
+                    <h3 id={`rules-survey-${survey.id}`} className="font-display text-[21px] font-semibold leading-snug">
                       {survey.title || `#${survey.id}`}
-                    </h2>
+                    </h3>
                   </div>
                   {facts.length > 0 && (
                     <dl className="grid border-b border-line" style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
@@ -94,9 +102,22 @@ const PageRules: FC = () => {
                     <p className="text-ink-2">
                       {t(survey.video_recording_enabled === false ? 'prestart.recordingOff' : 'prestart.recordingOn')}
                     </p>
+                    {shares.length > 0 && (
+                      <div>
+                        <h4 className="small-label mb-2">{t('howto.shares')}</h4>
+                        <ul className="divide-y divide-line border-y border-line">
+                          {shares.map(({ slug, name, percentage }) => (
+                            <li key={slug} className="flex items-baseline justify-between gap-4 py-2">
+                              <span>{name}</span>
+                              <span className="shrink-0 font-semibold tabular-nums">{percentage}%</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     {rules.length > 0 && (
                       <div>
-                        <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>
+                        <h4 className="small-label mb-2">{t('prestart.monitoring')}</h4>
                         <ViolationRules rules={rules} />
                       </div>
                     )}

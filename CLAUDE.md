@@ -92,6 +92,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - Barrel export in `src/components/index.ts` for shared components (Header, FaceVerificationModal, FaceMonitoring)
 - `auth/` — form components (LoginForm, RegisterForm, FormButton, FormContainer)
 - `test/` — test-taking UI (ExamBar with the timer, QuestionCard, QuestionNavigator)
+- `HowTestsWork.tsx` (strings in `src/i18n-extra/howto.ts`) — how questions are chosen and the result counted, on the rules page (`/rules`); candidates don't see the parts about work domain and level. The rules are the backend's, and its admin has the full version for staff ("How tests work"): change both together
 - `ViolationRules.tsx` (+ `src/utils/violations.ts`) — a survey's counted violations and the count that ends the test; shown before the start (`/surveys/select`) and on the rules page (`/rules`), which lists each open test's time, question count and pass mark from the surveys API
 - Reusable shared components: `DataTable`, `StatusBadge`, `ConfirmationModal`, `SettingsModal`, `LoadingSvg`
 

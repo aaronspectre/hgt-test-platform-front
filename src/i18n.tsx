@@ -7,6 +7,7 @@ import moderatorStrings from './i18n-extra/moderator';
 import pollsStrings from './i18n-extra/polls';
 import quizStrings from './i18n-extra/quiz';
 import hiringStrings from './i18n-extra/hiring';
+import howtoStrings from './i18n-extra/howto';
 import resultsStrings from './i18n-extra/results';
 import shellStrings from './i18n-extra/shell';
 import skillsStrings from './i18n-extra/skills';
@@ -1236,7 +1237,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, hiringStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
+Object.assign(dictionary, authStrings, hiringStrings, howtoStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;
