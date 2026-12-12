@@ -9,6 +9,7 @@ import {
   BookOpenIcon,
   ChartBarSquareIcon,
   ChatBubbleBottomCenterTextIcon,
+  DocumentArrowUpIcon,
   InboxArrowDownIcon,
   TrophyIcon,
   ClipboardDocumentCheckIcon,
@@ -61,6 +62,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
     { to: '/admin/employees', label: t('nav.employees'), icon: UserGroupIcon, isActive: (p) => p.startsWith('/admin/employees') || p.startsWith('/admin/sessions') },
     ...(readOnly ? [] : [
       { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p: string) => p.startsWith('/admin/create-candidate') },
+      { to: '/admin/candidate-import', label: t('nav.candidateImport'), icon: DocumentArrowUpIcon, isActive: (p: string) => p.startsWith('/admin/candidate-import') },
     ]),
     ...(isRecruiter ? [
       { to: '/admin/applications', label: t('nav.applications'), icon: InboxArrowDownIcon, isActive: (p: string) => p.startsWith('/admin/applications'), count: newApplications.data?.new },

@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowPathIcon } from '@heroicons/react/20/solid';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
@@ -183,6 +183,11 @@ const CreateCandidatePage: FC = () => {
       subtitle={t('mod.candidate.subtitle')}
       back={{ to: '/admin/employees', label: t('nav.employees') }}
     >
+      <p className="mb-4 max-w-[640px] text-sm text-ink-2">
+        <Link to="/admin/candidate-import" className="font-medium text-brand underline-offset-2 hover:underline">
+          {t('mod.candidate.fromFile')}
+        </Link>
+      </p>
       <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off" className="panel max-w-[640px]">
         <div className="panel-body space-y-5">
           {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}

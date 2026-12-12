@@ -23,6 +23,7 @@ const GuidesPage = lazy(() => import('./pages/guides/GuidesPage.tsx'));
 const PageRules = lazy(() => import('./pages/PageRules.tsx'));
 const AdminEmployeesPage = lazy(() => import('./pages/AdminEmployeesPage.tsx'));
 const CreateCandidatePage = lazy(() => import('./pages/CreateCandidatePage.tsx'));
+const CandidateImportPage = lazy(() => import('./pages/CandidateImportPage.tsx'));
 const PollPage = lazy(() => import('./pages/PollPage.tsx'));
 const AdminPollsPage = lazy(() => import('./pages/AdminPollsPage.tsx'));
 const AdminPollPage = lazy(() => import('./pages/AdminPollPage.tsx'));
@@ -76,6 +77,15 @@ const router = createBrowserRouter([
           <ProtectedRoute>
             <ModeratorRoute>
               <CreateCandidatePage />
+            </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: 'admin/candidate-import', element: (
+          <ProtectedRoute>
+            <ModeratorRoute>
+              <CandidateImportPage />
             </ModeratorRoute>
           </ProtectedRoute>
         )

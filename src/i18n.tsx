@@ -2,6 +2,7 @@
 import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import authStrings from './i18n-extra/auth';
+import candidateImportStrings from './i18n-extra/candidateImport';
 import lookStrings from './i18n-extra/look';
 import moderatorStrings from './i18n-extra/moderator';
 import pollsStrings from './i18n-extra/polls';
@@ -1237,7 +1238,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, hiringStrings, howtoStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
+Object.assign(dictionary, authStrings, candidateImportStrings, hiringStrings, howtoStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;
