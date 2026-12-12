@@ -22,7 +22,8 @@ export const CandidateAccessLeft: FC<{ compact?: boolean }> = ({ compact = false
   if (minutes === null) return null;
   const soon = minutes < SOON_MINUTES;
   const title = t('access.until', { date: formatDateTime(user.candidate_expires_at) });
-  const text = t('access.left', { time: formatTimeLeft(minutes, t) });
+  // Their test is done (it closes the access), or the time is over
+  const text = minutes === 0 ? t('access.closed') : t('access.left', { time: formatTimeLeft(minutes, t) });
 
   if (compact) {
     return (

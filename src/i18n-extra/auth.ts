@@ -29,9 +29,9 @@ const strings: Record<string, Entry> = {
     ru: 'Данные из кадровой базы. Здесь их изменить нельзя.',
   },
   'auth.candidateAccessEnded': {
-    uz: 'Kandidat sifatida kirish muddati tugadi.',
-    'uz-cyrl': 'Кандидат сифатида кириш муддати тугади.',
-    ru: 'Срок доступа кандидата закончился.',
+    uz: 'Kandidat uchun kirish yopilgan: test topshirilgan yoki muddat tugagan.',
+    'uz-cyrl': 'Кандидат учун кириш ёпилган: тест топширилган ёки муддат тугаган.',
+    ru: 'Доступ кандидата закрыт: тест пройден или срок закончился.',
   },
   'auth.phoneHint': {
     uz: 'Ixtiyoriy. Tizimga kirish uchun ishlatilmaydi.',

@@ -16,6 +16,7 @@ import { MySkills } from '../components/MySkills';
 import { ResultCard } from '../components/ResultCard';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
+import { accessMinutesLeft } from '../utils/candidateAccess';
 import { formatDate, formatDateTime } from '../utils/format';
 import { endNoteKey, pointsOf, VERDICT_TAG, verdictOf } from '../utils/score';
 
@@ -127,7 +128,12 @@ const ProfilePage: FC = () => {
   const branch = (me as { employee_data?: { branch?: string } } | undefined)?.employee_data?.branch;
   const workplace = [position, branch].filter(Boolean);
 
-  const startButton = (
+  // A candidate's test closes their access: they see the result for 2 more minutes (the
+  // server's CANDIDATE_GRACE_AFTER_TEST), then are signed out
+  const isDoneCandidate = me?.work_domain === 'candidate' && !!lastCompletedSession
+    && accessMinutesLeft(me.candidate_expires_at) === 0;
+
+  const startButton = isDoneCandidate ? undefined : (
     <Link to="/surveys/select" className="btn btn-primary btn-xl">
       <PlayIcon className="h-4 w-4" aria-hidden="true" />
       {t('profile.newTest')}
@@ -148,6 +154,12 @@ const ProfilePage: FC = () => {
       {isTestTerminated && (
         <Notice tone="bad" className="mb-6" onDismiss={() => navigate('/', { replace: true })}>
           {t('faceMonitoring.testTerminatedMessage')}
+        </Notice>
+      )}
+
+      {isDoneCandidate && (
+        <Notice tone="warn" className="mb-6">
+          {t('access.testDone')}{lastCompletedSession.has_certificate && ` ${t('access.openCertificate')}`}
         </Notice>
       )}
 

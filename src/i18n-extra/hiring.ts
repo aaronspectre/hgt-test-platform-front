@@ -56,6 +56,12 @@ const strings: Record<string, Entry> = {
     'uz-cyrl': 'Логин ва парол бот билан суҳбатда. Сайтга {date} гача кириш мумкин.',
     ru: 'Логин и пароль в чате с ботом. Войти на сайт можно до {date}.',
   },
+  'apply.testedTitle': { uz: 'Siz testni topshirdingiz', 'uz-cyrl': 'Сиз тестни топширдингиз', ru: 'Вы прошли тест' },
+  'apply.testedText': {
+    uz: 'Natija bizda. Yangi arizani {date} dan keyin yuborish mumkin.',
+    'uz-cyrl': 'Натижа бизда. Янги аризани {date} дан кейин юбориш мумкин.',
+    ru: 'Результат у нас. Новую заявку можно отправить после {date}.',
+  },
   'apply.refusedText': {
     uz: 'Oldingi arizangiz tasdiqlanmadi. {date} dan boshlab yana ariza berishingiz mumkin.',
     'uz-cyrl': 'Олдинги аризангиз тасдиқланмади. {date} дан бошлаб яна ариза беришингиз мумкин.',
@@ -154,6 +160,7 @@ const strings: Record<string, Entry> = {
   'hiring.decidedBy': { uz: '{name}, {date}', 'uz-cyrl': '{name}, {date}', ru: '{name}, {date}' },
   'hiring.accessUntil': { uz: 'Kirish muddati', 'uz-cyrl': 'Кириш муддати', ru: 'Доступ до' },
   'hiring.accessOver': { uz: 'tugagan', 'uz-cyrl': 'тугаган', ru: 'закончился' },
+  'hiring.accessClosedEarly': { uz: 'muddatidan oldin yopilgan', 'uz-cyrl': 'муддатидан олдин ёпилган', ru: 'закрыт раньше срока' },
   'hiring.message': { uz: 'Telegramdagi xabar', 'uz-cyrl': 'Telegramдаги хабар', ru: 'Сообщение в Telegram' },
   'hiring.message.sending': { uz: 'Yuborilmoqda', 'uz-cyrl': 'Юборилмоқда', ru: 'Отправляется' },
   'hiring.message.sent': { uz: 'Yuborilgan', 'uz-cyrl': 'Юборилган', ru: 'Отправлено' },

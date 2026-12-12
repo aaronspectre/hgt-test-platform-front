@@ -97,9 +97,9 @@ const strings: Record<string, Entry> = {
   'mod.candidate.unitHours': { uz: 'soat', 'uz-cyrl': 'соат', ru: 'часов' },
   'mod.candidate.unitDays': { uz: 'kun', 'uz-cyrl': 'кун', ru: 'дней' },
   'mod.candidate.accessHint': {
-    uz: '1 soatdan 30 kungacha. Kirish {date} da yopiladi.',
-    'uz-cyrl': '1 соатдан 30 кунгача. Кириш {date} да ёпилади.',
-    ru: 'От 1 часа до 30 дней. Доступ закроется {date}.',
+    uz: '1 soatdan 30 kungacha. Kirish {date} da yoki test tugashi bilan yopiladi: kandidatda bitta urinish bor.',
+    'uz-cyrl': '1 соатдан 30 кунгача. Кириш {date} да ёки тест тугаши билан ёпилади: кандидатда битта уриниш бор.',
+    ru: 'От 1 часа до 30 дней. Доступ закроется {date} или сразу после теста: у кандидата одна попытка.',
   },
   'mod.candidate.accessInvalid': {
     uz: "1 soatdan 30 kungacha bo'lishi kerak",
@@ -143,9 +143,9 @@ const strings: Record<string, Entry> = {
     ru: 'Закрыть доступ кандидату?',
   },
   'mod.candidate.endAccessMessage': {
-    uz: "{name} endi tizimga kira olmaydi. Hozir davom etayotgan testini tugatishi mumkin, so'ng tizimdan chiqariladi.",
-    'uz-cyrl': '{name} энди тизимга кира олмайди. Ҳозир давом этаётган тестини тугатиши мумкин, сўнг тизимдан чиқарилади.',
-    ru: '{name} больше не сможет войти. Тест, который идёт сейчас, можно закончить, после этого кандидата выведет из системы.',
+    uz: "{name} endi tizimga kira olmaydi. Testi hozir davom etayotgan bo'lsa, u darhol tugaydi va berilgan javoblar bo'yicha baholanadi.",
+    'uz-cyrl': '{name} энди тизимга кира олмайди. Тести ҳозир давом этаётган бўлса, у дарҳол тугайди ва берилган жавоблар бўйича баҳоланади.',
+    ru: '{name} больше не сможет войти. Если тест сейчас идёт, он сразу завершится и будет оценён по уже данным ответам.',
   },
   'mod.candidate.endAccessFailed': {
     uz: "Kirishni yopib bo'lmadi. Qayta urinib ko'ring.",

@@ -159,7 +159,12 @@ const Decided: FC<DecidedProps> = ({ application, canDecide, isSending, onSendAg
             <dt className="small-label">{t('hiring.accessUntil')}</dt>
             <dd className="mt-0.5 tabular-nums">
               {formatDateTime(application.access_until)}
-              {!application.access_open && <span className="ml-2 text-ink-3">{t('hiring.accessOver')}</span>}
+              {/* Closed before its time: the end of the candidate's test closes it, or a moderator */}
+              {!application.access_open && (
+                <span className="ml-2 text-ink-3">
+                  {t(new Date(application.access_until).getTime() > Date.now() ? 'hiring.accessClosedEarly' : 'hiring.accessOver')}
+                </span>
+              )}
             </dd>
           </div>
         )}

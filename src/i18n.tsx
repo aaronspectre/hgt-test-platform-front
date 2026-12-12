@@ -994,11 +994,6 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Тестни бошлаш',
     ru: 'Начать тест'
   },
-  'surveySelection.attemptsUsed': {
-    uz: "Bu testdagi barcha urinishlar ishlatilgan. Ular oxirgisidan 24 soat o'tib qaytadi yoki moderator ularni oldinroq qaytarishi mumkin.",
-    'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар охиргисидан 24 соат ўтиб қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',
-    ru: 'Все попытки этого теста использованы. Они вернутся через 24 часа после последней, или модератор может вернуть их раньше.'
-  },
   'surveySelection.attemptsBackAt': {
     uz: "Bu testdagi barcha urinishlar ishlatilgan. Ular {time} da qaytadi yoki moderator ularni oldinroq qaytarishi mumkin.",
     'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар {time} да қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',

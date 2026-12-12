@@ -13,8 +13,8 @@ export type ApplicationState = 'new' | 'approved' | 'refused';
 
 /** Where the last application of this Telegram account stands; null: nothing stops a new one */
 export interface Standing {
-  state: ApplicationState | null;
-  /** approved: the end of the access; refused: when one can apply again */
+  state: ApplicationState | 'tested' | null;
+  /** approved: the end of the access; tested, refused: when one can apply again */
   until: string | null;
 }
 

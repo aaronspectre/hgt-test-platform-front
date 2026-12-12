@@ -44,6 +44,8 @@ const ApplyPage: FC = () => {
   else if (standing.state === 'new') content = <Said done title={t('apply.newTitle')} text={t('apply.newText')} />;
   else if (standing.state === 'approved') {
     content = <Said done title={t('apply.approvedTitle')} text={t('apply.approvedText', { date: formatDateTime(standing.until) })} />;
+  } else if (standing.state === 'tested') {
+    content = <Said done title={t('apply.testedTitle')} text={t('apply.testedText', { date: formatDateTime(standing.until) })} />;
   } else content = <Form initData={initData} standing={standing} onStanding={setStanding} onExpired={() => setProblem('expired')} />;
 
   return <div className="mx-auto w-full max-w-[560px] px-4 pb-12 pt-6 sm:pt-10">{content}</div>;
@@ -122,6 +124,7 @@ const Form: FC<FormProps> = ({ initData, standing, onStanding, onExpired }) => {
       // Sent from another window meanwhile, or the access is open: that page says it better
       else if (refused?.code === 'already_new') onStanding({ state: 'new', until: null });
       else if (refused?.code === 'already_approved') onStanding({ state: 'approved', until: refused.until ?? null });
+      else if (refused?.code === 'already_tested') onStanding({ state: 'tested', until: refused.until ?? null });
       else if (refused?.code === 'already_refused') setRefusal(t('apply.refusedText', { date: formatDate(refused.until) }));
       else if (refused?.code === 'too_large') show({ cv: t('apply.cvTooLarge') });
       else if (refused?.code === 'invalid') {

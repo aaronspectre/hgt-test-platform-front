@@ -34,7 +34,8 @@ type Survey = {
   can_start?: boolean;
   attempts_left?: number;
   /** When used-up attempts all come back: 24 hours after the last test, unless a
-   *  moderator gives them back sooner; null while some are left */
+   *  moderator gives them back sooner; null while some are left, and for a candidate,
+   *  whose one test does not come back */
   attempts_back_at?: string | null;
   /** False when the bank holds fewer questions than this person's test needs: start is
    *  refused with code not_enough_questions (a running test still continues) */
@@ -52,9 +53,11 @@ const attemptsLocked = (survey: Survey | undefined, now: number): boolean => {
   return backAt === null || backAt > now;
 };
 
-/** "All attempts are used. They come back on 12.12.2026, 14:30, or ..." */
-const attemptsNote = (backAt: string | null | undefined, t: Translate): string => (
-  backAt ? t('surveySelection.attemptsBackAt', { time: formatDateTime(backAt) }) : t('surveySelection.attemptsUsed')
+/** "All attempts are used. They come back on 12.12.2026, 14:30, or ..."; a candidate's one
+ *  test does not come back: it is running now, or it is done and the access is closed */
+const attemptsNote = (backAt: string | null | undefined, testRunning: boolean, t: Translate): string => (
+  backAt ? t('surveySelection.attemptsBackAt', { time: formatDateTime(backAt) })
+    : t(testRunning ? 'access.otherRunning' : 'access.closed')
 );
 
 /** Time, questions and pass mark of a test, for its card and the start panel */
@@ -152,7 +155,12 @@ const SurveySelectionPage: FC = () => {
       const data = (error as { response?: { data?: { code?: string; attempts_back_at?: string } } })?.response?.data;
       const code = data?.code;
       if (code === 'max_attempts') {
-        setFaceVerificationError(attemptsNote(data?.attempts_back_at, t));
+        setFaceVerificationError(attemptsNote(data?.attempts_back_at, false, t));
+        surveysQuery.refetch();
+        return;
+      }
+      if (code === 'one_test') {
+        setFaceVerificationError(t('access.otherRunning'));
         surveysQuery.refetch();
         return;
       }
@@ -222,10 +230,12 @@ const SurveySelectionPage: FC = () => {
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
   const activeRules = activeViolationRules(selected?.violation_rules);
   const attemptsUsed = attemptsLocked(selected, now);
+  const testRunning = surveys.some((survey) => survey.has_active_session);
   const bankTooSmall = !attemptsUsed && selected?.enough_questions === false;
   // A candidate's test ends with their access: say so when that comes before its time limit
-  const accessLeft = me?.work_domain === 'candidate' ? accessMinutesLeft(me.candidate_expires_at, now) : null;
-  const accessEndsFirst = !!selected && !selected.has_active_session && accessLeft !== null
+  const isCandidate = me?.work_domain === 'candidate';
+  const accessLeft = isCandidate ? accessMinutesLeft(me.candidate_expires_at, now) : null;
+  const accessEndsFirst = !!selected && !selected.has_active_session && !attemptsUsed && accessLeft !== null
     && !!selected.time_limit_minutes && accessLeft < selected.time_limit_minutes;
 
   return (
@@ -302,7 +312,7 @@ const SurveySelectionPage: FC = () => {
                           </span>
                         )}
                         {attemptsLocked(survey, now) && (
-                          <span className="mt-3 block text-[13px] font-medium text-bad">{attemptsNote(survey.attempts_back_at, t)}</span>
+                          <span className="mt-3 block text-[13px] font-medium text-bad">{attemptsNote(survey.attempts_back_at, testRunning, t)}</span>
                         )}
                       </span>
 
@@ -370,6 +380,13 @@ const SurveySelectionPage: FC = () => {
                 </div>
               )}
 
+              {/* A candidate has one test, and its end closes their access */}
+              {isCandidate && !testRunning && !attemptsUsed && (
+                <Notice tone="warn">
+                  {t('access.oneTest')}{surveys.length > 1 && ` ${t('access.oneOfTests')}`}
+                </Notice>
+              )}
+
               {accessEndsFirst && (
                 <Notice tone="warn">
                   {t('access.endsBeforeTest', {
@@ -388,7 +405,7 @@ const SurveySelectionPage: FC = () => {
                 {startSurvey.isPending ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
                 {selected?.has_active_session ? t('test.continue') : t('surveySelection.startTest')}
               </button>
-              {attemptsUsed && <p className="text-[13px] text-bad">{attemptsNote(selected?.attempts_back_at, t)}</p>}
+              {attemptsUsed && <p className="text-[13px] text-bad">{attemptsNote(selected?.attempts_back_at, testRunning, t)}</p>}
               {bankTooSmall && <p className="text-[13px] text-bad">{t('surveySelection.notEnoughQuestions')}</p>}
             </div>
           </Rise>
