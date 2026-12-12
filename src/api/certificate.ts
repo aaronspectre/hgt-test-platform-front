@@ -16,6 +16,9 @@ export interface CertificateData {
   position: string;
   survey_title: string;
   completed_at: string;
+  /** The last day it counts (YYYY-MM-DD); null for tests from before 2026-12-12 */
+  valid_until: string | null;
+  expired: boolean;
   /** This page's public address */
   url: string;
   /** The files are drawn. False: they are being drawn, ask again in a moment */

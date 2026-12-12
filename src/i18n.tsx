@@ -9,6 +9,7 @@ import quizStrings from './i18n-extra/quiz';
 import hiringStrings from './i18n-extra/hiring';
 import resultsStrings from './i18n-extra/results';
 import shellStrings from './i18n-extra/shell';
+import skillsStrings from './i18n-extra/skills';
 
 export type LanguageCode = 'uz' | 'uz-cyrl' | 'ru';
 
@@ -1235,7 +1236,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, hiringStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings);
+Object.assign(dictionary, authStrings, hiringStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;

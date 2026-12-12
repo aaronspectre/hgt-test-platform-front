@@ -57,6 +57,7 @@ const CertificatePage: FC = () => {
 
   const certificate = query.data;
   const issued = certificate.completed_at ? formatLongDate(certificate.completed_at, lang) : '';
+  const validUntil = certificate.valid_until ? formatLongDate(certificate.valid_until, lang) : '';
   const ready = certificate.ready && certificate.image && certificate.pdf;
 
   return (
@@ -67,6 +68,7 @@ const CertificatePage: FC = () => {
       subtitle={<>
         <span className="block">{t('certificate.passedTest', { test: certificate.survey_title })}</span>
         {issued && <span className="block">{t('certificate.issuedOn', { date: issued })}</span>}
+        {validUntil && !certificate.expired && <span className="block">{t('certificate.validUntil', { date: validUntil })}</span>}
       </>}
       actions={
         ready ? (
@@ -82,6 +84,7 @@ const CertificatePage: FC = () => {
         )
       }
     >
+      {certificate.expired && <Notice tone="warn" className="mb-5">{t('certificate.ranOut', { date: validUntil })}</Notice>}
       {imageFailed ? (
         <Notice tone="bad">{t('certificate.imageError')}</Notice>
       ) : (

@@ -52,7 +52,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 5. Custom axios instance auto-refreshes expired tokens and queues concurrent failing requests
 
 **Routing** (defined in `src/main.tsx`):
-- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`, `/polls/:id`, `/admin/polls`, `/admin/polls/:id`, `/admin/quiz`, `/admin/applications`, `/admin/applications/:id` (these two need `is_recruiter`: `<ModeratorRoute recruiter>`)
+- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`, `/polls/:id`, `/admin/polls`, `/admin/polls/:id`, `/admin/quiz`, `/admin/skills`, `/admin/applications`, `/admin/applications/:id` (these two need `is_recruiter`: `<ModeratorRoute recruiter>`)
 - Auth routes under `<AuthLayout>`: `/login`, `/register`
 - Routes without the menu, under `<PlainLayout>`: `/certificate/:id` (public), `/apply` (the job application, opened inside Telegram by the bot) and a live quiz on a player's phone, `/quiz` and `/quiz/:code`. The projector, `/admin/quiz/games/:id`, has no layout at all
 - All main app routes are wrapped with `<ProtectedRoute>`
@@ -72,6 +72,10 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - `QuizPage` is the player's phone, `QuizHostPage` the projector with the host's buttons. Both follow the state, which is the same for everybody and asked for once a second; what a question shows depends on `opens_at` / `closes_at` against the server's clock (`useServerClock`), never on when an answer arrived.
 - A player's own result is asked for after each question at a random moment within two seconds, so 400 phones don't ask at once. Don't poll it.
 - The projector is sized with `clamp()` and `vw` to be read from the back of a hall and must fit 1280x720 without scrolling. Page Down and the right arrow (a presentation remote) press the main button.
+
+**Skills map** (`src/api/skills.ts`; rules in the backend's `apps/surveys/skills.py`):
+- `AdminSkillsPage` (every number opens the people behind it in a drawer; a name goes to `/admin/employees?user=<id>`, which opens that person's panel) and `MySkills` on the home page.
+- A state's tag and bar colour come from `src/utils/skills.ts`. The server decides the state; don't work it out here.
 
 **Job applications** (`src/api/hiring.ts`; rules in the backend's `apps/hiring`):
 - `ApplyPage` runs inside Telegram with nobody signed in. Who is applying is Telegram's signed data from the address (`src/utils/telegram.ts`), sent in a header; it uses plain axios, because `customInstance` answers a 401 by going to the sign-in page. Telegram's own script is loaded only there, and the form works without it.

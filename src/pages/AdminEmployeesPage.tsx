@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDownTrayIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
 import { MODERATOR_USERS_KEY, useModeratorUserDetails, useModeratorUsers, useModeratorSurveys } from '../api/moderator';
@@ -92,7 +92,9 @@ const AdminEmployeesPage: FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const [search, setSearch] = useState<string>('');
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  // ?user=<id>: the skills map opens a person's panel here
+  const [searchParams] = useSearchParams();
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(() => Number(searchParams.get('user')) || null);
   // "End access now" for a candidate: asked inline in the drawer, for this user id
   const [confirmEndFor, setConfirmEndFor] = useState<number | null>(null);
   const [endingAccess, setEndingAccess] = useState(false);

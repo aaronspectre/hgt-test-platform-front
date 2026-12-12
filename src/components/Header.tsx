@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import { motion } from "motion/react";
 import {
+  AcademicCapIcon,
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
   BookOpenIcon,
@@ -64,6 +65,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
     ...(isRecruiter ? [
       { to: '/admin/applications', label: t('nav.applications'), icon: InboxArrowDownIcon, isActive: (p: string) => p.startsWith('/admin/applications'), count: newApplications.data?.new },
     ] : []),
+    { to: '/admin/skills', label: t('nav.skills'), icon: AcademicCapIcon, isActive: (p) => p.startsWith('/admin/skills') },
     { to: '/admin/quiz', label: t('nav.quiz'), icon: TrophyIcon, isActive: (p) => p.startsWith('/admin/quiz') },
     { to: '/admin/polls', label: t('nav.polls'), icon: ChatBubbleBottomCenterTextIcon, isActive: (p) => p.startsWith('/admin/polls') },
   ] : [];

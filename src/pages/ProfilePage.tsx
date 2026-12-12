@@ -12,6 +12,7 @@ import { certificatePagePath } from '../api/certificate';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { positionOf } from '../utils/user';
 import { EASE_OUT, EmptyBlock, ErrorBlock, Meta, Notice, Page, Stagger, StaggerItem } from '../components/ui';
+import { MySkills } from '../components/MySkills';
 import { ResultCard } from '../components/ResultCard';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
@@ -167,6 +168,8 @@ const ProfilePage: FC = () => {
           <Link to={`/polls/${poll.id}`} className="btn btn-brand">{t('polls.open')}</Link>
         </section>
       ))}
+
+      <MySkills />
 
       {myHistory.error ? (
         <div className="panel"><ErrorBlock onRetry={() => myHistory.refetch()} /></div>
