@@ -2,9 +2,11 @@ import type { FC } from 'react';
 import { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronRightIcon, DocumentCheckIcon, PlayIcon } from '@heroicons/react/20/solid';
+import { ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline';
 import { motion } from 'motion/react';
 import { useI18n } from '../i18n';
 import { useCurrentSession, useMyHistory } from '../api/surveys';
+import { usePolls } from '../api/polls';
 import { handleAuthError } from '../api/auth';
 import { certificatePagePath } from '../api/certificate';
 import { useSessionsAllAnswersRetrieve, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
@@ -13,7 +15,7 @@ import { EASE_OUT, EmptyBlock, ErrorBlock, Meta, Notice, Page, Stagger, StaggerI
 import { ResultCard } from '../components/ResultCard';
 import { useAuthStore } from "../stores/authStore";
 import { countOutcomes, outcomeTally } from '../utils/answers';
-import { formatDate } from '../utils/format';
+import { formatDate, formatDateTime } from '../utils/format';
 import { endNoteKey, pointsOf, VERDICT_TAG, verdictOf } from '../utils/score';
 
 // Type for session data from the API
@@ -63,6 +65,7 @@ const ProfilePage: FC = () => {
   const myHistory = useMyHistory();
   const { user } = useAuthStore();
   const { data: me } = useUsersMeRetrieve();
+  const polls = usePolls();
 
   // The test page sends the user here with ?error=test_terminated when the server ended the test for violations
   const isTestTerminated = searchParams.get('error') === 'test_terminated';
@@ -146,6 +149,24 @@ const ProfilePage: FC = () => {
           {t('faceMonitoring.testTerminatedMessage')}
         </Notice>
       )}
+
+      {/* Anonymous surveys open for this person and not answered yet */}
+      {polls.data?.filter((poll) => !poll.answered).map((poll) => (
+        <section key={poll.id} className="panel mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5 md:px-7" aria-labelledby={`poll-${poll.id}`}>
+          <ChatBubbleBottomCenterTextIcon className="h-7 w-7 shrink-0 text-brand" aria-hidden="true" />
+          <div className="min-w-[200px] flex-1">
+            <h2 id={`poll-${poll.id}`} className="font-semibold leading-snug">{poll.title}</h2>
+            <div className="mt-1 text-[13px] tabular-nums text-ink-3">
+              <Meta parts={[
+                t('polls.invite'),
+                t('polls.questions', { n: poll.questions_count }),
+                t('polls.until', { date: formatDateTime(poll.closes_at) }),
+              ]} />
+            </div>
+          </div>
+          <Link to={`/polls/${poll.id}`} className="btn btn-brand">{t('polls.open')}</Link>
+        </section>
+      ))}
 
       {myHistory.error ? (
         <div className="panel"><ErrorBlock onRetry={() => myHistory.refetch()} /></div>

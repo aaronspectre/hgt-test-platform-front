@@ -52,7 +52,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 5. Custom axios instance auto-refreshes expired tokens and queues concurrent failing requests
 
 **Routing** (defined in `src/main.tsx`):
-- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`
+- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`, `/polls/:id`, `/admin/polls`, `/admin/polls/:id`
 - Auth routes under `<AuthLayout>`: `/login`, `/register`
 - Certificate route under `<CertificateLayout>`: `/certificate/:id`
 - All main app routes are wrapped with `<ProtectedRoute>`
@@ -63,6 +63,10 @@ React + TypeScript + Vite application for an employee testing/certification plat
 - `useI18n()` hook returns `{ t, lang, setLang }`. Language codes: `uz`, `uz-cyrl`, `ru`
 - Language is detected from URL path segment, localStorage `lang` key, or defaults to `uz`
 - All new user-facing strings must include all three language translations
+
+**Anonymous surveys** (`src/api/polls.ts`, `polls` in the API because "survey" means a test there):
+- Open ones are cards on the home page; `PollPage` shows all questions at once and sends everything in one request. Nothing is kept in the browser or sent before that.
+- The box above the first question (`polls.privacy*`) says what is stored. It must match what the backend does (`apps/polls/models.py`): change both together, and promise no more.
 
 **State Management**:
 - Server state: TanStack Query (via Orval-generated hooks from `src/api/generated/`)
@@ -84,7 +88,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 
 Redesigned in 2026-12, then again on 2026-12-11 for the people who take tests (the client wants a "wow effect" and animations; the owner then asked for a formal look: "too techie, use formal", formal charts, no dark header in the light theme). The result: neutral greys, a bright flame orange for the main action, a formal serif for titles, report-style charts, photos of the training ground, and motion that shows what changed. The owner does not want navy or blue as interface colours (2026-12-10); the logo keeps its own. Light and dark themes are both supported. No uppercase labels, no monospace figures, no middle-dot meta strings (`Meta` spaces them).
 
-- **Who gets what**: the pages of people who take tests (`/`, `/surveys/select`, `/test`, `/session/:id`, `/rules`, `/guides`, sign-in, the certificate page) have the photo hero, the serif titles and the motion. The moderator pages (`/admin/*`, the moderator's `SessionDetailsPage`) keep the plain title row (`Page` without `hero`) and only share the colours, buttons and panels. The Django admin is not part of this repo.
+- **Who gets what**: the pages of people who take tests (`/`, `/surveys/select`, `/test`, `/session/:id`, `/polls/:id`, `/rules`, `/guides`, sign-in, the certificate page) have the photo hero, the serif titles and the motion. The moderator pages (`/admin/*`, the moderator's `SessionDetailsPage`) keep the plain title row (`Page` without `hero`) and only share the colours, buttons and panels. The Django admin is not part of this repo.
 - **Light theme means light headers**: every bar and title band follows the theme (the phone top bar, `ExamBar`, the certificate page's bar, the `Page hero` band, the phone band of the sign-in page). Only the side menu and the sign-in picture are graphite in both themes, as they were before.
 - **Background**: a photo of the training ground (`src/photos.ts`, `src/assets/backgrounds/`; `visitPhoto` is picked once per visit, `photoFor(key)` gives a test the same photo every time) sits under the page area, faded under the page colour (`PageBackdrop`). `Page hero` puts the title on a band of the same photo washed in the page colour (`--c-bg`), which settles into place; the content rises over the band's lower edge. The sign-in screen's right side cycles through all the photos (crossfade every 6.5 s, a slow drift, a progress strip) under graphite, with the headline and three facts on glass cards.
 - **Layout**: `MainLayout` + `components/Header.tsx`. On wide screens (`lg`) a fixed graphite sidebar (`w-sidebar`, 272px) holds the brand (`Brand`: flame + "LPG-Trade" in white), the links (a "Boshqaruv" group for moderators; the current one has a light that slides between links, `layoutId`), language, theme and the person (opens the `SettingsModal` drawer; the icon next to it logs out). Below `lg` a light top bar with the full `Logo` and a menu button slides the same column in. On `/test` there is no navigation: `ExamBar` (title with an answered bar, the timer with a status dot, finish; under it the share of time used, pipe yellow to flame with stripes flowing, red in the last minute) is the only bar.

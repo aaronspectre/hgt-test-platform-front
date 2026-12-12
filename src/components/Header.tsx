@@ -7,6 +7,7 @@ import {
   Bars3Icon,
   BookOpenIcon,
   ChartBarSquareIcon,
+  ChatBubbleBottomCenterTextIcon,
   ClipboardDocumentCheckIcon,
   ShieldCheckIcon,
   UserGroupIcon,
@@ -53,6 +54,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
     ...(readOnly ? [] : [
       { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p: string) => p.startsWith('/admin/create-candidate') },
     ]),
+    { to: '/admin/polls', label: t('nav.polls'), icon: ChatBubbleBottomCenterTextIcon, isActive: (p) => p.startsWith('/admin/polls') },
   ] : [];
 
   const renderLink = (item: NavItem) => {

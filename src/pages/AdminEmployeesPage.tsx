@@ -14,6 +14,7 @@ import { StatusBadge } from "../components/StatusBadge.tsx";
 import { Avatar, EmptyBlock, ErrorBlock, LoadingBlock, Modal, Notice, Page, Spinner } from '../components/ui';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatDate, formatDateTime, localDayStamp } from '../utils/format';
+import { saveBlob } from '../utils/saveBlob';
 import { VERDICT_TAG, formatPoints, verdictOf } from '../utils/score';
 
 /** A row of the employees list, as far as this page reads it */
@@ -230,16 +231,8 @@ const AdminEmployeesPage: FC = () => {
         responseType: 'blob',
       });
 
-      // Create a blob URL and trigger download
-      const url = window.URL.createObjectURL(response);
-      const link = document.createElement('a');
-      link.href = url;
       // The day here, not in UTC: before 05:00 in Tashkent the file had yesterday's date (REVIEW.md L24)
-      link.download = `employees_export_${localDayStamp()}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      saveBlob(response, `employees_export_${localDayStamp()}.xlsx`);
     } catch (error) {
       console.error('Failed to export to Excel:', error);
       setExportFailed(true);
