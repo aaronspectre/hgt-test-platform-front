@@ -999,6 +999,11 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Бу тестдаги барча уринишлар ишлатилган. Улар {time} да қайтади ёки модератор уларни олдинроқ қайтариши мумкин.',
     ru: 'Все попытки этого теста использованы. Они вернутся {time}, или модератор может вернуть их раньше.'
   },
+  'surveySelection.underConstruction': {
+    uz: 'Test tayyorlanmoqda',
+    'uz-cyrl': 'Тест тайёрланмоқда',
+    ru: 'Тест в разработке'
+  },
   'surveySelection.notEnoughQuestions': {
     uz: "Bu testni boshlash uchun savollar bazasida savollar yetarli emas. Moderatorga murojaat qiling.",
     'uz-cyrl': 'Бу тестни бошлаш учун саволлар базасида саволлар етарли эмас. Модераторга мурожаат қилинг.',

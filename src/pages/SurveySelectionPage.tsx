@@ -37,8 +37,11 @@ type Survey = {
    *  moderator gives them back sooner; null while some are left, and for a candidate,
    *  whose one test does not come back */
   attempts_back_at?: string | null;
-  /** False when the bank holds fewer questions than this person's test needs: start is
-   *  refused with code not_enough_questions (a running test still continues) */
+  /** False while the test is not ready for everybody it is for (its bank lacks questions):
+   *  start is refused with code not_ready. Set by the server; the test stays in the list */
+  is_ready?: boolean;
+  /** The same for this person only, such as somebody from natural gas and a test of LPG
+   *  questions: code not_enough_questions. A running test continues either way */
   enough_questions?: boolean;
   violation_rules?: ViolationRule[];
   video_recording_enabled?: boolean;
@@ -52,6 +55,11 @@ const attemptsLocked = (survey: Survey | undefined, now: number): boolean => {
   const backAt = survey.attempts_back_at ? new Date(survey.attempts_back_at).getTime() : null;
   return backAt === null || backAt > now;
 };
+
+/** Nobody can start it yet; a test already running continues */
+const underConstruction = (survey: Survey | undefined): boolean => (
+  survey?.is_ready === false && !survey.has_active_session
+);
 
 /** "All attempts are used. They come back on 12.12.2026, 14:30, or ..."; a candidate's one
  *  test does not come back: it is running now, or it is done and the access is closed */
@@ -164,6 +172,11 @@ const SurveySelectionPage: FC = () => {
         surveysQuery.refetch();
         return;
       }
+      if (code === 'not_ready') {
+        setFaceVerificationError(t('surveySelection.underConstruction'));
+        surveysQuery.refetch();
+        return;
+      }
       if (code === 'not_enough_questions') {
         setFaceVerificationError(t('surveySelection.notEnoughQuestions'));
         surveysQuery.refetch();
@@ -229,13 +242,14 @@ const SurveySelectionPage: FC = () => {
 
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
   const activeRules = activeViolationRules(selected?.violation_rules);
-  const attemptsUsed = attemptsLocked(selected, now);
+  const notReady = underConstruction(selected);
+  const attemptsUsed = !notReady && attemptsLocked(selected, now);
   const testRunning = surveys.some((survey) => survey.has_active_session);
-  const bankTooSmall = !attemptsUsed && selected?.enough_questions === false;
+  const bankTooSmall = !notReady && !attemptsUsed && selected?.enough_questions === false;
   // A candidate's test ends with their access: say so when that comes before its time limit
   const isCandidate = me?.work_domain === 'candidate';
   const accessLeft = isCandidate ? accessMinutesLeft(me.candidate_expires_at, now) : null;
-  const accessEndsFirst = !!selected && !selected.has_active_session && !attemptsUsed && accessLeft !== null
+  const accessEndsFirst = !!selected && !selected.has_active_session && !notReady && !attemptsUsed && accessLeft !== null
     && !!selected.time_limit_minutes && accessLeft < selected.time_limit_minutes;
 
   return (
@@ -295,6 +309,7 @@ const SurveySelectionPage: FC = () => {
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                           <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
                           {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
+                          {underConstruction(survey) && <span className="tag tag-warn">{t('surveySelection.underConstruction')}</span>}
                         </span>
                         {survey.description && (
                           <span className="mt-1.5 block text-sm leading-relaxed text-ink-2">{survey.description}</span>
@@ -311,7 +326,7 @@ const SurveySelectionPage: FC = () => {
                             ))}
                           </span>
                         )}
-                        {attemptsLocked(survey, now) && (
+                        {!underConstruction(survey) && attemptsLocked(survey, now) && (
                           <span className="mt-3 block text-[13px] font-medium text-bad">{attemptsNote(survey.attempts_back_at, testRunning, t)}</span>
                         )}
                       </span>
@@ -381,7 +396,7 @@ const SurveySelectionPage: FC = () => {
               )}
 
               {/* A candidate has one test, and its end closes their access */}
-              {isCandidate && !testRunning && !attemptsUsed && (
+              {isCandidate && !testRunning && !attemptsUsed && !notReady && (
                 <Notice tone="warn">
                   {t('access.oneTest')}{surveys.length > 1 && ` ${t('access.oneOfTests')}`}
                 </Notice>
@@ -396,10 +411,12 @@ const SurveySelectionPage: FC = () => {
                 </Notice>
               )}
 
+              {notReady && <Notice tone="warn">{t('surveySelection.underConstruction')}</Notice>}
+
               <button
                 type="button"
                 onClick={handleStartTest}
-                disabled={startSurvey.isPending || !selectedSurvey || attemptsUsed || bankTooSmall}
+                disabled={startSurvey.isPending || !selectedSurvey || notReady || attemptsUsed || bankTooSmall}
                 className="btn btn-primary btn-xl w-full"
               >
                 {startSurvey.isPending ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
