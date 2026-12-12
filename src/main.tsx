@@ -29,6 +29,9 @@ const AdminPollPage = lazy(() => import('./pages/AdminPollPage.tsx'));
 const AdminQuizzesPage = lazy(() => import('./pages/AdminQuizzesPage.tsx'));
 const QuizHostPage = lazy(() => import('./pages/QuizHostPage.tsx'));
 const QuizPage = lazy(() => import('./pages/QuizPage.tsx'));
+const AdminApplicationsPage = lazy(() => import('./pages/AdminApplicationsPage.tsx'));
+const AdminApplicationPage = lazy(() => import('./pages/AdminApplicationPage.tsx'));
+const ApplyPage = lazy(() => import('./pages/ApplyPage.tsx'));
 const CertificatePage = lazy(() => import('./pages/CertificatePage.tsx'));
 
 const router = createBrowserRouter([
@@ -104,6 +107,24 @@ const router = createBrowserRouter([
         )
       },
       {
+        path: 'admin/applications', element: (
+          <ProtectedRoute>
+            <ModeratorRoute recruiter>
+              <AdminApplicationsPage />
+            </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: 'admin/applications/:id', element: (
+          <ProtectedRoute>
+            <ModeratorRoute recruiter>
+              <AdminApplicationPage />
+            </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
         path: 'polls/:id', element: (
           <ProtectedRoute>
             <PollPage />
@@ -163,6 +184,13 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     errorElement: <RouteError />,
+  },
+  {
+    // The job application, opened by the bot inside Telegram; nobody is signed in there
+    path: '/apply',
+    element: <PlainLayout home={false} />,
+    errorElement: <RouteError />,
+    children: [{ index: true, element: <ApplyPage /> }],
   },
   {
     path: '/certificate',

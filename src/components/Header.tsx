@@ -8,6 +8,7 @@ import {
   BookOpenIcon,
   ChartBarSquareIcon,
   ChatBubbleBottomCenterTextIcon,
+  InboxArrowDownIcon,
   TrophyIcon,
   ClipboardDocumentCheckIcon,
   ShieldCheckIcon,
@@ -18,6 +19,7 @@ import {
 import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
+import { useNewApplications } from "../api/hiring";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { CandidateAccessLeft } from "./CandidateAccessLeft";
 import { SettingsModal } from "./SettingsModal";
@@ -29,6 +31,8 @@ type NavItem = {
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   isActive: (path: string) => boolean;
+  /** Waiting for somebody: shown as a number when there is any */
+  count?: number;
 };
 
 /**
@@ -50,11 +54,16 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
   ];
   // A read-only moderator sees the employees but cannot make candidates
   const readOnly = !!user?.is_readonly;
+  const isRecruiter = !!user?.is_moderator && !!user.is_recruiter;
+  const newApplications = useNewApplications(isRecruiter);
   const moderatorItems: NavItem[] = user?.is_moderator ? [
     { to: '/admin/employees', label: t('nav.employees'), icon: UserGroupIcon, isActive: (p) => p.startsWith('/admin/employees') || p.startsWith('/admin/sessions') },
     ...(readOnly ? [] : [
       { to: '/admin/create-candidate', label: t('nav.newCandidate'), icon: UserPlusIcon, isActive: (p: string) => p.startsWith('/admin/create-candidate') },
     ]),
+    ...(isRecruiter ? [
+      { to: '/admin/applications', label: t('nav.applications'), icon: InboxArrowDownIcon, isActive: (p: string) => p.startsWith('/admin/applications'), count: newApplications.data?.new },
+    ] : []),
     { to: '/admin/quiz', label: t('nav.quiz'), icon: TrophyIcon, isActive: (p) => p.startsWith('/admin/quiz') },
     { to: '/admin/polls', label: t('nav.polls'), icon: ChatBubbleBottomCenterTextIcon, isActive: (p) => p.startsWith('/admin/polls') },
   ] : [];
@@ -81,6 +90,10 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
           )}
           <Icon className={`relative h-5 w-5 shrink-0 transition-colors ${active ? 'text-[#FB923C]' : 'text-white/40 group-hover:text-white/75'}`} aria-hidden="true" />
           <span className="relative">{item.label}</span>
+          {!!item.count && (
+            <span className="relative ml-auto min-w-[22px] rounded-full bg-flame px-1.5 text-center text-xs font-semibold leading-[22px] tabular-nums text-flame-ink"
+              aria-label={t('hiring.newCount', { n: item.count })}>{item.count}</span>
+          )}
         </Link>
       </li>
     );

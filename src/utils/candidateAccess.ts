@@ -23,3 +23,15 @@ export const formatTimeLeft = (minutes: number, t: Translate): string => {
   }
   return t('access.minutes', { n: rest });
 };
+
+export type AccessUnit = 'hours' | 'days';
+
+// The backend's limits for a candidate's access: an hour to a month (30 days)
+const ACCESS_HOURS_MAX = 24 * 30;
+
+/** The access time in whole hours, or null when it is not a whole number in the allowed range. */
+export const accessHours = (amount: string, unit: AccessUnit): number | null => {
+  if (!/^\d+$/.test(amount.trim())) return null;
+  const hours = Number(amount) * (unit === 'days' ? 24 : 1);
+  return hours >= 1 && hours <= ACCESS_HOURS_MAX ? hours : null;
+};

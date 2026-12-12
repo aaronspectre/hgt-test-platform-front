@@ -14,7 +14,7 @@ const AdminQuizzesPage: FC = () => {
   const quizzes = useModeratorQuizzes();
   const open = useOpenQuiz();
   const { data: me } = useUsersMeRetrieve();
-  const isReadOnly = !!(me as { is_readonly?: boolean } | undefined)?.is_readonly;
+  const isReadOnly = !!me?.is_readonly;
 
   return (
     <Page title={t('quiz.mod.title')} subtitle={t('quiz.mod.lead')}>

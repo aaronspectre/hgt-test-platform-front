@@ -10,9 +10,8 @@ import { customInstance } from '../api/mutator/custom-instance';
 import { useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
 import { MODERATOR_USERS_KEY } from '../api/moderator';
 import { Notice, Page, Spinner } from '../components/ui';
+import { accessHours, type AccessUnit } from '../utils/candidateAccess';
 import { formatDateTime } from '../utils/format';
-
-type AccessUnit = 'hours' | 'days';
 
 type CreateCandidateFormValues = {
   pinfl: string;
@@ -31,16 +30,6 @@ type ServerErrors = {
   name?: string[];
   password?: string[];
   non_field_errors?: string[];
-};
-
-// The backend's limits for a candidate's access: an hour to a month (30 days)
-const ACCESS_HOURS_MAX = 24 * 30;
-
-/** The access time in whole hours, or null when it is not a whole number in the allowed range. */
-const accessHours = (amount: string, unit: AccessUnit): number | null => {
-  if (!/^\d+$/.test(amount.trim())) return null;
-  const hours = Number(amount) * (unit === 'days' ? 24 : 1);
-  return hours >= 1 && hours <= ACCESS_HOURS_MAX ? hours : null;
 };
 
 const CreateCandidatePage: FC = () => {
