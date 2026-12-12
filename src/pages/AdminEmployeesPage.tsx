@@ -40,6 +40,8 @@ type Employee = {
   points_earned?: number | null;
   points_total?: number | null;
   status?: string;
+  /** When the person last started a test (of the chosen ones, when a test or days are chosen) */
+  last_survey_attempt?: string | null;
 };
 
 type EmployeesResponse = Employee[] | { results?: Employee[]; count?: number } | undefined;
@@ -92,6 +94,16 @@ const AdminEmployeesPage: FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const [search, setSearch] = useState<string>('');
+  // Branch and position are 1C's free text: the server finds those that contain what is typed
+  const [branch, setBranch] = useState<string>('');
+  const [position, setPosition] = useState<string>('');
+  const [workDomain, setWorkDomain] = useState<string>('');
+  const [level, setLevel] = useState<string>('');
+  // Days of the tests asked about ("2026-12-31"); the numbers of a row are then about those tests
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
+  // On phones the second row of filters opens on request
+  const [moreFilters, setMoreFilters] = useState(false);
   // ?user=<id>: the skills map opens a person's panel here
   const [searchParams] = useSearchParams();
   const [selectedUserId, setSelectedUserId] = useState<number | null>(() => Number(searchParams.get('user')) || null);
@@ -105,13 +117,22 @@ const AdminEmployeesPage: FC = () => {
 
   // Debounce search input to avoid too many API calls
   const debouncedSearch = useDebounce(search, 500);
+  const debouncedBranch = useDebounce(branch.trim(), 500);
+  const debouncedPosition = useDebounce(position.trim(), 500);
 
-  // API query parameters
+  // API query parameters: the list and the Excel file are filtered alike
   const queryParams = useMemo(() => ({
     search: debouncedSearch || undefined,
     status: testStatus || undefined,
     survey: selectedSurvey ? Number(selectedSurvey) : undefined,
-  }), [debouncedSearch, testStatus, selectedSurvey]);
+    branch: debouncedBranch || undefined,
+    position: debouncedPosition || undefined,
+    work_domain: workDomain || undefined,
+    level: level || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+  }), [debouncedSearch, testStatus, selectedSurvey, debouncedBranch, debouncedPosition, workDomain, level, dateFrom, dateTo]);
+  const filtersKey = Object.values(queryParams).join('|');
 
   // Fetch users list
   const usersQuery = useModeratorUsers(queryParams);
@@ -120,7 +141,10 @@ const AdminEmployeesPage: FC = () => {
   const surveysQuery = useModeratorSurveys();
   const queryClient = useQueryClient();
   const usersData = usersQuery.data as unknown as EmployeesResponse;
-  const users: Employee[] = (Array.isArray(usersData) ? usersData : usersData?.results) || [];
+  const users: Employee[] = useMemo(
+    () => (Array.isArray(usersData) ? usersData : usersData?.results) || [],
+    [usersData],
+  );
   // The server sends one page of the list; `count` is how many employees match in all
   const totalFound = !Array.isArray(usersData) && typeof usersData?.count === 'number' ? usersData.count : users.length;
   const surveys = ((surveysQuery.data as unknown as SurveyOption[][] | undefined) || []).flat();
@@ -128,7 +152,20 @@ const AdminEmployeesPage: FC = () => {
   // Check if there are any users to export
   const hasUsers = users.length > 0;
   const canExport = hasUsers && !usersQuery.isLoading;
-  const hasFilters = !!(search || testStatus || selectedSurvey);
+  const moreFiltersOn = [branch, position, workDomain, level, dateFrom || dateTo].filter(Boolean).length;
+  const hasFilters = !!(search || testStatus || selectedSurvey || moreFiltersOn);
+
+  // Suggestions for the branch and position fields: the spellings in the list as it is now
+  const suggestions = useMemo(() => {
+    const unique = (values: (string | null | undefined)[]) =>
+      [...new Set(values.map((value) => (value || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b))
+        .slice(0, 500);
+    return {
+      branches: unique(users.map((user) => user.employee_data?.branch || user.branch)),
+      positions: unique(users.map((user) => user.employee_data?.position || user.position)),
+    };
+  }, [users]);
 
   // Fetch selected user details
   const userDetailsQuery = useModeratorUserDetails(selectedUserId ?? undefined);
@@ -209,22 +246,8 @@ const AdminEmployeesPage: FC = () => {
       // Map lang to API format (uz, ru, uz-cyrl)
       const apiLang = lang === 'uz-cyrl' ? 'uz-cyrl' : lang === 'ru' ? 'ru' : 'uz';
 
-      // Include current filters and search in export
-      const exportParams: Record<string, string | undefined> = {
-        lang: apiLang,
-      };
-
-      if (debouncedSearch) {
-        exportParams.search = debouncedSearch;
-      }
-
-      if (testStatus) {
-        exportParams.status = testStatus;
-      }
-
-      if (selectedSurvey) {
-        exportParams.survey = selectedSurvey;
-      }
+      // The file has what the list has: the same filters
+      const exportParams = { ...queryParams, lang: apiLang };
 
       const response = await customInstance<Blob>({
         method: 'GET',
@@ -247,6 +270,12 @@ const AdminEmployeesPage: FC = () => {
     setSearch('');
     setTestStatus('');
     setSelectedSurvey('');
+    setBranch('');
+    setPosition('');
+    setWorkDomain('');
+    setLevel('');
+    setDateFrom('');
+    setDateTo('');
   };
 
   // A number the row does not have (no finished test) is shown as a dash and sorted last
@@ -286,6 +315,15 @@ const AdminEmployeesPage: FC = () => {
           </div>
         );
       }
+    },
+    {
+      key: 'last_survey_attempt',
+      title: t('mod.col.lastTest'),
+      sortable: true,
+      className: `${numberCell} hidden lg:table-cell whitespace-nowrap`,
+      headerClassName: `${numberHead} hidden lg:table-cell`,
+      sortValue: (user) => (user.last_survey_attempt ? Date.parse(user.last_survey_attempt) : -1),
+      render: (_, user) => (user.last_survey_attempt ? formatDate(user.last_survey_attempt) : dash)
     },
     {
       key: 'total_attempts',
@@ -414,8 +452,9 @@ const AdminEmployeesPage: FC = () => {
         </Notice>
       )}
 
-      {/* Filters: one row above the table, stacked on phones */}
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      {/* Filters: two rows above the table, stacked on phones */}
+      <div className="mb-4 space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-auto sm:min-w-[14rem] sm:flex-[2] lg:max-w-xs">
           <label htmlFor="employees-search" className="field-label">{t('mod.filter.search')}</label>
           <input
@@ -458,6 +497,15 @@ const AdminEmployeesPage: FC = () => {
             ))}
           </select>
         </div>
+        <button
+          type="button"
+          onClick={() => setMoreFilters((open) => !open)}
+          aria-expanded={moreFilters}
+          aria-controls="employees-more-filters"
+          className="btn btn-outline sm:hidden"
+        >
+          {moreFiltersOn ? t('mod.filter.moreOn', { count: moreFiltersOn }) : t('mod.filter.more')}
+        </button>
         {hasFilters && (
           <button type="button" onClick={resetFilters} className="btn btn-ghost">
             {t('mod.filter.reset')}
@@ -468,6 +516,91 @@ const AdminEmployeesPage: FC = () => {
             {t('mod.found', { count: totalFound })}
           </p>
         )}
+      </div>
+      <div id="employees-more-filters" className={`${moreFilters ? 'flex' : 'hidden'} flex-wrap items-end gap-3 sm:flex`}>
+        <div className="min-w-[11rem] flex-1 lg:max-w-[16rem]">
+          <label htmlFor="employees-branch" className="field-label">{t('table.branch')}</label>
+          <input
+            id="employees-branch"
+            type="text"
+            list="employees-branches"
+            value={branch}
+            onChange={(e) => setBranch(e.target.value)}
+            placeholder={t('mod.filter.all')}
+            autoComplete="off"
+            className="input h-10"
+          />
+          <datalist id="employees-branches">
+            {suggestions.branches.map((name) => <option key={name} value={name} />)}
+          </datalist>
+        </div>
+        <div className="min-w-[11rem] flex-1 lg:max-w-[16rem]">
+          <label htmlFor="employees-position" className="field-label">{t('table.position')}</label>
+          <input
+            id="employees-position"
+            type="text"
+            list="employees-positions"
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
+            placeholder={t('mod.filter.all')}
+            autoComplete="off"
+            className="input h-10"
+          />
+          <datalist id="employees-positions">
+            {suggestions.positions.map((name) => <option key={name} value={name} />)}
+          </datalist>
+        </div>
+        <div className="min-w-[9.5rem] flex-1 lg:max-w-[12rem]">
+          <label htmlFor="employees-domain" className="field-label">{t('mod.filter.domain')}</label>
+          <select
+            id="employees-domain"
+            value={workDomain}
+            onChange={(e) => setWorkDomain(e.target.value)}
+            className="input h-10"
+          >
+            <option value="">{t('mod.filter.all')}</option>
+            {(['natural_gas', 'lpg_gas', 'both', 'candidate'] as const).map((domain) => (
+              <option key={domain} value={domain}>{t(`mod.filter.domain.${domain}`)}</option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-[9.5rem] flex-1 lg:max-w-[12rem]">
+          <label htmlFor="employees-level" className="field-label">{t('mod.filter.level')}</label>
+          <select
+            id="employees-level"
+            value={level}
+            onChange={(e) => setLevel(e.target.value)}
+            className="input h-10"
+          >
+            <option value="">{t('mod.filter.all')}</option>
+            {(['junior', 'engineer', 'senior'] as const).map((value) => (
+              <option key={value} value={value}>{t(`mod.filter.level.${value}`)}</option>
+            ))}
+          </select>
+        </div>
+        <fieldset className="min-w-0">
+          <legend className="field-label">{t('mod.filter.period')}</legend>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label={t('mod.filter.from')}
+              className="input h-10 w-[10.5rem]"
+            />
+            <span className="text-ink-3" aria-hidden="true">–</span>
+            <input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label={t('mod.filter.to')}
+              className="input h-10 w-[10.5rem]"
+            />
+          </div>
+        </fieldset>
+      </div>
       </div>
 
       {usersQuery.error ? (
@@ -495,7 +628,7 @@ const AdminEmployeesPage: FC = () => {
           )}
           <DataTable
             // A new filter starts from the first page again
-            key={`${debouncedSearch}|${testStatus}|${selectedSurvey}`}
+            key={filtersKey}
             data={users}
             columns={columns}
             itemsPerPage={10}

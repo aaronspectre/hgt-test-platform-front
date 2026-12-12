@@ -22,6 +22,11 @@ type ModeratorUsersParams = {
   search?: string;
   status?: string;
   survey?: number;
+  work_domain?: string;
+  level?: string;
+  /** Tests started from / to these days ("2026-12-31", Tashkent): the rows are about them */
+  date_from?: string;
+  date_to?: string;
 };
 
 type ModeratorUsersPage = { count: number; next: string | null; results: unknown[]; };
