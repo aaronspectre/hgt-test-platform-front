@@ -8,6 +8,7 @@ import { useI18n } from "../../i18n";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
 import { Notice } from "../ui";
 import { clearSignOutReason, readSignOutReason } from "../../api/signOutReason";
+import { takeReturnTo } from "../../utils/returnTo";
 
 interface Props {
   className?: string;
@@ -112,7 +113,7 @@ export const LoginForm: FC<Props> = () => {
     
     try {
       await passwordLogin.mutateAsync({ login, password });
-      navigate('/', { replace: true });
+      navigate(takeReturnTo(), { replace: true });
     } catch (error: unknown) {
       // Handle login errors from backend
       const errorData = (error as { response?: { data?: LoginErrorData } } | undefined)?.response?.data;

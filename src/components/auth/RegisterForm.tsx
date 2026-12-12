@@ -9,6 +9,7 @@ import { useI18n } from "../../i18n";
 import { customInstance } from "../../api/mutator/custom-instance";
 import { Notice, Spinner } from "../ui";
 import { isPhoneNumber } from "../../utils/user";
+import { takeReturnTo } from "../../utils/returnTo";
 
 interface Props {
   className?: string;
@@ -261,8 +262,8 @@ export const RegisterForm: FC<Props> = () => {
       // Wait a bit to ensure tokens and user data are stored
       await new Promise(resolve => setTimeout(resolve, 300));
       
-      // Navigate to home page - user is now authenticated
-      navigate('/', { replace: true });
+      // Signed in now: on to the page they came for, or the start page
+      navigate(takeReturnTo(), { replace: true });
     } catch (error: unknown) {
       // Handle registration errors from backend
       const errorData = (error as { response?: { data?: RegisterErrorData } } | undefined)?.response?.data;

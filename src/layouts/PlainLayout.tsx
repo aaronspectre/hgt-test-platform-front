@@ -4,10 +4,10 @@ import { LanguageSelect } from '../components/LanguageSelect.tsx';
 import { Logo, MotionRoot, ThemeToggle } from '../components/ui';
 
 /**
- * The public certificate page: anyone with the link (or the QR code on the certificate) opens it,
- * signed in or not. The certificate itself is a picture drawn by the server.
+ * A page without the menu, under a bar with the logo: the public certificate (anyone with the link
+ * or the QR code on it opens it, signed in or not) and a live quiz on a player's phone.
  */
-export default function CertificateLayout() {
+export default function PlainLayout() {
   return (
     <MotionRoot>
       <div className="min-h-screen bg-bg">

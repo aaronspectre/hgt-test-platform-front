@@ -52,9 +52,9 @@ React + TypeScript + Vite application for an employee testing/certification plat
 5. Custom axios instance auto-refreshes expired tokens and queues concurrent failing requests
 
 **Routing** (defined in `src/main.tsx`):
-- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`, `/polls/:id`, `/admin/polls`, `/admin/polls/:id`
+- Main app routes under `<App>` → `<MainLayout>` (Header + Outlet): `/` (profile), `/myprofile`, `/test`, `/surveys/select`, `/session/:id`, `/rules`, `/guides`, `/admin/employees`, `/admin/create-candidate`, `/polls/:id`, `/admin/polls`, `/admin/polls/:id`, `/admin/quiz`
 - Auth routes under `<AuthLayout>`: `/login`, `/register`
-- Certificate route under `<CertificateLayout>`: `/certificate/:id`
+- Routes without the menu, under `<PlainLayout>`: `/certificate/:id` (public) and a live quiz on a player's phone, `/quiz` and `/quiz/:code`. The projector, `/admin/quiz/games/:id`, has no layout at all
 - All main app routes are wrapped with `<ProtectedRoute>`
 - Admin routes (`/admin/*`) use moderator API endpoints and are also wrapped in `<ModeratorRoute>`, which asks `/api/users/me/` and sends anyone who is not a moderator to `/`
 
@@ -67,6 +67,13 @@ React + TypeScript + Vite application for an employee testing/certification plat
 **Anonymous surveys** (`src/api/polls.ts`, `polls` in the API because "survey" means a test there):
 - Open ones are cards on the home page; `PollPage` shows all questions at once and sends everything in one request. Nothing is kept in the browser or sent before that.
 - The box above the first question (`polls.privacy*`) says what is stored. It must match what the backend does (`apps/polls/models.py`): change both together, and promise no more.
+
+**Live quiz** (`src/api/quiz.ts`, `src/components/quiz/`; rules in the backend's `apps/quiz`):
+- `QuizPage` is the player's phone, `QuizHostPage` the projector with the host's buttons. Both follow the state, which is the same for everybody and asked for once a second; what a question shows depends on `opens_at` / `closes_at` against the server's clock (`useServerClock`), never on when an answer arrived.
+- A player's own result is asked for after each question at a random moment within two seconds, so 400 phones don't ask at once. Don't poll it.
+- The projector is sized with `clamp()` and `vw` to be read from the back of a hall and must fit 1280x720 without scrolling. Page Down and the right arrow (a presentation remote) press the main button.
+
+**Returning after sign-in** (`src/utils/returnTo.ts`): someone sent to `/login` from a page comes back to it after signing in or registering. Kept for the tab only; signing out forgets it.
 
 **State Management**:
 - Server state: TanStack Query (via Orval-generated hooks from `src/api/generated/`)

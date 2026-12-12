@@ -1,4 +1,4 @@
-import { lazy, StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
@@ -11,7 +11,7 @@ import RegisterPage from './pages/RegisterPage.tsx';
 import ProtectedRoute from './components/ProtectedRoute.tsx';
 import ModeratorRoute from './components/ModeratorRoute.tsx';
 import AuthLayout from './layouts/AuthLayout.tsx';
-import CertificateLayout from './layouts/CertificateLayout.tsx';
+import PlainLayout from './layouts/PlainLayout.tsx';
 import { RouteError } from './components/RouteError.tsx';
 
 // Pages that pull in heavy libraries (face recognition, video player, QR code) are loaded
@@ -26,6 +26,9 @@ const CreateCandidatePage = lazy(() => import('./pages/CreateCandidatePage.tsx')
 const PollPage = lazy(() => import('./pages/PollPage.tsx'));
 const AdminPollsPage = lazy(() => import('./pages/AdminPollsPage.tsx'));
 const AdminPollPage = lazy(() => import('./pages/AdminPollPage.tsx'));
+const AdminQuizzesPage = lazy(() => import('./pages/AdminQuizzesPage.tsx'));
+const QuizHostPage = lazy(() => import('./pages/QuizHostPage.tsx'));
+const QuizPage = lazy(() => import('./pages/QuizPage.tsx'));
 const CertificatePage = lazy(() => import('./pages/CertificatePage.tsx'));
 
 const router = createBrowserRouter([
@@ -92,6 +95,15 @@ const router = createBrowserRouter([
         )
       },
       {
+        path: 'admin/quiz', element: (
+          <ProtectedRoute>
+            <ModeratorRoute>
+              <AdminQuizzesPage />
+            </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
         path: 'polls/:id', element: (
           <ProtectedRoute>
             <PollPage />
@@ -129,8 +141,32 @@ const router = createBrowserRouter([
     ],
   },
   {
+    // A live quiz on a player's phone; the code comes with the address from the QR code
+    path: '/quiz',
+    element: <PlainLayout />,
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <ProtectedRoute><QuizPage /></ProtectedRoute> },
+      { path: ':code', element: <ProtectedRoute><QuizPage /></ProtectedRoute> },
+    ],
+  },
+  {
+    // The projector: the whole screen, no menu
+    path: '/admin/quiz/games/:id',
+    element: (
+      <ProtectedRoute>
+        <ModeratorRoute>
+          <Suspense fallback={null}>
+            <QuizHostPage />
+          </Suspense>
+        </ModeratorRoute>
+      </ProtectedRoute>
+    ),
+    errorElement: <RouteError />,
+  },
+  {
     path: '/certificate',
-    element: <CertificateLayout />,
+    element: <PlainLayout />,
     errorElement: <RouteError />,
     children: [
       {

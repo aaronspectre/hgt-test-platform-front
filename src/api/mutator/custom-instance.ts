@@ -6,6 +6,7 @@ import axios, {
 } from 'axios';
 import { BASE_URL } from '../config';
 import { leavePage } from '../../utils/leaveGuard';
+import { rememberReturnTo } from '../../utils/returnTo';
 import { rememberSignOutReason } from '../signOutReason';
 import { reportOpenedElsewhere, TEST_PAGE_HEADER, testPageId } from '../../utils/testPage';
 
@@ -175,6 +176,7 @@ function getInstance(): AxiosInstance {
 
           // If refresh fails, redirect to login
           if (typeof window !== 'undefined') {
+            rememberReturnTo();
             leavePage('/login');
           }
 

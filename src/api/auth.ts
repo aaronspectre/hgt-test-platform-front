@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/authStore'
 import { refreshInstance } from './mutator/custom-instance'
 import { BASE_URL } from './config'
 import { leavePage } from '../utils/leaveGuard'
+import { forgetReturnTo } from '../utils/returnTo'
 
 export type Tokens = { access: string; refresh: string }
 
@@ -120,6 +121,7 @@ export const logout = () => {
 
   // Clear tokens and user data
   tokenStorage.clear();
+  forgetReturnTo();
   useAuthStore.getState().setUser(null);
 
   // Remove any session data

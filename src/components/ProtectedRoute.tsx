@@ -2,6 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { tokenStorage } from '../api/auth';
 import { useAuthStore } from '../stores/authStore';
+import { rememberReturnTo } from '../utils/returnTo';
 
 const ProtectedRoute: FC<{ children: ReactNode; }> = ({ children }) => {
   const location = useLocation();
@@ -12,7 +13,8 @@ const ProtectedRoute: FC<{ children: ReactNode; }> = ({ children }) => {
   if (!isAuthed) {
     useAuthStore.getState().setUser(null);
     tokenStorage.clear();
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    rememberReturnTo(location.pathname + location.search);
+    return <Navigate to="/login" replace />;
   }
   return <>{children}</>;
 };
