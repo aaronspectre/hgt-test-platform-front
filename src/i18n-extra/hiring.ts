@@ -33,11 +33,18 @@ const strings: Record<string, Entry> = {
     'uz-cyrl': 'Бу файл тури мос эмас. PDF, DOCX, JPEG ёки PNG юборинг.',
     ru: 'Такой файл не подходит. Отправьте PDF, DOCX, JPEG или PNG.',
   },
-  // A draft: PLAN.md, section 3, says a lawyer has to approve the consent
+  // The lawyer's text (owner, 2026-12-13): the reminder above the box is theirs, the box only says
+  // yes to it. They sent it in English; the law's own terms are used in each language.
+  'apply.reminderTitle': { uz: 'Eslatma!', 'uz-cyrl': 'Эслатма!', ru: 'Напоминание!' },
+  'apply.reminder': {
+    uz: "O'zbekiston Respublikasining 2019-yil 2-iyuldagi O'RQ-547-son «Shaxsga doir ma'lumotlar to'g'risida»gi Qonuniga muvofiq sizdan ma'lumotlarga ishlov berishga rozilik so'raladi. Shaxsga doir ma'lumotlaringizga ishlov berishga rozilik bersangiz, siz haqingizdagi umumiy foydalanishdagi ma'lumotlar, ya'ni roziligingiz bilan hamma uchun ochiq bo'lgan yoki maxfiylikka rioya etish talablari tatbiq etilmaydigan ma'lumotlar dasturimizda oshkor qilinishi mumkin. Subyektning yozma roziligi bilan, shu jumladan elektron hujjat shaklida, umumiy foydalanishdagi manbalarga uning familiyasi, ismi, otasining ismi, tug'ilgan yili va joyi, manzili, abonent raqami, kasbi haqidagi ma'lumotlar va subyekt ma'lum qilgan boshqa ma'lumotlar kiritilishi mumkin. Siz kiritgan maxfiy ma'lumotlar uchinchi shaxslarga tarqatilmaydi!",
+    'uz-cyrl': 'Ўзбекистон Республикасининг 2019 йил 2 июлдаги ЎРҚ-547-сон «Шахсга доир маълумотлар тўғрисида»ги Қонунига мувофиқ сиздан маълумотларга ишлов беришга розилик сўралади. Шахсга доир маълумотларингизга ишлов беришга розилик берсангиз, сиз ҳақингиздаги умумий фойдаланишдаги маълумотлар, яъни розилигингиз билан ҳамма учун очиқ бўлган ёки махфийликка риоя этиш талаблари татбиқ этилмайдиган маълумотлар дастуримизда ошкор қилиниши мумкин. Субъектнинг ёзма розилиги билан, шу жумладан электрон ҳужжат шаклида, умумий фойдаланишдаги манбаларга унинг фамилияси, исми, отасининг исми, туғилган йили ва жойи, манзили, абонент рақами, касби ҳақидаги маълумотлар ва субъект маълум қилган бошқа маълумотлар киритилиши мумкин. Сиз киритган махфий маълумотлар учинчи шахсларга тарқатилмайди!',
+    ru: 'В соответствии с Законом Республики Узбекистан «О персональных данных» от 02.07.2019 № ЗРУ-547 у вас запрашивается согласие на обработку данных. Если вы даёте согласие на обработку своих персональных данных, в нашей программе могут быть раскрыты общедоступные сведения о вас, то есть доступные всем с вашего согласия или такие, на которые не распространяются требования о соблюдении конфиденциальности. С письменного согласия субъекта, в том числе в форме электронного документа, в общедоступные источники могут включаться его фамилия, имя, отчество, год и место рождения, адрес, абонентский номер, сведения о профессии и иные сведения, сообщённые субъектом. Введённые вами конфиденциальные сведения не передаются третьим лицам!',
+  },
   'apply.consent': {
-    uz: "Ismim, JShShIR va rezyumem ishga qabul qilish uchun ko'rib chiqilishiga roziman. Ular qarordan keyin 6 oy saqlanadi va o'chiriladi.",
-    'uz-cyrl': 'Исмим, ЖШШИР ва резюмем ишга қабул қилиш учун кўриб чиқилишига розиман. Улар қарордан кейин 6 ой сақланади ва ўчирилади.',
-    ru: 'Даю согласие на обработку моего имени, ПИНФЛ и резюме для приёма на работу. Они хранятся 6 месяцев после решения, затем удаляются.',
+    uz: "Shaxsga doir ma'lumotlarimga ishlov berilishiga roziman",
+    'uz-cyrl': 'Шахсга доир маълумотларимга ишлов берилишига розиман',
+    ru: 'Даю согласие на обработку моих персональных данных',
   },
   'apply.consentError': { uz: 'Rozilik kerak', 'uz-cyrl': 'Розилик керак', ru: 'Без согласия заявку отправить нельзя' },
   'apply.send': { uz: 'Arizani yuborish', 'uz-cyrl': 'Аризани юбориш', ru: 'Отправить заявку' },

@@ -79,7 +79,7 @@ React + TypeScript + Vite application for an employee testing/certification plat
 
 **Job applications** (`src/api/hiring.ts`; rules in the backend's `apps/hiring`):
 - `ApplyPage` runs inside Telegram with nobody signed in. Who is applying is Telegram's signed data from the address (`src/utils/telegram.ts`), sent in a header; it uses plain axios, because `customInstance` answers a 401 by going to the sign-in page. Telegram's own script is loaded only there, and the form works without it.
-- The consent text (`apply.consent`) is a draft until a lawyer approves it.
+- The consent text is the lawyer's (owner, 2026-12-13): the reminder above the box (`apply.reminder`) and the box (`apply.consent`). Don't reword it without them; the Uzbek and Russian are translations of the English they sent.
 
 **Returning after sign-in** (`src/utils/returnTo.ts`): someone sent to `/login` from a page comes back to it after signing in or registering. Kept for the tab only; signing out forgets it.
 

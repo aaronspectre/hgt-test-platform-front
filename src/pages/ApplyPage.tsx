@@ -189,6 +189,10 @@ const Form: FC<FormProps> = ({ initData, standing, onStanding, onExpired }) => {
         </div>
 
         <div>
+          <section aria-labelledby="apply-reminder-title" className="mb-4 rounded-[14px] bg-sunken px-4 py-3.5 text-[13px] leading-relaxed text-ink-2">
+            <h2 id="apply-reminder-title" className="font-semibold text-ink">{t('apply.reminderTitle')}</h2>
+            <p className="mt-1">{t('apply.reminder')}</p>
+          </section>
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
             <input id="apply-consent" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-flame" checked={consent} disabled={sending}
               aria-invalid={!!errors.consent} aria-describedby="apply-consent-note"
