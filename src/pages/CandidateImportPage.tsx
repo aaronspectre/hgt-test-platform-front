@@ -410,6 +410,7 @@ const RecentImports: FC<{ current: number | null; onOpen: (id: number) => void }
     <section className="panel overflow-hidden" aria-labelledby="recent-imports-title">
       <div className="panel-head">
         <h2 id="recent-imports-title" className="panel-title">{t('imp.recent')}</h2>
+        <span className="small-label">{t('imp.recentKept')}</span>
       </div>
       {isLoading ? <LoadingBlock />
         : !data ? <ErrorBlock onRetry={() => refetch()} />

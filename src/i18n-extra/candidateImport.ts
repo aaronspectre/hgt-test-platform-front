@@ -137,6 +137,11 @@ const strings: Record<string, Entry> = {
 
   // ---- The last imports ----
   'imp.recent': { uz: 'Oxirgi importlar', 'uz-cyrl': 'Охирги импортлар', ru: 'Последние импорты' },
+  'imp.recentKept': {
+    uz: "Import tugaganidan 10 kun o'tib o'chiriladi",
+    'uz-cyrl': 'Импорт тугаганидан 10 кун ўтиб ўчирилади',
+    ru: 'Импорт удаляется через 10 дней после окончания',
+  },
   'imp.recentEmpty': { uz: 'Hali import qilinmagan.', 'uz-cyrl': 'Ҳали импорт қилинмаган.', ru: 'Импортов ещё не было.' },
   'imp.open': { uz: 'Natija', 'uz-cyrl': 'Натижа', ru: 'Итог' },
   'imp.stopped': { uz: "Xato tufayli to'xtadi", 'uz-cyrl': 'Хато туфайли тўхтади', ru: 'Остановлен из-за ошибки' },
