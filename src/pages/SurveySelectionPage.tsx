@@ -75,6 +75,94 @@ const surveyFacts = (survey: Survey, t: (key: string, params?: Record<string, st
   survey.passing_score ? { icon: FlagIcon, label: t('surveySelection.passingScore'), value: `${survey.passing_score}%`, short: `${survey.passing_score}%`, caption: t('surveySelection.passingScore') } : null,
 ].filter((fact): fact is NonNullable<typeof fact> => fact !== null);
 
+type SurveyCardProps = {
+  survey: Survey;
+  t: Translate;
+  /** Null for a test being prepared: shown, but nothing to choose */
+  choice: { selected: boolean; onSelect: () => void } | null;
+  note?: string | null;
+};
+
+/** One test of the list: its photo, name, facts and, when it can be chosen, the ring */
+const SurveyCard: FC<SurveyCardProps> = ({ survey, t, choice, note }) => {
+  const photo = photoFor(survey.id!);
+  const facts = surveyFacts(survey, t);
+  const isSelected = !!choice?.selected;
+  const Shell = choice ? 'label' : 'div';
+  return (
+    <Shell
+      className={`group relative flex overflow-hidden rounded-panel border bg-surface shadow-panel transition-[border-color,box-shadow,transform] duration-300 ${choice
+        ? `cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${isSelected
+          ? 'border-flame shadow-lift ring-1 ring-flame'
+          : 'border-line hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift'}`
+        : 'border-dashed border-line opacity-75'}`}
+    >
+      {choice && (
+        <input
+          type="radio"
+          name="survey"
+          className="sr-only"
+          checked={isSelected}
+          onChange={choice.onSelect}
+        />
+      )}
+      {/* A photo of the training ground that stays with this test */}
+      <span className="relative hidden w-[132px] shrink-0 overflow-hidden sm:block" aria-hidden="true">
+        <img src={photo.src} alt="" loading="lazy"
+          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out ${choice ? 'group-hover:scale-110' : 'grayscale'}`}
+          style={{ objectPosition: photo.position }} />
+        <span className={`absolute inset-0 transition-colors duration-300 ${isSelected ? 'bg-flame/20' : 'bg-transparent'}`} />
+      </span>
+
+      <span className={`min-w-0 flex-1 p-5 ${choice ? 'pr-14' : ''}`}>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
+          {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
+          {!choice && <span className="tag tag-warn">{t('surveySelection.underConstruction')}</span>}
+        </span>
+        {survey.description && (
+          <span className="mt-1.5 block text-sm leading-relaxed text-ink-2">{survey.description}</span>
+        )}
+        {facts.length > 0 && (
+          <span className="mt-4 flex flex-wrap gap-2">
+            {facts.map(({ icon: Icon, label, value }) => (
+              <span key={label} title={label}
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-sunken/70 py-1 pl-2.5 pr-3 text-[13px] text-ink-2">
+                <Icon className="h-4 w-4 text-ink-3" aria-hidden="true" />
+                {label}
+                <b className="font-semibold tabular-nums text-ink">{value}</b>
+              </span>
+            ))}
+          </span>
+        )}
+        {note && <span className="mt-3 block text-[13px] font-medium text-bad">{note}</span>}
+      </span>
+
+      {/* The mark: an empty ring, filled with a tick when chosen */}
+      {choice && (
+        <span aria-hidden="true"
+          className={`absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-200 ${isSelected ? 'border-flame bg-flame text-flame-ink' : 'border-line-strong bg-surface'}`}>
+          <AnimatePresence initial={false}>
+            {isSelected && (
+              <motion.span key="tick" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }}
+                transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+                <CheckIcon className="h-4 w-4" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+      )}
+    </Shell>
+  );
+};
+
+/** The list as the API sends it: flat, or (in older answers) wrapped in another array */
+const surveysOf = (data: unknown): Survey[] => {
+  if (!Array.isArray(data)) return [];
+  if (data.length > 0 && Array.isArray(data[0])) return (data as Survey[][])[0] || [];
+  return data as Survey[];
+};
+
 const SurveySelectionPage: FC = () => {
   const {t, lang} = useI18n();
   const navigate = useNavigate();
@@ -99,10 +187,13 @@ const SurveySelectionPage: FC = () => {
     },
   });
 
+  const surveys = surveysOf(surveysQuery.data);
+  // Tests being prepared go below the others, on their own and not to be chosen
+  const offered = surveys.filter((survey) => survey.id && !underConstruction(survey));
+  const preparing = surveys.filter((survey) => survey.id && underConstruction(survey));
+
   // With a single test on offer there is nothing to choose: select it straight away
-  const onlySurveyId = Array.isArray(surveysQuery.data) && surveysQuery.data.length === 1 && !Array.isArray(surveysQuery.data[0])
-    ? (surveysQuery.data[0] as Survey).id
-    : undefined;
+  const onlySurveyId = offered.length === 1 ? offered[0].id : undefined;
   useEffect(() => {
     if (onlySurveyId) setSelectedSurvey((current) => current ?? onlySurveyId);
   }, [onlySurveyId]);
@@ -110,21 +201,6 @@ const SurveySelectionPage: FC = () => {
   // Handle authentication errors
   if (surveysQuery.error && handleAuthError(surveysQuery.error)) {
     return null; // Already redirected to login
-  }
-
-  // Safely extract surveys from API response
-  // API may return array of arrays or just an array
-  const surveysData = surveysQuery.data;
-  let surveys: Survey[] = [];
-
-  if (Array.isArray(surveysData)) {
-    // Check if it's array of arrays (nested)
-    if (surveysData.length > 0 && Array.isArray(surveysData[0])) {
-      surveys = (surveysData as Survey[][])[0] || [];
-    } else {
-      // It's a flat array
-      surveys = surveysData as Survey[];
-    }
   }
 
   const handleSurveySelection = (surveyId: number) => {
@@ -275,80 +351,45 @@ const SurveySelectionPage: FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <fieldset className="min-w-0">
-            <legend className="sr-only">{t('surveySelection.title')}</legend>
-            <Stagger className="space-y-4" delay={0.15} step={0.07}>
-              {surveys.map((survey) => {
-                if (!survey.id) return null;
-                const isSelected = selectedSurvey === survey.id;
-                const photo = photoFor(survey.id);
-                const facts = surveyFacts(survey, t);
-                return (
-                  <StaggerItem key={survey.id}>
-                    <label
-                      className={`group relative flex cursor-pointer overflow-hidden rounded-panel border bg-surface shadow-panel transition-[border-color,box-shadow,transform] duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${isSelected
-                        ? 'border-flame shadow-lift ring-1 ring-flame'
-                        : 'border-line hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift'}`}
-                    >
-                      <input
-                        type="radio"
-                        name="survey"
-                        className="sr-only"
-                        checked={isSelected}
-                        onChange={() => handleSurveySelection(survey.id!)}
+          <div className="min-w-0">
+            {offered.length > 0 ? (
+              <fieldset className="min-w-0">
+                <legend className="sr-only">{t('surveySelection.title')}</legend>
+                <Stagger className="space-y-4" delay={0.15} step={0.07}>
+                  {offered.map((survey) => (
+                    <StaggerItem key={survey.id}>
+                      <SurveyCard
+                        survey={survey}
+                        t={t}
+                        choice={{ selected: selectedSurvey === survey.id, onSelect: () => handleSurveySelection(survey.id!) }}
+                        note={attemptsLocked(survey, now) ? attemptsNote(survey.attempts_back_at, testRunning, t) : null}
                       />
-                      {/* A photo of the training ground that stays with this test */}
-                      <span className="relative hidden w-[132px] shrink-0 overflow-hidden sm:block" aria-hidden="true">
-                        <img src={photo.src} alt="" loading="lazy"
-                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                          style={{ objectPosition: photo.position }} />
-                        <span className={`absolute inset-0 transition-colors duration-300 ${isSelected ? 'bg-flame/20' : 'bg-transparent'}`} />
-                      </span>
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              </fieldset>
+            ) : (
+              <div className="panel">
+                <EmptyBlock title={t('surveySelection.noneReady')} />
+              </div>
+            )}
 
-                      <span className="min-w-0 flex-1 p-5 pr-14">
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                          <span className="text-[17px] font-semibold leading-snug">{survey.title || `#${survey.id}`}</span>
-                          {survey.has_active_session && <span className="tag tag-info">{t('test.continue')}</span>}
-                          {underConstruction(survey) && <span className="tag tag-warn">{t('surveySelection.underConstruction')}</span>}
-                        </span>
-                        {survey.description && (
-                          <span className="mt-1.5 block text-sm leading-relaxed text-ink-2">{survey.description}</span>
-                        )}
-                        {facts.length > 0 && (
-                          <span className="mt-4 flex flex-wrap gap-2">
-                            {facts.map(({ icon: Icon, label, value }) => (
-                              <span key={label} title={label}
-                                className="inline-flex items-center gap-2 rounded-full border border-line bg-sunken/70 py-1 pl-2.5 pr-3 text-[13px] text-ink-2">
-                                <Icon className="h-4 w-4 text-ink-3" aria-hidden="true" />
-                                {label}
-                                <b className="font-semibold tabular-nums text-ink">{value}</b>
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                        {!underConstruction(survey) && attemptsLocked(survey, now) && (
-                          <span className="mt-3 block text-[13px] font-medium text-bad">{attemptsNote(survey.attempts_back_at, testRunning, t)}</span>
-                        )}
-                      </span>
-
-                      {/* The mark: an empty ring, filled with a tick when chosen */}
-                      <span aria-hidden="true"
-                        className={`absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-200 ${isSelected ? 'border-flame bg-flame text-flame-ink' : 'border-line-strong bg-surface'}`}>
-                        <AnimatePresence initial={false}>
-                          {isSelected && (
-                            <motion.span key="tick" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }}
-                              transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
-                              <CheckIcon className="h-4 w-4" />
-                            </motion.span>
-                          )}
-                        </AnimatePresence>
-                      </span>
-                    </label>
-                  </StaggerItem>
-                );
-              })}
-            </Stagger>
-          </fieldset>
+            {preparing.length > 0 && (
+              <section className="mt-10" aria-labelledby="preparing-title">
+                <h2 id="preparing-title" className="font-display text-[20px] font-semibold leading-snug">
+                  {t('surveySelection.preparingTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-ink-2">{t('surveySelection.preparingNote')}</p>
+                <Stagger className="mt-4 space-y-4" delay={0.2} step={0.07}>
+                  {preparing.map((survey) => (
+                    <StaggerItem key={survey.id}>
+                      <SurveyCard survey={survey} t={t} choice={null} />
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              </section>
+            )}
+          </div>
 
           {/* What will happen once the test starts, and the button that starts it */}
           <Rise as="aside" delay={0.25} className="panel overflow-hidden lg:sticky lg:top-6">
@@ -398,7 +439,7 @@ const SurveySelectionPage: FC = () => {
               {/* A candidate has one test, and its end closes their access */}
               {isCandidate && !testRunning && !attemptsUsed && !notReady && (
                 <Notice tone="warn">
-                  {t('access.oneTest')}{surveys.length > 1 && ` ${t('access.oneOfTests')}`}
+                  {t('access.oneTest')}{offered.length > 1 && ` ${t('access.oneOfTests')}`}
                 </Notice>
               )}
 

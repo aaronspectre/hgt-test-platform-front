@@ -1006,6 +1006,21 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Тест тайёрланмоқда',
     ru: 'Тест в разработке'
   },
+  'surveySelection.preparingTitle': {
+    uz: 'Tayyorlanayotgan testlar',
+    'uz-cyrl': 'Тайёрланаётган тестлар',
+    ru: 'Тесты в разработке'
+  },
+  'surveySelection.preparingNote': {
+    uz: "Bu testlarning savollari hali to'liq emas. Tayyor bo'lgach, ularni yuqoridagi ro'yxatdan tanlash mumkin bo'ladi.",
+    'uz-cyrl': 'Бу тестларнинг саволлари ҳали тўлиқ эмас. Тайёр бўлгач, уларни юқоридаги рўйхатдан танлаш мумкин бўлади.',
+    ru: 'Вопросы этих тестов ещё не готовы. Когда тест будет готов, его можно будет выбрать в списке выше.'
+  },
+  'surveySelection.noneReady': {
+    uz: "Hozircha boshlash mumkin bo'lgan test yo'q",
+    'uz-cyrl': 'Ҳозирча бошлаш мумкин бўлган тест йўқ',
+    ru: 'Сейчас нет тестов, которые можно начать'
+  },
   'surveySelection.notEnoughQuestions': {
     uz: "Bu testni boshlash uchun savollar bazasida savollar yetarli emas. Moderatorga murojaat qiling.",
     'uz-cyrl': 'Бу тестни бошлаш учун саволлар базасида саволлар етарли эмас. Модераторга мурожаат қилинг.',
