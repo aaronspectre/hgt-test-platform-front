@@ -11,7 +11,8 @@ import { Logo, MotionRoot, ThemeToggle } from '../components/ui';
 export default function PlainLayout({ home = true }: { home?: boolean }) {
   return (
     <MotionRoot>
-      <div className="min-h-screen bg-bg">
+      {/* No background of its own (the body has the page colour): the certificate puts its photos behind */}
+      <div className="min-h-screen">
         <div className="border-b border-line bg-surface">
           <div className="mx-auto flex w-full max-w-page items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
             {home ? (

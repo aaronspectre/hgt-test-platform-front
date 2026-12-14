@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid';
 import { SLOW_AFTER_MS, certificateFileUrl, useCertificate } from '../api/certificate';
 import { motion } from 'motion/react';
+import { PageBackdrop } from '../components/PageBackdrop';
 import { EASE_OUT, ErrorBlock, LoadingBlock, Notice, Page, Spinner } from '../components/ui';
 import { type LanguageCode, useI18n } from '../i18n';
 import { formatLongDate } from '../utils/format';
@@ -61,81 +62,84 @@ const CertificatePage: FC = () => {
   const ready = certificate.ready && certificate.image && certificate.pdf;
 
   return (
-    <Page
-      eyebrow={t('certificate.numbered', { number: certificate.number })}
-      title={certificate.user_name}
-      hero
-      subtitle={<>
-        <span className="block">{t('certificate.passedTest', { test: certificate.survey_title })}</span>
-        {issued && <span className="block">{t('certificate.issuedOn', { date: issued })}</span>}
-        {validUntil && !certificate.expired && <span className="block">{t('certificate.validUntil', { date: validUntil })}</span>}
-      </>}
-      actions={
-        ready ? (
-          <a href={certificateFileUrl(certificate.pdf!)} className="btn btn-primary btn-xl" download>
-            <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
-            {t('certificate.download')}
-          </a>
-        ) : (
-          <button type="button" className="btn btn-primary btn-xl" disabled>
-            <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
-            {t('certificate.download')}
-          </button>
-        )
-      }
-    >
-      {certificate.expired && <Notice tone="warn" className="mb-5">{t('certificate.ranOut', { date: validUntil })}</Notice>}
-      {imageFailed ? (
-        <Notice tone="bad">{t('certificate.imageError')}</Notice>
-      ) : (
-        // The certificate comes up as if laid on the desk, then a light passes over it once
-        <motion.figure
-          className="relative overflow-hidden rounded-panel border border-line bg-white shadow-pop"
-          style={{ transformPerspective: 1600, transformOrigin: '50% 100%' }}
-          initial={{ opacity: 0, rotateX: 18, y: 36 }}
-          animate={{ opacity: 1, rotateX: 0, y: 0 }}
-          transition={{ duration: 1, ease: EASE_OUT, delay: 0.2 }}
-        >
-          {ready ? (
-            // A4 landscape: the space is kept while the picture loads
-            <img
-              key={certificate.image}
-              src={certificateFileUrl(certificate.image!)}
-              alt={t('certificate.imageAlt', {
-                number: certificate.number,
-                name: certificate.user_name,
-                test: certificate.survey_title,
-              })}
-              width={1754}
-              height={1240}
-              className="block aspect-[1754/1240] h-auto w-full"
-              onError={() => setImageFailed(true)}
-              onLoad={() => setShown(true)}
-            />
+    <>
+      <PageBackdrop />
+      <Page
+        eyebrow={t('certificate.numbered', { number: certificate.number })}
+        title={certificate.user_name}
+        hero
+        subtitle={<>
+          <span className="block">{t('certificate.passedTest', { test: certificate.survey_title })}</span>
+          {issued && <span className="block">{t('certificate.issuedOn', { date: issued })}</span>}
+          {validUntil && !certificate.expired && <span className="block">{t('certificate.validUntil', { date: validUntil })}</span>}
+        </>}
+        actions={
+          ready ? (
+            <a href={certificateFileUrl(certificate.pdf!)} className="btn btn-primary btn-xl" download>
+              <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+              {t('certificate.download')}
+            </a>
           ) : (
-            <div
-              className="flex aspect-[1754/1240] w-full flex-col items-center justify-center gap-3 bg-sunken px-6 text-center"
-              role="status"
-            >
-              <Spinner className="h-7 w-7 text-brand" />
-              <p className="font-semibold text-ink">{t('certificate.preparing')}</p>
-              <p className="max-w-[48ch] text-sm text-ink-2">{t('certificate.preparingNote')}</p>
-            </div>
-          )}
-          {ready && shown && (
-            <motion.span aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent mix-blend-overlay"
-              initial={{ x: '0%' }} animate={{ x: '420%' }} transition={{ duration: 1.4, ease: 'easeInOut', delay: 0.5 }} />
-          )}
-        </motion.figure>
-      )}
-      {waiting && slow && (
-        <Notice tone="warn" className="mt-4">
-          {t('certificate.slow')}
-        </Notice>
-      )}
-      <p className="mt-5 max-w-[68ch] text-sm text-ink-2">{t('certificate.publicNote')}</p>
-    </Page>
+            <button type="button" className="btn btn-primary btn-xl" disabled>
+              <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+              {t('certificate.download')}
+            </button>
+          )
+        }
+      >
+        {certificate.expired && <Notice tone="warn" className="mb-5">{t('certificate.ranOut', { date: validUntil })}</Notice>}
+        {imageFailed ? (
+          <Notice tone="bad">{t('certificate.imageError')}</Notice>
+        ) : (
+          // The certificate comes up as if laid on the desk, then a light passes over it once
+          <motion.figure
+            className="relative overflow-hidden rounded-panel border border-line bg-white shadow-pop"
+            style={{ transformPerspective: 1600, transformOrigin: '50% 100%' }}
+            initial={{ opacity: 0, rotateX: 18, y: 36 }}
+            animate={{ opacity: 1, rotateX: 0, y: 0 }}
+            transition={{ duration: 1, ease: EASE_OUT, delay: 0.2 }}
+          >
+            {ready ? (
+              // A4 landscape: the space is kept while the picture loads
+              <img
+                key={certificate.image}
+                src={certificateFileUrl(certificate.image!)}
+                alt={t('certificate.imageAlt', {
+                  number: certificate.number,
+                  name: certificate.user_name,
+                  test: certificate.survey_title,
+                })}
+                width={1754}
+                height={1240}
+                className="block aspect-[1754/1240] h-auto w-full"
+                onError={() => setImageFailed(true)}
+                onLoad={() => setShown(true)}
+              />
+            ) : (
+              <div
+                className="flex aspect-[1754/1240] w-full flex-col items-center justify-center gap-3 bg-sunken px-6 text-center"
+                role="status"
+              >
+                <Spinner className="h-7 w-7 text-brand" />
+                <p className="font-semibold text-ink">{t('certificate.preparing')}</p>
+                <p className="max-w-[48ch] text-sm text-ink-2">{t('certificate.preparingNote')}</p>
+              </div>
+            )}
+            {ready && shown && (
+              <motion.span aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent mix-blend-overlay"
+                initial={{ x: '0%' }} animate={{ x: '420%' }} transition={{ duration: 1.4, ease: 'easeInOut', delay: 0.5 }} />
+            )}
+          </motion.figure>
+        )}
+        {waiting && slow && (
+          <Notice tone="warn" className="mt-4">
+            {t('certificate.slow')}
+          </Notice>
+        )}
+        <p className="mt-5 max-w-[68ch] text-sm text-ink-2">{t('certificate.publicNote')}</p>
+      </Page>
+    </>
   );
 };
 

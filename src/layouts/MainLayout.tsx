@@ -15,7 +15,8 @@ export default function MainLayout() {
   return (
     <MotionRoot>
       <div className="flex min-h-screen flex-col">
-        <PageBackdrop besideSidebar={!isTakingTest} />
+        {/* The photos stand still while someone is answering */}
+        <PageBackdrop besideSidebar={!isTakingTest} slideshow={!isTakingTest} />
         <Header />
         <main className={`flex-1 ${isTakingTest ? '' : 'lg:pl-sidebar'}`}>
           <Suspense fallback={<LoadingBlock />}>

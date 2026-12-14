@@ -1,5 +1,5 @@
-// Photos of the company's training ground: behind the pages (PageBackdrop), on the title band of the
-// pages (Page hero) and on the sign-in picture, where they follow one another (the slideshow below).
+// Photos of the company's training ground, one after another (the slideshow below): behind the pages
+// (PageBackdrop) and on the sign-in picture.
 import yard from './assets/backgrounds/01.jpg';
 import canopy from './assets/backgrounds/02.jpg';
 import ground from './assets/backgrounds/03.jpg';
@@ -34,13 +34,12 @@ export const allPhotos = ALL_PHOTOS;
 
 export type Photo = (typeof ALL_PHOTOS)[number];
 
-/** How long each photo stays on while the slideshow runs (the sign-in picture, the home page) */
+/** How long each photo stays on while the slideshow runs */
 export const PHOTO_MS = 6500;
 
-// The slideshow. One count for the whole site of how many times the photo has changed, so the
-// sign-in picture, the home page's title band and the backdrop behind the pages show the same
-// photo, and a page opened next goes on with the photo that was on. It moves only while a page
-// that runs it is open (`runSlideshow`); React reads it through `useSlidePhoto`.
+// The slideshow. One count for the whole site of how many times the photo has changed, so a page
+// opened next goes on with the photo that was on. It moves only while a page that runs it is open,
+// which is every page with the photos but the test screen (`runSlideshow`); React reads it through `useSlidePhoto`.
 const START = Math.max(0, ALL_PHOTOS.indexOf(visitPhoto));
 let step = 0;
 let runners = 0;

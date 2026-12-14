@@ -1,15 +1,20 @@
 import type { FC } from 'react';
+import { useSlideshow } from '../hooks/usePhotoSlideshow';
 import { PhotoSlides } from './ui/PhotoSlides';
 
 /**
- * A photo of the training ground behind the pages, faded under the page colour so text and
- * panels stay readable; as in the first version of the site. It is the photo on show, the same
- * one the title band of the pages shows clearly, and changes with it while the slideshow runs.
+ * The page background: the training-ground photos, one after another, faded under the page colour
+ * so text and panels stay readable. It is the only photo layer of a page and it stays put while
+ * the page scrolls over it; `Page hero` sets its title straight on it. As tall as the window with
+ * a phone's address bar hidden (lvh), so the photo does not shift when the bar slides away.
  */
-export const PageBackdrop: FC<{ besideSidebar: boolean }> = ({ besideSidebar }) => (
-  <div aria-hidden="true"
-    className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden ${besideSidebar ? 'lg:left-sidebar' : ''}`}>
-    <PhotoSlides />
-    <div className="absolute inset-0 bg-bg/[0.88] dark:bg-bg/[0.9]" />
-  </div>
-);
+export const PageBackdrop: FC<{ besideSidebar?: boolean; slideshow?: boolean }> = ({ besideSidebar = false, slideshow = true }) => {
+  useSlideshow(slideshow);
+  return (
+    <div aria-hidden="true"
+      className={`pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh overflow-hidden ${besideSidebar ? 'lg:left-sidebar' : ''}`}>
+      <PhotoSlides />
+      <div className="absolute inset-0 bg-bg/[0.88] dark:bg-bg/[0.9]" />
+    </div>
+  );
+};

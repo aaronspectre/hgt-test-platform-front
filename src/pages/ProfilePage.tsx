@@ -147,7 +147,6 @@ const ProfilePage: FC = () => {
   return (
     <Page
       hero
-      slideshow
       eyebrow={workplace.length > 0 ? <Meta parts={workplace} /> : t('profile.title')}
       title={name || t('profile.title')}
       actions={startButton}

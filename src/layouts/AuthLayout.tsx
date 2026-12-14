@@ -15,7 +15,7 @@ import { allPhotos, PHOTO_MS } from "../photos";
  */
 export default function AuthLayout() {
   const { t } = useI18n();
-  // The photos follow one another (the site's one slideshow, which the home page goes on with)
+  // The photos follow one another (the site's one slideshow, which the pages go on with)
   useSlideshow();
   const { step, index } = useSlidePhoto();
   const facts = [
