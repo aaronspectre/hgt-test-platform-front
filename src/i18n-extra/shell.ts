@@ -3,10 +3,11 @@
 type Entry = { uz: string; 'uz-cyrl': string; ru: string };
 
 const strings: Record<string, Entry> = {
+  // Under "LPG Trade" in the logo
   'shell.appName': {
-    uz: 'Bilimni tekshirish',
-    'uz-cyrl': 'Билимни текшириш',
-    ru: 'Проверка знаний',
+    uz: 'Malaka platformasi',
+    'uz-cyrl': 'Малака платформаси',
+    ru: 'Квалификационная платформа',
   },
   'shell.moderation': { uz: 'Boshqaruv', 'uz-cyrl': 'Бошқарув', ru: 'Управление' },
   'shell.openMenu': { uz: 'Menyuni ochish', 'uz-cyrl': 'Менюни очиш', ru: 'Открыть меню' },

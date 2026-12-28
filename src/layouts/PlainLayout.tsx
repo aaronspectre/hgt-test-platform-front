@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { LanguageSelect } from '../components/LanguageSelect.tsx';
-import { Logo, MotionRoot, ThemeToggle } from '../components/ui';
+import { Brand, MotionRoot, ThemeToggle } from '../components/ui';
 
 /**
  * A page without the menu, under a bar with the logo: the public certificate (anyone with the link
@@ -17,9 +17,9 @@ export default function PlainLayout({ home = true }: { home?: boolean }) {
           <div className="mx-auto flex w-full max-w-page items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
             {home ? (
               <Link to="/" className="rounded-control">
-                <Logo className="h-9 w-auto" />
+                <Brand compact />
               </Link>
-            ) : <Logo className="h-9 w-auto" />}
+            ) : <Brand compact />}
             <div className="flex items-center gap-2">
               <LanguageSelect />
               <ThemeToggle />

@@ -3,6 +3,7 @@ import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
 import { positionOf } from "../utils/user";
+import { ConnectTelegram } from "./ConnectTelegram";
 import { Avatar, Modal } from "./ui";
 
 interface Props {
@@ -12,7 +13,8 @@ interface Props {
 
 /**
  * "My profile" drawer. The personal data comes from the staff records and cannot be edited here,
- * so it is shown as plain text rather than as a form with nothing to save.
+ * so it is shown as plain text rather than as a form with nothing to save. Telegram is the one
+ * thing people connect here themselves.
  */
 export const SettingsModal: FC<Props> = ({ isOpen, onClose }) => {
   const { t, lang } = useI18n();
@@ -54,6 +56,8 @@ export const SettingsModal: FC<Props> = ({ isOpen, onClose }) => {
           </div>
         ))}
       </dl>
+
+      <ConnectTelegram canChange={!!user && !user.is_readonly} />
     </Modal>
   );
 };

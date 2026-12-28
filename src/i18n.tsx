@@ -5,6 +5,8 @@ import authStrings from './i18n-extra/auth';
 import candidateImportStrings from './i18n-extra/candidateImport';
 import lookStrings from './i18n-extra/look';
 import moderatorStrings from './i18n-extra/moderator';
+import feedbackStrings from './i18n-extra/feedback';
+import instructionsStrings from './i18n-extra/instructions';
 import pollsStrings from './i18n-extra/polls';
 import quizStrings from './i18n-extra/quiz';
 import hiringStrings from './i18n-extra/hiring';
@@ -12,6 +14,7 @@ import howtoStrings from './i18n-extra/howto';
 import resultsStrings from './i18n-extra/results';
 import shellStrings from './i18n-extra/shell';
 import skillsStrings from './i18n-extra/skills';
+import telegramStrings from './i18n-extra/telegram';
 
 export type LanguageCode = 'uz' | 'uz-cyrl' | 'ru';
 
@@ -189,9 +192,9 @@ const dictionary: Dictionary = {
     ru: 'Ваше лицо потеряно. Пожалуйста, вернитесь к камере.'
   },
   'faceMonitoring.tabSwitched': {
-    uz: 'Boshqa tab yoki oynaga o\'tish aniqlandi. Iltimos, test sahifasida qoling.',
-    'uz-cyrl': 'Бошқа таб ёки ойнага ўтиш аниқланди. Илтимос, тест саҳифасида қолинг.',
-    ru: 'Обнаружено переключение на другую вкладку или окно. Пожалуйста, оставайтесь на странице теста.'
+    uz: "Boshqa oyna yoki varaqqa o'tish aniqlandi. Iltimos, test sahifasida qoling.",
+    'uz-cyrl': 'Бошқа ойна ёки вараққа ўтиш аниқланди. Илтимос, тест саҳифасида қолинг.',
+    ru: 'Обнаружен переход в другое окно или вкладку. Пожалуйста, оставайтесь на странице теста.'
   },
   'faceMonitoring.faceMismatch': {
     uz: 'Yuz mos kelmadi. Iltimos, tasdiqlangan foydalanuvchi testni davom ettirsin.',
@@ -580,14 +583,14 @@ const dictionary: Dictionary = {
     ru: 'Лицо потеряно'
   },
   'session.violationType.tab_switched': {
-    uz: 'Tab almashtirildi',
-    'uz-cyrl': 'Таб алмаштирилди',
-    ru: 'Переключение вкладки'
+    uz: "Boshqa oyna yoki varaqqa o'tildi",
+    'uz-cyrl': 'Бошқа ойна ёки вараққа ўтилди',
+    ru: 'Переход в другое окно или вкладку'
   },
   'session.violationType.switch_tab': {
-    uz: 'Tab almashtirildi',
-    'uz-cyrl': 'Таб алмаштирилди',
-    ru: 'Переключение вкладки'
+    uz: "Boshqa oyna yoki varaqqa o'tildi",
+    'uz-cyrl': 'Бошқа ойна ёки вараққа ўтилди',
+    ru: 'Переход в другое окно или вкладку'
   },
 
   // Status translations
@@ -628,9 +631,9 @@ const dictionary: Dictionary = {
   'categories.title': {uz: 'Kategoriyalar', 'uz-cyrl': 'Категориялар', ru: 'Категории'},
   'categories.iqQuestions': {uz: 'Umumiy Kompetensiya', 'uz-cyrl': 'Умумий Компетенция', ru: 'Общая компетенция'},
   'categories.iqQuestionsDesc': {
-    uz: 'Psixologiya, IQ va Xavfsizlik qoidalari bo\'yicha savollarni o\'z ichiga oladi. Fikr yuritish, xulq-atvor va asosiy xavfsizlik bilimlarini baholash uchun mo\'ljallangan. 5 ta savol asosiy ko\'nikmalarni tezkor tekshiradi.',
-    'uz-cyrl': 'Психология, IQ ва Хавфсизлик қоидалари бўйича саволларни ўз ичига олади. Фикр юритиш, хулқ-атвор ва асосий хавфсизлик билимларини баҳолаш учун мўлжалланган. 5 та савол асосий кўникмаларни тезкор текширади.',
-    ru: 'Включает вопросы по психологии, IQ и правилам безопасности. Предназначена для оценки мышления, поведения и знаний по базовой безопасности. Содержит 5 вопросов для быстрой проверки ключевых навыков.'
+    uz: 'Psixologik bardoshlilik, IQ va Xavfsizlik qoidalari bo\'yicha savollarni o\'z ichiga oladi. Fikr yuritish, xulq-atvor va asosiy xavfsizlik bilimlarini baholash uchun mo\'ljallangan. 5 ta savol asosiy ko\'nikmalarni tezkor tekshiradi.',
+    'uz-cyrl': 'Психологик бардошлилик, IQ ва Хавфсизлик қоидалари бўйича саволларни ўз ичига олади. Фикр юритиш, хулқ-атвор ва асосий хавфсизлик билимларини баҳолаш учун мўлжалланган. 5 та савол асосий кўникмаларни тезкор текширади.',
+    ru: 'Включает вопросы по психологической устойчивости, IQ и правилам безопасности. Предназначена для оценки мышления, поведения и знаний по базовой безопасности. Содержит 5 вопросов для быстрой проверки ключевых навыков.'
   },
   'categories.mainQuestions': {uz: 'Kasbiy Yo\'nalish', 'uz-cyrl': 'Касбий Йўналиш', ru: 'Профессиональная область'},
   'categories.mainQuestionsDesc': {
@@ -961,11 +964,6 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Рўйхатдан топширмоқчи бўлган тестни танланг.',
     ru: 'Выберите из списка тест, который хотите пройти.'
   },
-  'surveySelection.noSurveySelected': {
-    uz: 'Iltimos, testni tanlang',
-    'uz-cyrl': 'Илтимос, тестни танланг',
-    ru: 'Пожалуйста, выберите тест'
-  },
   'surveySelection.selectedCount': {
     uz: '{count} ta so\'rov tanlandi',
     'uz-cyrl': '{count} та сўров танланди',
@@ -1155,7 +1153,6 @@ const dictionary: Dictionary = {
     'uz-cyrl': 'Тестни бошлаш учун юз текширувидан ўтиш керак.',
     ru: 'Чтобы начать тест, нужно пройти проверку лица.'
   },
-  'prestart.title': {uz: 'Boshlashdan oldin', 'uz-cyrl': 'Бошлашдан олдин', ru: 'Перед началом'},
   'prestart.chooseTest': {uz: "Avval ro'yxatdan testni tanlang.", 'uz-cyrl': 'Аввал рўйхатдан тестни танланг.', ru: 'Сначала выберите тест из списка.'},
   'prestart.camera': {
     uz: "Test boshlanishidan oldin kamera orqali yuzingiz tekshiriladi. Brauzer so'raganda kameraga ruxsat bering.",
@@ -1253,7 +1250,7 @@ const dictionary: Dictionary = {
 
 };
 
-Object.assign(dictionary, authStrings, candidateImportStrings, hiringStrings, howtoStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings);
+Object.assign(dictionary, authStrings, candidateImportStrings, feedbackStrings, hiringStrings, howtoStrings, instructionsStrings, moderatorStrings, pollsStrings, quizStrings, resultsStrings, shellStrings, lookStrings, skillsStrings, telegramStrings);
 
 type I18nContextValue = {
   lang: LanguageCode;

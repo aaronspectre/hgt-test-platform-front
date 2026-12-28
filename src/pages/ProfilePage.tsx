@@ -159,7 +159,13 @@ const ProfilePage: FC = () => {
 
       {isDoneCandidate && (
         <Notice tone="warn" className="mb-6">
-          {t('access.testDone')}{lastCompletedSession.has_certificate && ` ${t('access.openCertificate')}`}
+          {t('access.testDone')}
+          {lastCompletedSession.has_certificate && (
+            <>
+              {' '}
+              <Link to={certificatePagePath(lastCompletedSession.id)} className="link font-semibold">{t('access.openCertificate')}</Link>
+            </>
+          )}
         </Notice>
       )}
 
@@ -200,9 +206,17 @@ const ProfilePage: FC = () => {
               note={lastEndNote ? t(lastEndNote) : null}
               tally={lastTally}
               footer={(
-                <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-outline w-full">
-                  {t('profile.scoreDetails')}
-                </Link>
+                <div className="space-y-2.5">
+                  {lastCompletedSession.has_certificate && (
+                    <Link to={certificatePagePath(lastCompletedSession.id)} className="btn btn-brand w-full">
+                      <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
+                      {t('certificate.open')}
+                    </Link>
+                  )}
+                  <Link to={`/session/${lastCompletedSession.id}`} className="btn btn-outline w-full">
+                    {t('profile.scoreDetails')}
+                  </Link>
+                </div>
               )}
             />
           )}
@@ -255,6 +269,14 @@ const ProfilePage: FC = () => {
                             <ScoreBar score={score} passMark={session.survey?.passing_score} passed={verdict === 'passed'} delay={0.35 + index * 0.06} />
                           </div>
                         )}
+                        {session.has_certificate && (
+                          <Link to={certificatePagePath(session.id)}
+                            className="link relative z-10 mt-3 inline-flex items-center gap-1.5 text-sm"
+                            aria-label={`${t('certificate.open')}: ${session.survey?.title ?? ''}`}>
+                            <DocumentCheckIcon className="h-4 w-4" aria-hidden="true" />
+                            {t('certificate.title')}
+                          </Link>
+                        )}
                       </div>
 
                       <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-4 sm:self-center">
@@ -269,16 +291,7 @@ const ProfilePage: FC = () => {
                         {status}
                       </div>
 
-                      <div className="hidden items-center gap-1 self-center sm:flex">
-                        {session.has_certificate ? (
-                          <Link to={certificatePagePath(session.id)}
-                            className="btn btn-ghost btn-icon btn-sm relative z-10 hover:text-brand"
-                            aria-label={t('certificate.open')} title={t('certificate.open')}>
-                            <DocumentCheckIcon className="h-5 w-5" aria-hidden="true" />
-                          </Link>
-                        ) : <span className="w-8" aria-hidden="true" />}
-                        <ChevronRightIcon className="h-5 w-5 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true" />
-                      </div>
+                      <ChevronRightIcon className="hidden h-5 w-5 shrink-0 self-center text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-brand sm:block" aria-hidden="true" />
                     </StaggerItem>
                   );
                 })}

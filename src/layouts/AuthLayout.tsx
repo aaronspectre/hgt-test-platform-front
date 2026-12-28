@@ -2,7 +2,7 @@ import { Outlet } from "react-router-dom";
 import { motion } from "motion/react";
 import { CameraIcon, DocumentCheckIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
 import { LanguageSelect } from "../components/LanguageSelect.tsx";
-import { EASE_OUT, Logo, MotionRoot, PhotoSlides, ThemeToggle } from "../components/ui";
+import { Brand, EASE_OUT, MotionRoot, PhotoSlides, ThemeToggle } from "../components/ui";
 import { useSlidePhoto, useSlideshow } from "../hooks/usePhotoSlideshow";
 import { useI18n } from "../i18n";
 import { allPhotos, PHOTO_MS } from "../photos";
@@ -32,7 +32,7 @@ export default function AuthLayout() {
           <PhotoSlides className="-z-20" openClass="animate-settle" nextClass="animate-drift" />
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-surface/80 via-surface/75 to-surface/90" />
           <div className="flex items-center justify-between gap-3">
-            <Logo className="h-9 w-auto" />
+            <Brand compact />
             <div className="flex items-center gap-1.5">
               <LanguageSelect />
               <ThemeToggle />
@@ -46,7 +46,7 @@ export default function AuthLayout() {
 
         <div className="relative -mt-8 flex flex-col rounded-t-[24px] bg-surface px-5 py-6 sm:px-10 sm:py-8 lg:mt-0 lg:min-h-screen lg:rounded-none">
           <div className="hidden items-center justify-between gap-3 lg:flex">
-            <Logo className="h-10 w-auto" />
+            <Brand />
             <div className="flex items-center gap-2">
               <LanguageSelect />
               <ThemeToggle />

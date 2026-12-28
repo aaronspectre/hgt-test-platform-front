@@ -1,79 +1,19 @@
 import type { FC } from 'react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CheckIcon, ClockIcon, FlagIcon, PlayIcon, QueueListIcon } from '@heroicons/react/20/solid';
-import { VideoCameraIcon } from '@heroicons/react/24/outline';
+import { Link } from 'react-router-dom';
+import { ArrowRightIcon, CheckIcon, PlayIcon } from '@heroicons/react/20/solid';
 import { AnimatePresence, motion } from 'motion/react';
 import { useI18n } from '../i18n';
 import { useSurveysList, useUsersMeRetrieve } from '../api/generated/respondentWebAPI';
-import { useStartSurvey, verifyInitialFace } from '../api/surveys';
 import { handleAuthError } from '../api/auth';
 import { EmptyBlock, ErrorBlock, LoadingBlock, Notice, Page, Rise, Spinner, Stagger, StaggerItem } from '../components/ui';
 import { photoFor } from '../photos';
-import { useAuthStore } from '../stores/authStore';
 import { FaceVerificationModal } from '../components/FaceVerificationModal';
-import { ViolationRules } from '../components/ViolationRules';
-import { activeViolationRules, type ViolationRule } from '../utils/violations';
-import { accessMinutesLeft, formatTimeLeft } from '../utils/candidateAccess';
 import { useNow } from '../hooks/useNow';
-import { formatDateTime } from '../utils/format';
-
-type Survey = {
-  id?: number;
-  title?: string;
-  description?: string;
-  time_limit_minutes?: number;
-  questions_count?: number;
-  passing_score?: number;
-  max_attempts?: number;
-  total_questions?: number;
-  user_attempts?: number;
-  /** A session of this survey is still running: starting continues it */
-  has_active_session?: boolean;
-  /** False once the attempts are used up (until attempts_back_at) */
-  can_start?: boolean;
-  attempts_left?: number;
-  /** When used-up attempts all come back: 24 hours after the last test, unless a
-   *  moderator gives them back sooner; null while some are left, and for a candidate,
-   *  whose one test does not come back */
-  attempts_back_at?: string | null;
-  /** False while the test is not ready for everybody it is for (its bank lacks questions):
-   *  start is refused with code not_ready. Set by the server; the test stays in the list */
-  is_ready?: boolean;
-  /** The same for this person only, such as somebody from natural gas and a test of LPG
-   *  questions: code not_enough_questions. A running test continues either way */
-  enough_questions?: boolean;
-  violation_rules?: ViolationRule[];
-  video_recording_enabled?: boolean;
-};
+import { useTestStart } from '../hooks/useTestStart';
+import { attemptsLocked, attemptsNote, startObstacle, surveyFacts, surveysOf, underConstruction, type Survey } from '../utils/surveys';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
-
-/** The attempts are used up and have not come back yet (by the page's clock) */
-const attemptsLocked = (survey: Survey | undefined, now: number): boolean => {
-  if (survey?.can_start !== false) return false;
-  const backAt = survey.attempts_back_at ? new Date(survey.attempts_back_at).getTime() : null;
-  return backAt === null || backAt > now;
-};
-
-/** Nobody can start it yet; a test already running continues */
-const underConstruction = (survey: Survey | undefined): boolean => (
-  survey?.is_ready === false && !survey.has_active_session
-);
-
-/** "All attempts are used. They come back on 12.12.2026, 14:30, or ..."; a candidate's one
- *  test does not come back: it is running now, or it is done and the access is closed */
-const attemptsNote = (backAt: string | null | undefined, testRunning: boolean, t: Translate): string => (
-  backAt ? t('surveySelection.attemptsBackAt', { time: formatDateTime(backAt) })
-    : t(testRunning ? 'access.otherRunning' : 'access.closed')
-);
-
-/** Time, questions and pass mark of a test, for its card and the start panel */
-const surveyFacts = (survey: Survey, t: (key: string, params?: Record<string, string | number>) => string) => [
-  survey.time_limit_minutes ? { icon: ClockIcon, label: t('surveySelection.timeLimit'), value: `${survey.time_limit_minutes} ${t('common.minutes')}`, short: String(survey.time_limit_minutes), caption: `${t('surveySelection.timeLimit')}, ${t('common.minutes')}` } : null,
-  survey.questions_count ? { icon: QueueListIcon, label: t('surveySelection.questions'), value: String(survey.questions_count), short: String(survey.questions_count), caption: t('surveySelection.questions') } : null,
-  survey.passing_score ? { icon: FlagIcon, label: t('surveySelection.passingScore'), value: `${survey.passing_score}%`, short: `${survey.passing_score}%`, caption: t('surveySelection.passingScore') } : null,
-].filter((fact): fact is NonNullable<typeof fact> => fact !== null);
 
 type SurveyCardProps = {
   survey: Survey;
@@ -156,27 +96,13 @@ const SurveyCard: FC<SurveyCardProps> = ({ survey, t, choice, note }) => {
   );
 };
 
-/** The list as the API sends it: flat, or (in older answers) wrapped in another array */
-const surveysOf = (data: unknown): Survey[] => {
-  if (!Array.isArray(data)) return [];
-  if (data.length > 0 && Array.isArray(data[0])) return (data as Survey[][])[0] || [];
-  return data as Survey[];
-};
-
+/** The tests open to this person. A new one goes through its instructions first
+ *  (TestInstructionsPage); one that already runs is continued from here, its time being short. */
 const SurveySelectionPage: FC = () => {
-  const {t, lang} = useI18n();
-  const navigate = useNavigate();
-  const {user} = useAuthStore();
+  const { t, lang } = useI18n();
   const [selectedSurvey, setSelectedSurvey] = useState<number | null>(null);
-  const startSurvey = useStartSurvey();
-  // The profile as the server has it now (a moderator may have changed the access end)
   const { data: me } = useUsersMeRetrieve();
   const now = useNow();
-
-  // Face verification state
-  const [isFaceVerificationOpen, setIsFaceVerificationOpen] = useState(false);
-  const [faceVerificationError, setFaceVerificationError] = useState<string | null>(null);
-  const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
 
   // Fetch surveys list
   const surveysQuery = useSurveysList({lang}, {
@@ -186,6 +112,8 @@ const SurveySelectionPage: FC = () => {
       retryDelay: 1000,
     },
   });
+
+  const { start, isStarting, error: startError, clearError, faceCheck } = useTestStart(() => { surveysQuery.refetch(); });
 
   const surveys = surveysOf(surveysQuery.data);
   // Tests being prepared go below the others, on their own and not to be chosen
@@ -203,130 +131,10 @@ const SurveySelectionPage: FC = () => {
     return null; // Already redirected to login
   }
 
-  const handleSurveySelection = (surveyId: number) => {
-    setSelectedSurvey(surveyId);
-  };
-
-  const handleStartTest = async () => {
-    if (!selectedSurvey) {
-      setFaceVerificationError(t('surveySelection.noSurveySelected') || 'Please select a survey');
-      return;
-    }
-
-    try {
-      // Get the selected survey's question count
-      const selectedSurveyData = surveys.find(s => s.id === selectedSurvey);
-      const questionCount = selectedSurveyData?.questions_count;
-      // Start the selected survey
-      const res = await startSurvey.mutateAsync({id: selectedSurvey, count: questionCount});
-      const sessionId = res.id;
-      if (!sessionId) {
-        throw new Error('Failed to get session ID');
-      }
-      setPendingSessionId(sessionId);
-      localStorage.setItem('currentSurveySession', JSON.stringify(res));
-      sessionStorage.removeItem('faceReferenceDescriptor');
-
-      // Open face verification modal with sessionId
-      setIsFaceVerificationOpen(true);
-      setFaceVerificationError(null);
-    } catch (error) {
-      // Check if it's an authentication error and handle it
-      if (handleAuthError(error)) {
-        return;
-      }
-      console.log('Failed to start survey:', error);
-      const data = (error as { response?: { data?: { code?: string; attempts_back_at?: string } } })?.response?.data;
-      const code = data?.code;
-      if (code === 'max_attempts') {
-        setFaceVerificationError(attemptsNote(data?.attempts_back_at, false, t));
-        surveysQuery.refetch();
-        return;
-      }
-      if (code === 'one_test') {
-        setFaceVerificationError(t('access.otherRunning'));
-        surveysQuery.refetch();
-        return;
-      }
-      if (code === 'not_ready') {
-        setFaceVerificationError(t('surveySelection.underConstruction'));
-        surveysQuery.refetch();
-        return;
-      }
-      if (code === 'not_enough_questions') {
-        setFaceVerificationError(t('surveySelection.notEnoughQuestions'));
-        surveysQuery.refetch();
-        return;
-      }
-      setFaceVerificationError(t('surveySelection.startError') || 'Failed to start survey. Please try again.');
-    }
-  };
-
-  const handleFaceVerificationSuccess = async (faceImageBlob: Blob, faceDescriptor: number[] | null) => {
-    setIsFaceVerificationOpen(false);
-
-    try {
-      if (faceDescriptor && faceDescriptor.length > 0) {
-        sessionStorage.setItem('faceReferenceDescriptor', JSON.stringify(faceDescriptor));
-      } else {
-        sessionStorage.removeItem('faceReferenceDescriptor');
-      }
-    } catch (error) {
-      console.log('Failed to cache face reference descriptor', error);
-    }
-
-    // Send the photo and the face's measurements to /api/proctor/verify-initial/. The server
-    // keeps the first of both: a test continued here is compared with the face it started
-    // with, not with the one just checked (owner, 2026-12-11: "keeping starting face id reference")
-    if (pendingSessionId && faceImageBlob) {
-      try {
-        const verified = await verifyInitialFace(pendingSessionId, faceImageBlob, faceDescriptor);
-        const startFace = verified?.face_descriptor;
-        if (Array.isArray(startFace) && startFace.length > 0) {
-          sessionStorage.setItem('faceReferenceDescriptor', JSON.stringify(startFace));
-        }
-
-        // Mark face verification as completed
-        sessionStorage.setItem(`faceVerificationCompleted_${pendingSessionId}`, 'true');
-
-        // Navigate to test page after successful API call
-        navigate(`/test?sessionId=${pendingSessionId}`);
-      } catch (error) {
-        console.log('Failed to send face verification:', error);
-        setFaceVerificationError(t('surveySelection.faceVerifyError'));
-      }
-    } else if (pendingSessionId) {
-      // Check if face verification was completed before navigating
-      const isFaceVerificationCompleted = sessionStorage.getItem(`faceVerificationCompleted_${pendingSessionId}`) === 'true';
-      if (isFaceVerificationCompleted) {
-        navigate(`/test?sessionId=${pendingSessionId}`);
-      } else {
-        setFaceVerificationError(t('surveySelection.faceRequired'));
-      }
-    }
-  };
-
-  const handleFaceVerificationError = (error: string) => {
-    setFaceVerificationError(error);
-    setIsFaceVerificationOpen(false);
-  };
-
-  const handleFaceVerificationClose = () => {
-    setIsFaceVerificationOpen(false);
-    setFaceVerificationError(null);
-  };
-
   const selected = surveys.find((survey) => survey.id === selectedSurvey);
-  const activeRules = activeViolationRules(selected?.violation_rules);
-  const notReady = underConstruction(selected);
-  const attemptsUsed = !notReady && attemptsLocked(selected, now);
   const testRunning = surveys.some((survey) => survey.has_active_session);
-  const bankTooSmall = !notReady && !attemptsUsed && selected?.enough_questions === false;
-  // A candidate's test ends with their access: say so when that comes before its time limit
+  const obstacle = selected ? startObstacle(selected, testRunning, now, t) : null;
   const isCandidate = me?.work_domain === 'candidate';
-  const accessLeft = isCandidate ? accessMinutesLeft(me.candidate_expires_at, now) : null;
-  const accessEndsFirst = !!selected && !selected.has_active_session && !notReady && !attemptsUsed && accessLeft !== null
-    && !!selected.time_limit_minutes && accessLeft < selected.time_limit_minutes;
 
   return (
     <Page
@@ -335,11 +143,7 @@ const SurveySelectionPage: FC = () => {
       subtitle={t('surveySelection.description')}
       back={{ to: '/', label: t('nav.results') }}
     >
-      {faceVerificationError && (
-        <Notice tone="bad" className="mb-6" onDismiss={() => setFaceVerificationError(null)}>
-          {faceVerificationError}
-        </Notice>
-      )}
+      {startError && <Notice tone="bad" className="mb-6" onDismiss={clearError}>{startError}</Notice>}
 
       {surveysQuery.isLoading ? (
         <div className="panel"><LoadingBlock label={t('loading.surveys')} /></div>
@@ -361,7 +165,7 @@ const SurveySelectionPage: FC = () => {
                       <SurveyCard
                         survey={survey}
                         t={t}
-                        choice={{ selected: selectedSurvey === survey.id, onSelect: () => handleSurveySelection(survey.id!) }}
+                        choice={{ selected: selectedSurvey === survey.id, onSelect: () => setSelectedSurvey(survey.id!) }}
                         note={attemptsLocked(survey, now) ? attemptsNote(survey.attempts_back_at, testRunning, t) : null}
                       />
                     </StaggerItem>
@@ -391,10 +195,10 @@ const SurveySelectionPage: FC = () => {
             )}
           </div>
 
-          {/* What will happen once the test starts, and the button that starts it */}
+          {/* The chosen test, and the way to its instructions */}
           <Rise as="aside" delay={0.25} className="panel overflow-hidden lg:sticky lg:top-6">
             <div className="border-b border-line px-5 py-4">
-              <h2 id="prestart-title" className="small-label">{t('prestart.title')}</h2>
+              <h2 id="prestart-title" className="small-label">{t('prestart.chosen')}</h2>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p key={selected?.id ?? 'none'}
                   className={selected
@@ -419,66 +223,36 @@ const SurveySelectionPage: FC = () => {
             )}
 
             <div className="space-y-4 p-5 text-sm">
-              <p className="flex gap-3 text-ink-2">
-                <VideoCameraIcon className="mt-0.5 h-5 w-5 shrink-0 text-ink-3" aria-hidden="true" />
-                <span>{t('prestart.camera')}</span>
-              </p>
-              {selected && (
-                <p className="text-ink-2">
-                  {t(selected.video_recording_enabled === false ? 'prestart.recordingOff' : 'prestart.recordingOn')}
-                </p>
-              )}
-
-              {selected && activeRules.length > 0 && (
-                <div>
-                  <h3 className="small-label mb-2">{t('prestart.monitoring')}</h3>
-                  <ViolationRules rules={activeRules} />
-                </div>
-              )}
-
               {/* A candidate has one test, and its end closes their access */}
-              {isCandidate && !testRunning && !attemptsUsed && !notReady && (
+              {isCandidate && !testRunning && !obstacle && (
                 <Notice tone="warn">
                   {t('access.oneTest')}{offered.length > 1 && ` ${t('access.oneOfTests')}`}
                 </Notice>
               )}
+              {obstacle && <Notice tone="warn">{obstacle}</Notice>}
 
-              {accessEndsFirst && (
-                <Notice tone="warn">
-                  {t('access.endsBeforeTest', {
-                    time: formatTimeLeft(accessLeft ?? 0, t),
-                    limit: selected?.time_limit_minutes ?? 0,
-                  })}
-                </Notice>
+              {selected?.has_active_session ? (
+                <button type="button" onClick={() => start(selected)} disabled={isStarting} className="btn btn-primary btn-xl w-full">
+                  {isStarting ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
+                  {t('test.continue')}
+                </button>
+              ) : selected && !obstacle ? (
+                <>
+                  <Link to={`/surveys/${selected.id}/start`} className="btn btn-primary btn-xl w-full">
+                    {t('instructions.open')}
+                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <p className="text-[13px] text-ink-3">{t('instructions.notYet')}</p>
+                </>
+              ) : (
+                <button type="button" disabled className="btn btn-primary btn-xl w-full">{t('instructions.open')}</button>
               )}
-
-              {notReady && <Notice tone="warn">{t('surveySelection.underConstruction')}</Notice>}
-
-              <button
-                type="button"
-                onClick={handleStartTest}
-                disabled={startSurvey.isPending || !selectedSurvey || notReady || attemptsUsed || bankTooSmall}
-                className="btn btn-primary btn-xl w-full"
-              >
-                {startSurvey.isPending ? <Spinner className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" aria-hidden="true" />}
-                {selected?.has_active_session ? t('test.continue') : t('surveySelection.startTest')}
-              </button>
-              {attemptsUsed && <p className="text-[13px] text-bad">{attemptsNote(selected?.attempts_back_at, testRunning, t)}</p>}
-              {bankTooSmall && <p className="text-[13px] text-bad">{t('surveySelection.notEnoughQuestions')}</p>}
             </div>
           </Rise>
         </div>
       )}
 
-      {/* Face Verification Modal */}
-      <FaceVerificationModal
-        isOpen={isFaceVerificationOpen}
-        onClose={handleFaceVerificationClose}
-        onSuccess={handleFaceVerificationSuccess}
-        onError={handleFaceVerificationError}
-        sessionId={pendingSessionId || undefined}
-        userId={user?.id?.toString()}
-      />
+      <FaceVerificationModal {...faceCheck} />
     </Page>
   );
 };

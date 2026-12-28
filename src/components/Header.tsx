@@ -10,6 +10,7 @@ import {
   ChartBarSquareIcon,
   ChatBubbleBottomCenterTextIcon,
   DocumentArrowUpIcon,
+  HandThumbUpIcon,
   InboxArrowDownIcon,
   TrophyIcon,
   ClipboardDocumentCheckIcon,
@@ -21,11 +22,12 @@ import {
 import { useI18n } from "../i18n";
 import { logout } from "../api/auth";
 import { useUsersMeRetrieve } from "../api/generated/respondentWebAPI";
+import { useNewFeedback } from "../api/feedback";
 import { useNewApplications } from "../api/hiring";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { CandidateAccessLeft } from "./CandidateAccessLeft";
 import { SettingsModal } from "./SettingsModal";
-import { Avatar, Brand, Logo, ThemeToggle } from "./ui";
+import { Avatar, Brand, ThemeToggle } from "./ui";
 import { positionOf } from "../utils/user";
 
 type NavItem = {
@@ -35,6 +37,8 @@ type NavItem = {
   isActive: (path: string) => boolean;
   /** Waiting for somebody: shown as a number when there is any */
   count?: number;
+  /** The number in words, for screen readers */
+  countKey?: string;
 };
 
 /**
@@ -53,11 +57,13 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
     { to: '/surveys/select', label: t('nav.tests'), icon: ClipboardDocumentCheckIcon, isActive: (p) => p.startsWith('/surveys') },
     { to: '/guides', label: t('nav.guides'), icon: BookOpenIcon, isActive: (p) => p.startsWith('/guides') },
     { to: '/rules', label: t('nav.rules'), icon: ShieldCheckIcon, isActive: (p) => p.startsWith('/rules') },
+    { to: '/feedback', label: t('nav.feedback'), icon: HandThumbUpIcon, isActive: (p) => p.startsWith('/feedback') },
   ];
   // A read-only moderator sees the employees but cannot make candidates
   const readOnly = !!user?.is_readonly;
   const isRecruiter = !!user?.is_moderator && !!user.is_recruiter;
   const newApplications = useNewApplications(isRecruiter);
+  const newFeedback = useNewFeedback(!!user?.is_moderator);
   const moderatorItems: NavItem[] = user?.is_moderator ? [
     { to: '/admin/employees', label: t('nav.employees'), icon: UserGroupIcon, isActive: (p) => p.startsWith('/admin/employees') || p.startsWith('/admin/sessions') },
     ...(readOnly ? [] : [
@@ -65,11 +71,12 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
       { to: '/admin/candidate-import', label: t('nav.candidateImport'), icon: DocumentArrowUpIcon, isActive: (p: string) => p.startsWith('/admin/candidate-import') },
     ]),
     ...(isRecruiter ? [
-      { to: '/admin/applications', label: t('nav.applications'), icon: InboxArrowDownIcon, isActive: (p: string) => p.startsWith('/admin/applications'), count: newApplications.data?.new },
+      { to: '/admin/applications', label: t('nav.applications'), icon: InboxArrowDownIcon, isActive: (p: string) => p.startsWith('/admin/applications'), count: newApplications.data?.new, countKey: 'hiring.newCount' },
     ] : []),
     { to: '/admin/skills', label: t('nav.skills'), icon: AcademicCapIcon, isActive: (p) => p.startsWith('/admin/skills') },
     { to: '/admin/quiz', label: t('nav.quiz'), icon: TrophyIcon, isActive: (p) => p.startsWith('/admin/quiz') },
     { to: '/admin/polls', label: t('nav.polls'), icon: ChatBubbleBottomCenterTextIcon, isActive: (p) => p.startsWith('/admin/polls') },
+    { to: '/admin/feedback', label: t('nav.reviews'), icon: HandThumbUpIcon, isActive: (p) => p.startsWith('/admin/feedback'), count: newFeedback.data?.new, countKey: 'feedback.newCount' },
   ] : [];
 
   const renderLink = (item: NavItem) => {
@@ -96,7 +103,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
           <span className="relative">{item.label}</span>
           {!!item.count && (
             <span className="relative ml-auto min-w-[22px] rounded-full bg-flame px-1.5 text-center text-xs font-semibold leading-[22px] tabular-nums text-flame-ink"
-              aria-label={t('hiring.newCount', { n: item.count })}>{item.count}</span>
+              aria-label={item.countKey && t(item.countKey, { n: item.count })}>{item.count}</span>
           )}
         </Link>
       </li>
@@ -110,7 +117,7 @@ const NavColumn: FC<{ onNavigate?: () => void; onOpenProfile: () => void; where:
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-px bg-gradient-to-b from-white/[0.12] via-white/[0.04] to-transparent" />
       <div className="px-5 pb-7 pt-6">
         <Link to="/" onClick={onNavigate} className="inline-block rounded-control">
-          <Brand appName={t('shell.appName')} />
+          <Brand tone="graphite" />
         </Link>
       </div>
 
@@ -184,12 +191,12 @@ export default function Header() {
       {/* Phones: a top bar in the page's colours (light in the light theme) */}
       <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
-          <Link to="/" className="shrink-0 rounded-control">
-            <Logo className="h-8 w-auto" />
+          <Link to="/" className="min-w-0 rounded-control">
+            <Brand compact />
           </Link>
-          <span className="ml-auto min-w-0"><CandidateAccessLeft compact /></span>
+          <span className="ml-auto shrink-0"><CandidateAccessLeft compact /></span>
           <button type="button" onClick={() => setIsMenuOpen(true)} aria-label={t('shell.openMenu')}
-            className="btn btn-ghost btn-icon">
+            className="btn btn-ghost btn-icon shrink-0">
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>

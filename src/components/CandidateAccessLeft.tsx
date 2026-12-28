@@ -11,7 +11,8 @@ const SOON_MINUTES = 60;
 
 /**
  * How long a candidate's access lasts: in the graphite side menu and in the phone's top bar
- * (`compact`, in the page's colours). Nothing for anyone else.
+ * (`compact`, in the page's colours; on a narrow phone only the time, next to the logo).
+ * Nothing for anyone else.
  */
 export const CandidateAccessLeft: FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { t } = useI18n();
@@ -23,14 +24,16 @@ export const CandidateAccessLeft: FC<{ compact?: boolean }> = ({ compact = false
   const soon = minutes < SOON_MINUTES;
   const title = t('access.until', { date: formatDateTime(user.candidate_expires_at) });
   // Their test is done (it closes the access), or the time is over
-  const text = minutes === 0 ? t('access.closed') : t('access.left', { time: formatTimeLeft(minutes, t) });
+  const time = formatTimeLeft(minutes, t);
+  const text = minutes === 0 ? t('access.closed') : t('access.left', { time });
 
   if (compact) {
     return (
       <span title={title}
-        className={`inline-flex min-w-0 items-center gap-1.5 truncate text-[13px] font-medium tabular-nums ${soon ? 'text-warn' : 'text-ink-2'}`}>
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium tabular-nums ${soon ? 'text-warn' : 'text-ink-2'}`}>
         <ClockIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{text}</span>
+        {minutes > 0 && <span className="min-[480px]:hidden" aria-hidden="true">{time}</span>}
+        <span className={minutes > 0 ? 'max-[479px]:sr-only' : ''}>{text}</span>
       </span>
     );
   }

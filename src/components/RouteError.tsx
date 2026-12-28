@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { Logo } from './ui';
+import { Brand } from './ui';
 
 /**
  * Shown instead of a blank screen when an address does not exist, or when a page fails to load
@@ -15,7 +15,7 @@ export const RouteError: FC = () => {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col items-start justify-center px-6">
       <div className="mb-8">
-        <Logo />
+        <Brand />
       </div>
       <h1 className="text-xl font-semibold">{t(isNotFound ? 'routeError.notFoundTitle' : 'routeError.title')}</h1>
       <p className="mt-2 text-sm text-ink-2">{t(isNotFound ? 'routeError.notFoundText' : 'routeError.text')}</p>

@@ -10,7 +10,7 @@ import { QuizCountdown, QuizTimeLeft } from '../components/quiz/QuizTime';
 import { QuizBranches, QuizRanking } from '../components/quiz/QuizRanking';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { LanguageSelect } from '../components/LanguageSelect';
-import { EASE_OUT, ErrorBlock, LoadingBlock, Logo, MotionRoot, Notice, ThemeToggle } from '../components/ui';
+import { Brand, EASE_OUT, ErrorBlock, LoadingBlock, MotionRoot, Notice, QrCode, ThemeToggle } from '../components/ui';
 import { useServerClock, useTicking } from '../hooks/useServerClock';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { saveBlob } from '../utils/saveBlob';
@@ -87,7 +87,7 @@ const QuizHostPage: FC = () => {
       <div className="flex min-h-screen flex-col bg-bg">
         <header className="flex items-center justify-between gap-4 border-b border-line bg-surface px-[2.5vw] py-3">
           <div className="flex min-w-0 items-center gap-5">
-            <Logo className="h-9 w-auto shrink-0" />
+            <Brand className="shrink-0" />
             <span className="truncate font-display text-[clamp(17px,1.5vw,26px)] font-semibold">{state.title}</span>
           </div>
           {/* Latecomers can still join */}
@@ -160,13 +160,7 @@ const Lobby: FC<{ state: QuizHostState }> = ({ state }) => {
   return (
     <div className="grid flex-1 items-center gap-[4vw] lg:grid-cols-[auto_minmax(0,1fr)]">
       <div className="mx-auto text-center">
-        {/* Black on white in both themes: a phone has to read it */}
-        {state.qr && (
-          <svg viewBox={`-3 -3 ${state.qr.size + 6} ${state.qr.size + 6}`} shapeRendering="crispEdges" role="img" aria-label={state.join_url}
-            className="h-[min(56vh,40vw)] min-h-[220px] w-auto rounded-panel border border-line bg-white shadow-panel">
-            <path d={state.qr.path} fill="black" />
-          </svg>
-        )}
+        {state.qr && <QrCode qr={state.qr} label={state.join_url} className="h-[min(56vh,40vw)] min-h-[220px] w-auto shadow-panel" />}
         <p className="mt-[2vh] text-[clamp(16px,1.6vw,30px)] font-medium">{t('quiz.host.scan')}</p>
       </div>
       <div className="min-w-0">

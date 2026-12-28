@@ -17,6 +17,7 @@ import { RouteError } from './components/RouteError.tsx';
 // Pages that pull in heavy libraries (face recognition, video player, QR code) are loaded
 // when they are first opened, so signing in does not wait for them.
 const SurveySelectionPage = lazy(() => import('./pages/SurveySelectionPage.tsx'));
+const TestInstructionsPage = lazy(() => import('./pages/TestInstructionsPage.tsx'));
 const TestPage = lazy(() => import('./pages/TestPage.tsx'));
 const SessionDetailsPage = lazy(() => import('./pages/SessionDetailsPage.tsx'));
 const GuidesPage = lazy(() => import('./pages/guides/GuidesPage.tsx'));
@@ -24,6 +25,8 @@ const PageRules = lazy(() => import('./pages/PageRules.tsx'));
 const AdminEmployeesPage = lazy(() => import('./pages/AdminEmployeesPage.tsx'));
 const CreateCandidatePage = lazy(() => import('./pages/CreateCandidatePage.tsx'));
 const CandidateImportPage = lazy(() => import('./pages/CandidateImportPage.tsx'));
+const FeedbackPage = lazy(() => import('./pages/FeedbackPage.tsx'));
+const AdminFeedbackPage = lazy(() => import('./pages/AdminFeedbackPage.tsx'));
 const PollPage = lazy(() => import('./pages/PollPage.tsx'));
 const AdminPollsPage = lazy(() => import('./pages/AdminPollsPage.tsx'));
 const AdminPollPage = lazy(() => import('./pages/AdminPollPage.tsx'));
@@ -53,6 +56,14 @@ const router = createBrowserRouter([
         path: 'surveys/select', element: (
           <ProtectedRoute>
             <SurveySelectionPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        // The instructions of one test, and the button that starts it
+        path: 'surveys/:id/start', element: (
+          <ProtectedRoute>
+            <TestInstructionsPage />
           </ProtectedRoute>
         )
       },
@@ -141,6 +152,22 @@ const router = createBrowserRouter([
             <ModeratorRoute recruiter>
               <AdminApplicationPage />
             </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: 'admin/feedback', element: (
+          <ProtectedRoute>
+            <ModeratorRoute>
+              <AdminFeedbackPage />
+            </ModeratorRoute>
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: 'feedback', element: (
+          <ProtectedRoute>
+            <FeedbackPage />
           </ProtectedRoute>
         )
       },

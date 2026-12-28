@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { customInstance } from './mutator/custom-instance';
 import { useI18n } from '../i18n';
+import type { Qr } from '../components/ui/QrCode';
 
 // Live quizzes. The rules (who may answer when, points, places) are the server's:
 // apps/quiz/game.py in the backend.
@@ -49,7 +50,7 @@ export interface QuizHostState extends QuizState {
   number: number;
   code: string;
   join_url: string;
-  qr: { size: number; path: string } | null;
+  qr: Qr | null;
   names: string[];
   now: string;
 }

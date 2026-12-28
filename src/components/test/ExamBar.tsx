@@ -83,7 +83,7 @@ export const ExamBar: FC<Props> = ({
   return (
     <div className="sticky top-0 z-30 border-b border-line bg-surface/95 shadow-panel backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 sm:gap-5 sm:px-6">
-        <img src="/favicon-lpg-trade.png" alt="LPG-Trade" className="hidden h-8 w-8 shrink-0 sm:block" />
+        <img src="/favicon-lpg-trade.png" alt="LPG Trade" className="hidden h-8 w-8 shrink-0 sm:block" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold sm:text-base" title={title}>{title}</div>
           {/* How much is answered, as a short bar under the title */}
